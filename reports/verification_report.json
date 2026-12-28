@@ -2,8 +2,8 @@
   "report_version": "PCWVerificationReport/1",
   "engine_version": "0.1.0",
   "platform": "windows/x86_64",
-  "generated_unix_s": 1798434102,
-  "generated_utc": "2026-12-28 05:01:42 UTC",
+  "generated_unix_s": 1798434745,
+  "generated_utc": "2026-12-28 05:12:25 UTC",
   "draft_thresholds": true,
   "passed_all": true,
   "passed_count": 8,
@@ -38,7 +38,7 @@
         "ticks": 8640,
         "velocity_error_m_s": 0.000571008941004456
       },
-      "duration_ms": 6.9933
+      "duration_ms": 6.1152999999999995
     },
     {
       "id": 2,
@@ -73,7 +73,7 @@
         "reference_range_km": 2069.507746880687,
         "reference_steps": 1985
       },
-      "duration_ms": 28.513299999999997
+      "duration_ms": 25.7204
     },
     {
       "id": 3,
@@ -102,7 +102,7 @@
         "rocket_mass_final_kg": 645.316099833753,
         "rocket_mass_initial_kg": 1000.0
       },
-      "duration_ms": 6.1055
+      "duration_ms": 4.6042000000000005
     },
     {
       "id": 4,
@@ -125,7 +125,7 @@
         "threshold_note": "position continuity <= 1e-5 m and velocity continuity <= 1e-9 m/s (draft); no jump allowed",
         "to_frame": "Moon"
       },
-      "duration_ms": 0.076
+      "duration_ms": 0.041100000000000005
     },
     {
       "id": 5,
@@ -148,7 +148,7 @@
         "speed_before_clamp_over_c": 1.5,
         "speed_clamped_events": 401
       },
-      "duration_ms": 1.3311
+      "duration_ms": 0.7702
     },
     {
       "id": 6,
@@ -187,7 +187,7 @@
         "mismatches": [],
         "ticks": 2000
       },
-      "duration_ms": 8.0759
+      "duration_ms": 4.0771
     },
     {
       "id": 7,
@@ -221,14 +221,14 @@
         },
         "total_ticks": 5000
       },
-      "duration_ms": 113.9038
+      "duration_ms": 114.9539
     },
     {
       "id": 8,
       "code": "B8",
       "name": "4GB 内存预算",
       "metric": "peak_working_set",
-      "value": 203.6953125,
+      "value": 203.3984375,
       "unit": "MiB",
       "threshold": 4096.0,
       "comparator": "<=",
@@ -241,12 +241,12 @@
         "history_max_frames": 24,
         "history_retained_frames": 24,
         "peak_working_set_measurement": "GetProcessMemoryInfo.PeakWorkingSetSize",
-        "peak_working_set_mib": 203.6953125,
+        "peak_working_set_mib": 203.3984375,
         "recording_checkpoints": 11,
         "ticks": 1000,
-        "wall_seconds": 0.8883488
+        "wall_seconds": 0.9232472
       },
-      "duration_ms": 888.349
+      "duration_ms": 923.2474000000001
     }
   ],
   "notes": [

@@ -2,9 +2,9 @@
 
 > 本文件由 `scripts/human_check.py` 生成。请复制为 `reports/human_signoff.md` 后填写并提交；不要直接修改模板。
 
-- 预检生成时间：2026-12-28 05:01:42 UTC
-- 仓库提交：7e23f1e
-- 自动化预检结果：PASS 13 / FAIL 0 / SKIP 0（详见 `reports/human_check_report.md`）
+- 预检生成时间：2026-12-28 05:12:26 UTC
+- 仓库提交：85e934d
+- 自动化预检结果：PASS 14 / FAIL 0 / SKIP 0（详见 `reports/human_check_report.md`）
 - 验收基准：8/8 AI 自测通过（阈值全部为草案）
 
 ## 人工检查项
