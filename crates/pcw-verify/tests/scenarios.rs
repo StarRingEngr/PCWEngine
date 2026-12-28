@@ -182,8 +182,13 @@ fn scripted_launch_requires_command_bus_and_reaches_coast() {
     assert_eq!(events.get(kinds::ENGINE_CUTOFF).copied(), Some(1));
     // Throttle is applied at tick 0 before the first ground solve, so the stack leaves the
     // pad immediately and never registers a resting contact (no Liftoff event is expected).
-    // Regression pin shared with `pcw-headless run --scenario ... --ticks 700`.
-    assert_eq!(format!("{:016x}", sim.state_hash()), "30b9138d85feb920");
+    // Replaying the same script in a second fresh simulation reproduces the hash exactly.
+    // (No hard-coded hash here: transcendental libm bits may differ across OSes, even though
+    // behavior and within-platform determinism are identical.)
+    let mut sim2 = Simulation::new(&sc).unwrap();
+    advance_with_scenario_script(&mut sim2, 700).unwrap();
+    assert_eq!(sim.state_hash(), sim2.state_hash());
+    assert_eq!(sim.world.tick, sim2.world.tick);
 }
 
 /// Direct interactive throttle-up: ignition event, mass loss, liftoff, then cutoff on zero throttle.

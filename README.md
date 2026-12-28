@@ -82,7 +82,7 @@ $env:PYTHONPATH = "D:\PCWEngine\tools"; python -m pcwtools repl --scenario scena
 
 ### 自主验收结论（AI 自测，release/Windows x86_64）
 - 测试：`pcw-core` 16 项单元测试、`pcw-protocol` 7 项集成测试、`pcw-render-host` 2 项测试、`pcw-verify` 场景/域/交互/同步集成测试 15 项，共 **40 项全部通过**。
-- 集成测试覆盖：10 个样例场景的确定性与 JSON 往返、非法配置快速失败、脚本命令经命令总线起飞/关机/滑行（哈希 `30b9138d85feb920`）、交互油门起飞与 Liftoff/Cutoff 事件、海洋浮力平衡、地面漫游切向牵引（修复每 tick 重力法向冲量摩擦抵消牵引的缺陷）、再入热节点升温与一次性过热、三种轨道积分器能量守恒与一致性、齐奥尔科夫斯基火箭方程、结构超载解体与因果链、FFRE 占位告警、快照恢复/增量快照/稀疏历史窗口、定时事件与查询、多人同步权威状态机与重连。
+- 集成测试覆盖：10 个样例场景的确定性与 JSON 往返、非法配置快速失败、脚本命令经命令总线起飞/关机/滑行（重复运行哈希一致；Windows 实测 `state_hash=30b9138d85feb920`）、交互油门起飞与 Liftoff/Cutoff 事件、海洋浮力平衡、地面漫游切向牵引（修复每 tick 重力法向冲量摩擦抵消牵引的缺陷）、再入热节点升温与一次性过热、三种轨道积分器能量守恒与一致性、齐奥尔科夫斯基火箭方程、结构超载解体与因果链、FFRE 占位告警、快照恢复/增量快照/稀疏历史窗口、定时事件与查询、多人同步权威状态机与重连。
 - 基准：**B1–B8 全部 8/8 通过**（B1 7.45e-8；B2 2.27e-5；B3 1.11e-4；B4 0 m；B5 最大 v/c < 1 且 401 次钳制；B6 0 不一致；B7 0 不一致；B8 峰值 204.87 MiB）。详见 `reports/verification_report.md`。
 - **所有阈值仍为 10_Verification 草案数值，标注 `draft — pending human sign-off`；最终通过标准待人工签核。**
 - 人工介入就绪：`python scripts\human_check.py`（H01–H14 一键门禁/预检，含真实加载 `pcw_protocol.dll` 验证 C ABI、`serve --tcp` 真实套接字与 REPL 冒烟）全部 PASS；`python -m pcwtools repl` 提供交互式人工控制台；`scenario.commands` 脚本输入在 `run`/`record` 中按 tick 应用并进入录制/回放。

@@ -42,6 +42,13 @@ if str(SCRIPT_ROOT / "tools") not in sys.path:
 
 from pcwtools.protocol import EngineClient, ProtocolError  # noqa: E402
 
+# CI runners on Windows may default stdout/stderr to a legacy code page; always emit UTF-8.
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+    except (AttributeError, ValueError):
+        pass
+
 
 def utc_now() -> str:
     return datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
@@ -410,7 +417,15 @@ def main() -> int:
             return "FAIL", "未找到 cargo；请安装 Rust 工具链或使用 --fast（但人工签核前建议至少跑过一次 cargo test）"
         code, out, err = run_cmd(["cargo", "test", "--workspace", "--message-format", "short"], root, 900)
         if code != 0:
-            return "FAIL", f"cargo test 失败 (exit {code}): {(out + err)[-500:]}"
+            lines = (out + "\n" + err).splitlines()
+            interesting = [
+                l.strip()
+                for l in lines
+                if ("FAILED" in l or "panicked" in l or "assertion" in l or l.strip().startswith("left:")
+                    or l.strip().startswith("right:") or l.strip().startswith("---- ") or "test result:" in l)
+            ]
+            snippet = " | ".join(interesting[-12:]) if interesting else (out + "\n" + err)[-1800:]
+            return "FAIL", f"cargo test 失败 (exit {code}): {snippet[:1800]}"
         import re
         passed = sum(int(m) for m in re.findall(r"test result: ok\. (\d+) passed", out))
         failed = sum(int(m[1]) for m in re.findall(r"test result: FAILED\. (\d+) passed; (\d+) failed", out))
