@@ -28,6 +28,7 @@ PCWEngine 是一个面向 Windows 的高精度航空航天模拟核心，不含�
 前置：Windows 10/11 x64、Rust 工具链、Python 3.12（本机 `py` → `D:\app\Python312\python.exe`）+ PySide6 6.12.1（`py -m pip install -r requirements.txt`）。
 ```powershell
 cd D:\PCWEngine
+.\start_ui.bat                       # 根目录一键启动（可双击；参数透传，如 .\start_ui.bat --ui-smoke）
 .\scripts\run_ui.ps1                 # 检查/必要时 cargo build --release -p pcw-headless，然后启动 UI
 # 或手动：
 cargo build --release -p pcw-headless
