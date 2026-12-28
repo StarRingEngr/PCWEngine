@@ -10,3 +10,7 @@
 # Python helper bytecode
 __pycache__/
 *.pyc
+.pytest_cache/
+
+# Generated runtime caches / previews
+/pcw_ui/assets/cache/
