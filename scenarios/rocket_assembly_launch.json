@@ -1,0 +1,170 @@
+{
+  "name": "rocket_assembly_launch",
+  "description": "4-part rocket assembly on Earth pad; throttle up 30 s, then coast",
+  "dt_core": 0.05,
+  "root_name": "SSB",
+  "root_mu": 0.0,
+  "time_mode": "single_player",
+  "initial_time_scale": 1.0,
+  "min_time_scale": null,
+  "per_tick_budget_us": null,
+  "seed": 0,
+  "rebase_threshold": 100000000.0,
+  "history": {
+    "enabled": false,
+    "interval_ticks": 100,
+    "max_frames": 64
+  },
+  "granted": [],
+  "frames": [
+    {
+      "name": "Earth",
+      "kind": "planet",
+      "parent": null,
+      "mu": 398600441800000.0,
+      "radius": 6371000.0,
+      "soi_radius": 924000000.0,
+      "pos": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+      },
+      "vel": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+      },
+      "rotation_rate": 0.000072921159
+    }
+  ],
+  "domains": {
+    "ground": {
+      "body": "Earth",
+      "friction_mu": 0.3,
+      "landed_speed_threshold": 5.0,
+      "restitution": 0.0,
+      "step_ticks": 1
+    },
+    "orbit": {
+      "include_perturbations": false,
+      "integrator": "rk4",
+      "step_ticks": 1
+    },
+    "propulsion": {
+      "step_ticks": 1
+    },
+    "structure": {
+      "step_ticks": 1
+    },
+    "thermal": {
+      "max_internal_dt": 0.5,
+      "step_ticks": 10
+    }
+  },
+  "entities": [
+    {
+      "name": "LaunchVehicle",
+      "kind": "vessel",
+      "frame": "Earth",
+      "pos": {
+        "x": 6371002.0,
+        "y": 0.0,
+        "z": 0.0
+      },
+      "vel": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+      },
+      "attitude": {
+        "w": 0.7071067811865476,
+        "x": -0.0,
+        "y": -0.7071067811865476,
+        "z": -0.0
+      },
+      "ang_vel": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+      },
+      "mass": null,
+      "dry_mass": null,
+      "inertia_diag": null,
+      "resources": {},
+      "parts": [
+        {
+          "def": "capsule_mk1",
+          "pos": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.0
+          },
+          "fill": 1.0,
+          "parent": null
+        },
+        {
+          "def": "decoupler",
+          "pos": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 1.65
+          },
+          "fill": 1.0,
+          "parent": 0
+        },
+        {
+          "def": "fuel_tank_small",
+          "pos": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 2.6
+          },
+          "fill": 1.0,
+          "parent": 1
+        },
+        {
+          "def": "engine_chem_m",
+          "pos": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 3.8
+          },
+          "fill": 1.0,
+          "parent": 2
+        }
+      ],
+      "engine": null,
+      "throttle": 0.0,
+      "tags": {
+        "contact_radius": "2.0"
+      },
+      "landed": false
+    }
+  ],
+  "commands": [
+    {
+      "tick": 0,
+      "source": "ai:pilot",
+      "command": {
+        "command": "send_input",
+        "entity": 1,
+        "throttle": 1.0,
+        "pitch": null,
+        "yaw": null,
+        "roll": null
+      }
+    },
+    {
+      "tick": 600,
+      "source": "ai:pilot",
+      "command": {
+        "command": "send_input",
+        "entity": 1,
+        "throttle": 0.0,
+        "pitch": null,
+        "yaw": null,
+        "roll": null
+      }
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+[package]
+name = "pcw-protocol"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["rlib", "cdylib", "staticlib"]
+
+[dependencies]
+pcw-core = { path = "../pcw-core" }
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+pcw-verify = { path = "../pcw-verify" }

@@ -1,0 +1,104 @@
+{
+  "name": "b4_earth_moon_soi_switch",
+  "description": "Entity crossing the Moon SOI sphere from Earth frame; N-body gravity",
+  "dt_core": 50.0,
+  "root_name": "EarthMoonBarycenter",
+  "root_mu": 0.0,
+  "time_mode": "single_player",
+  "initial_time_scale": 1.0,
+  "min_time_scale": null,
+  "per_tick_budget_us": null,
+  "seed": 0,
+  "rebase_threshold": 100000000.0,
+  "history": {
+    "enabled": false,
+    "interval_ticks": 100,
+    "max_frames": 64
+  },
+  "granted": [],
+  "frames": [
+    {
+      "name": "Earth",
+      "kind": "planet",
+      "parent": null,
+      "mu": 398600441800000.0,
+      "radius": 6371000.0,
+      "soi_radius": 924000000.0,
+      "pos": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+      },
+      "vel": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+      },
+      "rotation_rate": 0.000072921159
+    },
+    {
+      "name": "Moon",
+      "kind": "moon",
+      "parent": "Earth",
+      "mu": 4902800000000.0,
+      "radius": 1737000.0,
+      "soi_radius": 66000000.0,
+      "pos": {
+        "x": 384400000.0,
+        "y": 0.0,
+        "z": 0.0
+      },
+      "vel": {
+        "x": 0.0,
+        "y": 1022.0,
+        "z": 0.0
+      },
+      "rotation_rate": 2.66e-6
+    }
+  ],
+  "domains": {
+    "orbit": {
+      "include_perturbations": true,
+      "integrator": "rk4",
+      "step_ticks": 1
+    }
+  },
+  "entities": [
+    {
+      "name": "Probe",
+      "kind": "vessel",
+      "frame": "Earth",
+      "pos": {
+        "x": 317400000.0,
+        "y": 0.0,
+        "z": 0.0
+      },
+      "vel": {
+        "x": 1100.0,
+        "y": 1022.0,
+        "z": 0.0
+      },
+      "attitude": {
+        "w": 1.0,
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+      },
+      "ang_vel": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+      },
+      "mass": 500.0,
+      "dry_mass": 500.0,
+      "inertia_diag": null,
+      "resources": {},
+      "parts": null,
+      "engine": null,
+      "throttle": 0.0,
+      "tags": {},
+      "landed": false
+    }
+  ],
+  "commands": []
+}

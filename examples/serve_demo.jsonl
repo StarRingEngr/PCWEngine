@@ -1,0 +1,13 @@
+{"protocol":"pcw/1","id":1,"source":"ai:agent","payload":{"op":"hello","protocol_version":1,"client":"serve_demo"}}
+{"protocol":"pcw/1","id":2,"source":"ai:agent","payload":{"op":"command","command":{"command":"step","ticks":20}}}
+{"protocol":"pcw/1","id":3,"source":"ai:agent","payload":{"op":"query","query":{"query":"telemetry"}}}
+{"protocol":"pcw/1","id":4,"source":"ai:agent","payload":{"op":"command","command":{"command":"send_input","entity":1,"throttle":0.5,"pitch":0.02}}}
+{"protocol":"pcw/1","id":5,"source":"ai:agent","payload":{"op":"query","query":{"query":"derived","entity":1}}}
+{"protocol":"pcw/1","id":6,"source":"ai:agent","payload":{"op":"command","command":{"command":"set_state","entity":1,"mass":900.0}}}
+{"protocol":"pcw/1","id":7,"source":"ai:agent","payload":{"op":"query","query":{"query":"audit","limit":20}}}
+{"protocol":"pcw/1","id":8,"source":"human:operator","payload":{"op":"command","command":{"command":"grant_permission","permission":"state_modify","grant":true,"reason":"signed off for demo"}}}
+{"protocol":"pcw/1","id":9,"source":"ai:agent","payload":{"op":"command","command":{"command":"set_state","entity":1,"mass":900.0}}}
+{"protocol":"pcw/1","id":10,"source":"ai:agent","payload":{"op":"query","query":{"query":"events","from_tick":0,"to_tick":20}}}
+{"protocol":"pcw/1","id":11,"source":"ai:agent","payload":{"op":"batch","ops":[{"op":"query","query":{"query":"permissions"}},{"op":"query","query":{"query":"capabilities"}}]}}
+{"protocol":"pcw/1","id":12,"source":"ai:agent","payload":{"op":"unknown_op_for_demo"}}
+{"protocol":"pcw/0","id":13,"source":"ai:agent","payload":{"op":"hello"}}

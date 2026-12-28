@@ -19,3 +19,20 @@
 
 ## 权限
 - 玩法规则在上层，核心只同步物理状态与输入。
+
+---
+
+## 实现附录（pcw-core::sync，2026-12-28）
+- 位置：`crates/pcw-core/src/sync.rs`；类型：`SyncServer`、`SyncClient`、`ClientInput`、`ServerPacket`（`welcome_full` 全量快照 / `delta` 增量 / `paused` 暂停广播），带时间同步字段（服务器 tick、coord_time、生效 time_scale、暂停标志）。
+- 服务器权威：客户端只上传带 tick 的输入（`ClientInput`），服务器在自己权威 tick 应用；客户端不模拟权威状态、不做锁步。
+- 时间：全局坐标时驱动；多人模式关闭相对论时间膨胀效应，但 v < c 硬钳制在所有模式生效（`clamp_speed` 位于核心步进末端，单元测试覆盖）。
+- 状态广播：稳态发送 `delta`（以 EntityId 为键的 upsert/removed）；`welcome_full` 用于新连接与断线重连（服务器保留最近窗口内的 delta/全量快照用于补齐）。
+- 显示层：客户端对接收状态做显示插值，只用于表现，不回写权威状态（与 07 渲染宿主接口一致）。
+- 算慢时：服务器按时间倍率降速或暂停（`paused` 包），客户端追赶；固定步长不丢步（见 10 的 B6）。
+- 单元测试（`sync.rs`）：`authoritative_sync_two_clients_and_reconnect`（两客户端同步 + 断线重连收到全量快照）、`speed_limit_still_enforced_in_multiplayer`。
+
+## 同步细节补充（实现约定）
+- 初始版本的同步层是库级权威状态机 + 确定性广播，尚未接入独立网络线程/TCP 传输；`pcw-headless serve --tcp` 仅承载 AI/控制协议（pcw/1），不承载多人同步会话。
+- 输入缓冲按 tick 对齐：客户端输入带目标 tick，过晚到达的输入按下一可用 tick 应用（不回溯）。
+- 回放一致性：服务器侧录制/回放逐 tick 哈希一致（B7）；多人场景以服务器广播的快照/增量及哈希为准，客户端不自行生成权威哈希。
+- 协议承载规划（草案，待人工确认）：多人会话包需与 pcw/1 一样带版本号与限流；人数上限（8–16）、局域网/互联网部署参数仍为开放项（见 12_OpenItems.md）。

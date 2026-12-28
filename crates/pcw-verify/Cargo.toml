@@ -1,0 +1,13 @@
+[package]
+name = "pcw-verify"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+pcw-core = { path = "../pcw-core" }
+serde.workspace = true
+serde_json.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = ["Win32_System_ProcessStatus", "Win32_System_Threading", "Win32_Foundation"] }

@@ -1,0 +1,16 @@
+[package]
+name = "pcw-headless"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "pcw-headless"
+path = "src/main.rs"
+
+[dependencies]
+pcw-core = { path = "../pcw-core" }
+pcw-protocol = { path = "../pcw-protocol" }
+pcw-verify = { path = "../pcw-verify" }
+serde.workspace = true
+serde_json.workspace = true

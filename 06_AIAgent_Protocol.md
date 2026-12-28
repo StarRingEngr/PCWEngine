@@ -23,3 +23,48 @@
 ## 无头优先
 - CI/自主测试默认无头形态。
 - 协议版本化，向后兼容策略在此文档维护。
+
+---
+
+## 实现附录（pcw-protocol，2026-12-28）
+
+### 传输与报文
+- 本地 IPC：JSON Lines（每行一个 JSON 对象），默认 stdio（`pcw-headless serve [--scenario <file>]`）；可选 TCP（`--tcp 127.0.0.1:<port>`，每个连接独立会话，顺序服务）。
+- 请求：`{"protocol":"pcw/1","id":<u64>,"source":"<来源标识>","payload":{"op":"hello|command|query|batch", ...}}`。
+  - `command` 载荷直接是 `pcw-core` 的 `Command`（serde 标签字段 `command`）；`query` 载荷直接是 `Query`（标签字段 `query`）。
+  - `batch`：`{"op":"batch","ops":[<payload>, ...]}`，逐项独立返回 `{"ok":true,"result":...}` 或 `{"ok":false,"error":{...}}`；嵌套深度上限 4，超限返回 `invalid_argument`。
+- 响应：`{"protocol":"pcw/1","id":<u64>,"ok":true,"result":<值>}` 或 `{"protocol":"pcw/1","id":<u64>,"ok":false,"error":{"code":"...","message":"...","hint":"(可选)"}}`。
+- 事件通知：命令产生的新核心事件在响应行之后逐行发送：`{"notification":"event","protocol":"pcw/1","event":<SimEvent>}`。按事件 id 游标只发送新事件；查询不产生通知；也可用 `query: events` 权威拉取。
+
+### 实现的操作集
+- `hello`：握手。请求可带 `protocol_version`、`client`；成功返回 `protocol`、`protocol_version`、`min_supported_version`、`supported_versions`、`capabilities`、`permissions`、`scenario_loaded`、`scenario`、`compatibility_policy`。`protocol_version` 不匹配返回 `incompatible_protocol_version`。
+- 命令 `Command`：`Step {ticks}`、`Pause`、`Resume`、`SetTimeScale {scale}`、`LoadScenario {scenario}`、`SendInput {entity, throttle?, pitch?, yaw?, roll?}`、`SetState {entity, pos?, vel?, mass?, attitude?, ang_vel?}`、`Configure {dt_core?, domains?, history?}`、`RecordStart {label?, checkpoint_interval?}`、`RecordStop`、`Replay {recording}`、`GrantPermission {permission, grant, reason}`、`ScheduleEvent {tick, kind, message?, data?}`。
+- 查询 `Query`：`State`、`Derived`、`Events`、`CausalChain`、`Snapshot {kind:"full"|"delta"}`、`History`、`Telemetry`、`Audit {limit}`、`Permissions`、`Capabilities`、`Recording`、`Models`。
+- 错误码：`bad_request`（JSON/载荷无法解析）、`unsupported_operation`（未知 op 或未知 command/query 变体，不改变引擎状态且 id 保留）、`incompatible_protocol_version`、`no_scenario_loaded`（空会话执行数据操作）、`permission_denied`、`invalid_argument`（参数/状态约束不满足）、`execution_failed`（其他引擎错误）。
+
+### 权限与审计（实现细节）
+- 全新会话仅授予 `read_only` + `control`（AI 默认）；`state_modify`、`config` 必须由人类显式授权。
+- `GrantPermission` 仅 `human*` / `scenario*` 来源可调用；该命令不受 `config` 前置权限限制（否则新会话无法完成首次授权），但 AI 来源调用会被拒绝并记审计。
+- 所有命令（允许或拒绝）写入审计日志：`source`、`action`、`tick`、`permission`、`allowed`、`detail`；拒绝时错误消息以 `PermissionDenied:` 映射为 `permission_denied`。
+- 状态约束：`Configure` 仅 tick 0 允许（否则 `invalid_argument`）；`RecordStart` 仅 tick 0 允许；`RecordStop` 需有活动录制；`Replay` 需 `state_modify`；`LoadScenario` 需 `config` 且录制中拒绝；`Step` 为显式 tick 预算，暂停状态下仍可执行（暂停只影响实时墙钟步进）。
+- 首个场景由人类通过启动参数 `--scenario` 提供；AI 未获 `config` 时不能 `LoadScenario`。
+
+### 兼容策略（本文件维护）
+- 主版本由协议名 `pcw/1` 固定，`protocol_version = 1`；协议名缺失/不匹配或 `hello.protocol_version` 不匹配 → `incompatible_protocol_version`，服务保持运行不崩溃。
+- 次版本向后兼容：请求新增字段一律可选（serde default）；响应可新增字段；可新增错误码与通知类型；客户端应忽略未知字段与未知通知类型。
+- 未知操作/命令/查询变体：结构化 `unsupported_operation` 错误（提示支持的变体），不改变引擎状态。
+- 破坏性变更（移除/改变既有字段语义）必须提升主版本为 `pcw/2`；草案建议新旧主版本至少并存一个发布周期（待人工确认）。
+- 兼容性测试：`crates/pcw-protocol/tests/protocol.rs` 中 `hello_and_version_negotiation`、`batch_unknown_ops_and_malformed_input` 覆盖握手/不兼容版本/未知操作/id 保留。
+
+### C ABI 与绑定
+- 头文件：`crates/pcw-protocol/include/pcw_protocol.h`；crate 产出 `rlib`、`cdylib`、`staticlib`。
+- 导出：`pcw_protocol_version`、`pcw_protocol_name`、`pcw_create(scenario_json)`、`pcw_destroy`、`pcw_request`、`pcw_drain_events`（返回 JSON 数组字符串）、`pcw_last_error`、`pcw_string_free`。
+- 空会话（`pcw_create(NULL)`）仅支持 `hello`，数据操作返回 `no_scenario_loaded`；无效场景 JSON 仍返回句柄，`pcw_last_error` 给出原因，`pcw_request` 返回 `no_scenario_loaded`；空句柄调用返回 `invalid_handle`。
+- 不嵌入 CLR；外层（含 Python `tools/pcwtools` 辅助包）均通过协议/ABI 交互，核心仍为纯 Rust（仅 serde/serde_json）。
+
+### 自主测试接口
+- `pcw-verify`：`run_all()` 返回 `VerificationReport`，`write_report()` 写 Markdown/JSON；CLI：`pcw-headless verify [--out reports]`，退出码 0=全过、2=有未过项（AI 自测）。
+- `tools/pcwtools`（可选，标准库 Python）：`verify` / `summary` / `export-scenarios` / `demo-client`。
+
+### 部署与安全说明
+- 请求中的 `source` 由调用方自报；本地单用户 IPC 进程内信任，若跨机/对外暴露需在其前增加认证层（不在本版本范围）。

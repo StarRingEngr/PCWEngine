@@ -1,0 +1,105 @@
+{
+  "name": "rocket_burn_zero_g",
+  "description": "60 kN / 345 s chemical burn for 20 s in zero gravity (no orbit domain)",
+  "dt_core": 0.01,
+  "root_name": "FreeSpace",
+  "root_mu": 0.0,
+  "time_mode": "single_player",
+  "initial_time_scale": 1.0,
+  "min_time_scale": null,
+  "per_tick_budget_us": null,
+  "seed": 0,
+  "rebase_threshold": 100000000.0,
+  "history": {
+    "enabled": false,
+    "interval_ticks": 100,
+    "max_frames": 64
+  },
+  "granted": [],
+  "frames": [
+    {
+      "name": "Earth",
+      "kind": "planet",
+      "parent": null,
+      "mu": 398600441800000.0,
+      "radius": 6371000.0,
+      "soi_radius": 924000000.0,
+      "pos": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+      },
+      "vel": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+      },
+      "rotation_rate": 0.000072921159
+    }
+  ],
+  "domains": {
+    "propulsion": {
+      "step_ticks": 1
+    }
+  },
+  "entities": [
+    {
+      "name": "Rocket",
+      "kind": "vessel",
+      "frame": "Earth",
+      "pos": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+      },
+      "vel": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+      },
+      "attitude": {
+        "w": 1.0,
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+      },
+      "ang_vel": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+      },
+      "mass": 1000.0,
+      "dry_mass": 500.0,
+      "inertia_diag": null,
+      "resources": {
+        "propellant": {
+          "amount": 500.0,
+          "capacity": 500.0,
+          "density": 1.0
+        }
+      },
+      "parts": null,
+      "engine": {
+        "kind": "chemical",
+        "name": "BenchChem",
+        "thrust_vac": 60000.0,
+        "isp_vac": 345.0,
+        "propellant": "propellant",
+        "power_draw_w": 0.0,
+        "power_resource": "power",
+        "thrust_dir_body": {
+          "x": 1.0,
+          "y": 0.0,
+          "z": 0.0
+        },
+        "metadata": {}
+      },
+      "throttle": 1.0,
+      "tags": {
+        "no_gravity": "true"
+      },
+      "landed": false
+    }
+  ],
+  "commands": []
+}

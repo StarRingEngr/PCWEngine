@@ -1,0 +1,94 @@
+{
+  "name": "ground_rover",
+  "description": "Rover at 50% throttle driving on spherical Earth surface",
+  "dt_core": 0.05,
+  "root_name": "SSB",
+  "root_mu": 0.0,
+  "time_mode": "single_player",
+  "initial_time_scale": 1.0,
+  "min_time_scale": null,
+  "per_tick_budget_us": null,
+  "seed": 0,
+  "rebase_threshold": 100000000.0,
+  "history": {
+    "enabled": false,
+    "interval_ticks": 100,
+    "max_frames": 64
+  },
+  "granted": [],
+  "frames": [
+    {
+      "name": "Earth",
+      "kind": "planet",
+      "parent": null,
+      "mu": 398600441800000.0,
+      "radius": 6371000.0,
+      "soi_radius": 924000000.0,
+      "pos": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+      },
+      "vel": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+      },
+      "rotation_rate": 0.000072921159
+    }
+  ],
+  "domains": {
+    "ground": {
+      "body": "Earth",
+      "friction_mu": 0.5,
+      "landed_speed_threshold": 5.0,
+      "restitution": 0.0,
+      "step_ticks": 1
+    },
+    "orbit": {
+      "include_perturbations": false,
+      "integrator": "rk4",
+      "step_ticks": 1
+    }
+  },
+  "entities": [
+    {
+      "name": "Rover",
+      "kind": "rover",
+      "frame": "Earth",
+      "pos": {
+        "x": 6371000.0,
+        "y": 0.0,
+        "z": 0.0
+      },
+      "vel": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+      },
+      "attitude": {
+        "w": 1.0,
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+      },
+      "ang_vel": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+      },
+      "mass": 500.0,
+      "dry_mass": 500.0,
+      "inertia_diag": null,
+      "resources": {},
+      "parts": null,
+      "engine": null,
+      "throttle": 0.5,
+      "tags": {
+        "drive_accel": "3.0"
+      },
+      "landed": true
+    }
+  ],
+  "commands": []
+}

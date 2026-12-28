@@ -1,0 +1,124 @@
+{
+  "name": "reentry_ballistic_thermal",
+  "description": "Ballistic reentry from 120 km at 7.8 km/s, flight path -2 deg, beta=300 kg/m^2",
+  "dt_core": 0.02,
+  "root_name": "SSB",
+  "root_mu": 0.0,
+  "time_mode": "single_player",
+  "initial_time_scale": 1.0,
+  "min_time_scale": null,
+  "per_tick_budget_us": null,
+  "seed": 0,
+  "rebase_threshold": 100000000.0,
+  "history": {
+    "enabled": false,
+    "interval_ticks": 100,
+    "max_frames": 64
+  },
+  "granted": [],
+  "frames": [
+    {
+      "name": "Earth",
+      "kind": "planet",
+      "parent": null,
+      "mu": 398600441800000.0,
+      "radius": 6371000.0,
+      "soi_radius": 924000000.0,
+      "pos": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+      },
+      "vel": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+      },
+      "rotation_rate": 0.0
+    }
+  ],
+  "domains": {
+    "atmosphere": {
+      "area": 1.0,
+      "body": "Earth",
+      "cd": 1.0,
+      "cl": 0.0,
+      "heat_coeff": 0.00017415,
+      "nose_radius": 0.1,
+      "rho0": 1.225,
+      "scale_height": 7200.0,
+      "step_ticks": 1,
+      "top_altitude": 200000.0
+    },
+    "ground": {
+      "body": "Earth",
+      "friction_mu": 0.0,
+      "landed_speed_threshold": 5.0,
+      "restitution": 0.0,
+      "step_ticks": 1,
+      "surface_radius": 6371000.0
+    },
+    "orbit": {
+      "include_perturbations": false,
+      "integrator": "rk4",
+      "step_ticks": 1
+    },
+    "thermal": {
+      "absorptivity": 1.0,
+      "ambient_temp": 3.0,
+      "area": 1.0,
+      "conduction_per_kg": 5.0,
+      "emissivity": 0.8,
+      "heat_capacity_per_kg": 900.0,
+      "initial_temp": 293.15,
+      "max_internal_dt": 0.5,
+      "overheat_temp": 1200.0,
+      "skin_mass_fraction": 0.1,
+      "step_ticks": 1
+    }
+  },
+  "entities": [
+    {
+      "name": "Ballistic RV",
+      "kind": "vessel",
+      "frame": "Earth",
+      "pos": {
+        "x": 6491000.0,
+        "y": 0.0,
+        "z": 0.0
+      },
+      "vel": {
+        "x": -272.21607427950755,
+        "y": 7795.248450748947,
+        "z": 0.0
+      },
+      "attitude": {
+        "w": 1.0,
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+      },
+      "ang_vel": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+      },
+      "mass": 300.0,
+      "dry_mass": 300.0,
+      "inertia_diag": null,
+      "resources": {},
+      "parts": null,
+      "engine": null,
+      "throttle": 0.0,
+      "tags": {
+        "area": "1.0",
+        "cd": "1.0",
+        "cl": "0.0",
+        "contact_radius": "0.0",
+        "nose_radius": "0.1"
+      },
+      "landed": false
+    }
+  ],
+  "commands": []
+}

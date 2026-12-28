@@ -6,3 +6,7 @@
 # Local scratch / generated temp
 /scratch/
 *.tmp
+
+# Python helper bytecode
+__pycache__/
+*.pyc

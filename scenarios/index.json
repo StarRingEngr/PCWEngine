@@ -1,0 +1,16 @@
+{
+  "format": "PCWScenario/1",
+  "generated_by": "pcw-headless export-scenarios",
+  "scenarios": [
+    "b1_orbit_24h_leo",
+    "b2_reentry_ballistic",
+    "reentry_ballistic_thermal",
+    "orbit_elliptic_e02",
+    "rocket_burn_zero_g",
+    "b4_earth_moon_soi_switch",
+    "rocket_assembly_launch",
+    "ocean_float",
+    "ground_rover",
+    "fixed_step_multi_domain"
+  ]
+}

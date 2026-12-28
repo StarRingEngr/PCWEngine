@@ -1,0 +1,101 @@
+{
+  "name": "ocean_float",
+  "description": "1000 kg boat dropping onto wavy water surface",
+  "dt_core": 0.01,
+  "root_name": "SSB",
+  "root_mu": 0.0,
+  "time_mode": "single_player",
+  "initial_time_scale": 1.0,
+  "min_time_scale": null,
+  "per_tick_budget_us": null,
+  "seed": 0,
+  "rebase_threshold": 100000000.0,
+  "history": {
+    "enabled": false,
+    "interval_ticks": 100,
+    "max_frames": 64
+  },
+  "granted": [],
+  "frames": [
+    {
+      "name": "Earth",
+      "kind": "planet",
+      "parent": null,
+      "mu": 398600441800000.0,
+      "radius": 6371000.0,
+      "soi_radius": 924000000.0,
+      "pos": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+      },
+      "vel": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+      },
+      "rotation_rate": 0.000072921159
+    }
+  ],
+  "domains": {
+    "ocean": {
+      "area_horizontal": 4.0,
+      "body": "Earth",
+      "cd_horizontal": 0.8,
+      "step_ticks": 1,
+      "vessel_height": 2.0,
+      "water_density": 1025.0,
+      "water_level": 0.0,
+      "wave_amplitude": 0.5,
+      "wave_length": 50.0,
+      "wave_period": 6.0
+    },
+    "orbit": {
+      "include_perturbations": false,
+      "integrator": "rk4",
+      "step_ticks": 1
+    }
+  },
+  "entities": [
+    {
+      "name": "FloatingBoat",
+      "kind": "boat",
+      "frame": "Earth",
+      "pos": {
+        "x": 6371002.0,
+        "y": 0.0,
+        "z": 0.0
+      },
+      "vel": {
+        "x": 0.0,
+        "y": 5.0,
+        "z": 0.0
+      },
+      "attitude": {
+        "w": 1.0,
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+      },
+      "ang_vel": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+      },
+      "mass": 1000.0,
+      "dry_mass": 1000.0,
+      "inertia_diag": null,
+      "resources": {},
+      "parts": null,
+      "engine": null,
+      "throttle": 0.0,
+      "tags": {
+        "area_horizontal": "4.0",
+        "cd_horizontal": "0.8",
+        "vessel_height": "2.0"
+      },
+      "landed": false
+    }
+  ],
+  "commands": []
+}
