@@ -143,6 +143,7 @@ impl DomainModel for GroundModel {
             let v_t = vb - up * v_rad;
             let mut v_rad_new = v_rad;
             let mut v_t_new = v_t;
+            let driven = throttle > 0.0 && drive_accel > 0.0;
             let mut impact_data: Option<Value> = None;
             if !was_contact {
                 // First touch: impact impulse.
@@ -168,13 +169,15 @@ impl DomainModel for GroundModel {
                 let jn = -(1.0 + self.cfg.restitution) * v_rad_new;
                 v_rad_new = -self.cfg.restitution * v_rad_new;
                 let vt_mag = v_t_new.norm();
-                if vt_mag > 1e-12 && self.cfg.friction_mu > 0.0 {
+                // Driven rovers supply their own traction; resting gravity impulses must not
+                // cancel wheel thrust through Coulomb friction every tick.
+                if vt_mag > 1e-12 && self.cfg.friction_mu > 0.0 && !driven {
                     let reduction = (self.cfg.friction_mu * jn / vt_mag).min(1.0);
                     v_t_new = v_t_new * (1.0 - reduction);
                 }
             }
             // Sustained contact: rover traction or Coulomb friction.
-            if throttle > 0.0 && drive_accel > 0.0 {
+            if driven {
                 let fwd = attitude.rotate_vec(Vec3::X);
                 let fwd_t = fwd.reject_from(up);
                 if fwd_t.norm_sq() > 1e-12 {

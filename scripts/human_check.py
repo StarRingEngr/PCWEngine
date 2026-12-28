@@ -10,7 +10,8 @@
   6. pcwtools EngineClient 交互协议 + 人工授权 + 审计
   7. C ABI 实际加载调用（ctypes 加载 pcw_protocol.dll/.so/.dylib）
   8. 交互式 REPL 冒烟（python -m pcwtools repl）
-  9. 写出 reports/human_check_report.md 与 reports/human_signoff_template.md
+  9. serve --tcp 真实 TCP 套接字协议往返
+  10. 写出 reports/human_check_report.md 与 reports/human_signoff_template.md
 
 用法（仓库根目录）:
     python scripts/human_check.py            # 完整预检（约 1–3 分钟，首次编译更久）
@@ -27,6 +28,7 @@ import json
 import os
 import platform
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -256,6 +258,93 @@ def repl_smoke(exe: Path, root: Path) -> tuple[str, str]:
     return "PASS", "REPL 管道冒烟通过：hello / throttle / step / derived / 默认拒绝 / grant / set_state / audit / quit"
 
 
+def tcp_smoke(exe: Path, root: Path) -> tuple[str, str]:
+    """Spawn `pcw-headless serve --tcp` and drive a real JSON-lines session over loopback."""
+    scen = root / "scenarios" / "rocket_assembly_launch.json"
+    probe = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    probe.bind(("127.0.0.1", 0))
+    port = probe.getsockname()[1]
+    probe.close()
+    env = os.environ.copy()
+    env.setdefault("PYTHONUTF8", "1")
+    proc = subprocess.Popen(
+        [str(exe), "serve", "--scenario", str(scen), "--tcp", f"127.0.0.1:{port}"],
+        cwd=str(root),
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        env=env,
+    )
+    conn: Optional[socket.socket] = None
+    try:
+        deadline = time.time() + 15.0
+        last_err: Optional[Exception] = None
+        while time.time() < deadline:
+            if proc.poll() is not None:
+                _, serr = proc.communicate(timeout=2)
+                raise AssertionError(f"serve --tcp exited early ({proc.returncode}): {serr[-300:]}")
+            try:
+                candidate = socket.create_connection(("127.0.0.1", port), timeout=1.0)
+                conn = candidate
+                break
+            except OSError as e:  # listener not up yet
+                last_err = e
+                time.sleep(0.1)
+        if conn is None:
+            raise AssertionError(f"could not connect to 127.0.0.1:{port}: {last_err}")
+        conn.settimeout(10.0)
+        rfile = conn.makefile("r", encoding="utf-8", errors="replace", newline="\n")
+
+        def send(payload: dict) -> None:
+            conn.sendall((json.dumps(payload, ensure_ascii=False) + "\n").encode("utf-8"))
+
+        def read_until(req_id: int) -> tuple[dict, list[dict]]:
+            notes: list[dict] = []
+            while True:
+                line = rfile.readline()
+                if not line:
+                    raise AssertionError(f"connection closed while waiting for id={req_id}")
+                msg = json.loads(line)
+                if msg.get("id") == req_id:
+                    return msg, notes
+                notes.append(msg)
+
+        send({"protocol": "pcw/1", "id": 1, "source": "ai:tcp_check", "payload": {"op": "hello", "client": "tcp-check"}})
+        hello, _ = read_until(1)
+        assert hello.get("ok") is True and hello["result"]["protocol"] == "pcw/1", f"hello failed: {hello}"
+        assert hello["result"]["scenario_loaded"] is True
+        send({"protocol": "pcw/1", "id": 2, "source": "ai:tcp_check", "payload": {"op": "command", "command": {"command": "send_input", "entity": 1, "throttle": 1.0}}})
+        r2, _ = read_until(2)
+        assert r2.get("ok") is True, f"send_input failed: {r2}"
+        send({"protocol": "pcw/1", "id": 3, "source": "ai:tcp_check", "payload": {"op": "command", "command": {"command": "step", "ticks": 50}}})
+        r3, notes = read_until(3)
+        assert r3.get("ok") is True and r3["result"]["tick"] == 50, f"step failed: {r3}"
+        send({"protocol": "pcw/1", "id": 4, "source": "ai:tcp_check", "payload": {"op": "query", "query": {"query": "derived", "entity": 1}}})
+        r4, notes4 = read_until(4)
+        assert r4.get("ok") is True and r4["result"]["altitude_m"] > 5.0, f"expected liftoff over TCP: {r4}"
+        assert r4["result"]["landed"] is False
+        all_notes = notes + notes4
+        assert all_notes, "expected at least one event notification over TCP"
+        assert all(n.get("notification") == "event" and n.get("protocol") == "pcw/1" for n in all_notes), f"bad notifications: {all_notes[:2]}"
+        kinds = [n.get("event", {}).get("kind") for n in all_notes]
+        assert "EngineIgnition" in kinds, f"expected EngineIgnition notification, got {kinds}"
+        return "PASS", f"127.0.0.1:{port} TCP：hello → send_input → step 50 → derived（高度 {r4['result']['altitude_m']:.1f} m）；事件通知 {len(all_notes)} 条（{', '.join(kinds)}）"
+    finally:
+        try:
+            if conn is not None:
+                conn.close()
+        finally:
+            if proc.poll() is None:
+                proc.terminate()
+                try:
+                    proc.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+                    proc.wait(timeout=5)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="PCWEngine 人工介入预检")
     ap.add_argument("--root", default=str(SCRIPT_ROOT), help="仓库根目录（默认：脚本所在仓库）")
@@ -325,7 +414,7 @@ def main() -> int:
         import re
         passed = sum(int(m) for m in re.findall(r"test result: ok\. (\d+) passed", out))
         failed = sum(int(m[1]) for m in re.findall(r"test result: FAILED\. (\d+) passed; (\d+) failed", out))
-        return "PASS", f"全部测试通过：{passed} 项（pcw-core 16 + pcw-protocol 7 + pcw-render-host 2 等），失败 {failed}"
+        return "PASS", f"全部测试通过：{passed} 项（workspace 单元测试 + 协议/渲染/场景集成测试），失败 {failed}"
 
     chk.run("H04", "Rust 测试 cargo test --workspace", c_tests)
 
@@ -499,6 +588,11 @@ def main() -> int:
         return repl_smoke(exe, root)
 
     chk.run("H13", "交互式 REPL 冒烟（python -m pcwtools repl）", c_repl)
+
+    def c_tcp() -> tuple[str, str]:
+        return tcp_smoke(exe, root)
+
+    chk.run("H14", "serve --tcp 真实 TCP 套接字协议往返", c_tcp)
 
     # ------------------------------------------------------------------ reports
     counts = chk.counts

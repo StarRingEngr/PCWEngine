@@ -23,3 +23,9 @@
 
 ## 持续
 - 基准回归、性能预算监控、开放项收敛。
+
+## 当前推进状态（2026-12-28）
+- **M0 骨架 / M1 单域 / M2 多域 / M3 建造与聚合 / M4 多人（库级状态机）**：已实现并通过自动化测试。
+- **M6 前沿模型**：NTP / Z-pinch 参数化实现；FFRE 保留接口并发出 `PropulsionNotDefined` 占位告警（不产生推力），模型按论文待填。
+- **M5 渲染宿主**：`pcw-render-host` 仅保留只读占位；**在可视化、渲染层和人工可交互操作逻辑开始前，所有可自动验证的核心/协议/无头/验收/CLI/C ABI/REPL/TCP 均纳入 CI 门禁**（`.github/workflows/ci.yml`，Windows + Linux，入口 `scripts/human_check.py` H01–H14，40 项 `cargo test` + B1–B8）。
+- 门禁规则：CI 绿灯是本阶段交付前提；M5 与人工签核在 CI 绿灯后由人工主导推进。

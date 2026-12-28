@@ -1,0 +1,65 @@
+name: CI
+
+# Pre-render automation gate: every core / protocol / headless / verification / C ABI / REPL
+# behavior that can be tested without a renderer or a human must pass here.
+# Render host, visualization and human-interactive acceptance work starts only after this
+# workflow is green (see 11_Roadmap.md / 12_OpenItems.md).
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  automated-gate:
+    name: pre-render gate (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Rust (stable)
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache cargo artifacts
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-${{ hashFiles('Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build release workspace
+        run: cargo build --release --workspace --locked
+
+      - name: Run automated gate (human_check H01-H14)
+        run: python scripts/human_check.py
+
+      - name: Upload verification and gate reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pcw-reports-${{ matrix.os }}
+          path: reports/
+          if-no-files-found: warn

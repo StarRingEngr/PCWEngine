@@ -550,6 +550,9 @@ pub fn ground_rover_scenario() -> Scenario {
     );
     ent.kind = "rover".to_string();
     ent.landed = true;
+    // Body +X is the rover's forward axis; point it along the local tangent (+Z) so
+    // traction is not parallel to the radial surface normal at the initial +X surface point.
+    ent.attitude = Quat::from_axis_angle(Vec3::Y, -std::f64::consts::FRAC_PI_2);
     ent.throttle = 0.5;
     ent.tags.insert("drive_accel".to_string(), "3.0".to_string());
     Scenario {

@@ -3,7 +3,8 @@
 > 目的：AI 已完成 00–12 文档约定的核心库、无头进程、协议层、自主验收基准与报告（提交 `98b31a1` 起）。
 > 本指南让**人工在 10–30 分钟内完成介入测试与验收签核**：一键预检 → 阅读报告 → REPL 亲手操作 → 填写签核。
 >
-> 当前状态：AI 自测 **B1–B8 8/8 通过**，但所有阈值均为草案（`draft — pending human sign-off`），**最终通过标准由你签核**。
+> 当前状态：AI 自测 **B1–B8 8/8 通过**，全部自动化门禁 **H01–H14 14/14 PASS**（40 项 `cargo test`），但所有阈值均为草案（`draft — pending human sign-off`），**最终通过标准由你签核**。
+> 渲染/可视化/人工交互之前的所有自动化测试由 CI 执行（`.github/workflows/ci.yml`，Windows + Linux 矩阵，调用同一 `scripts/human_check.py`）；人工在 CI 绿灯后介入。
 
 ---
 
@@ -25,18 +26,20 @@ python scripts\human_check.py
 - 预计 1–3 分钟（含 `cargo test` 与 release 构建检查；已构建时很快）。
 - 脚本会自动完成并逐项打印 `[PASS]/[FAIL]/[SKIP]`：
   - **H01–H03**：Python/平台、git 状态、release 产物（缺失时自动 `cargo build --release --workspace`）。
-  - **H04**：`cargo test --workspace`（预期 25 项测试全部通过：pcw-core 16 + pcw-protocol 7 + pcw-render-host 2）。
+  - **H04**：`cargo test --workspace`（预期 40 项测试全部通过：pcw-core 16 + pcw-protocol 7 + pcw-render-host 2 + pcw-verify 场景集成 15）。
   - **H05–H06**：运行 `pcw-headless verify` 刷新 `reports/verification_report.{md,json}`；核对 8/8 通过、每项阈值均标注草案/待人工签核。
   - **H07–H09**：导出 10 个 `scenarios/*.json`；`run` 700 tick（含 `scenario.commands` 脚本输入）；`record`→`replay` 逐检查点哈希一致。
   - **H10**：`serve --script examples/serve_demo.jsonl` 核对 13 个协议响应（默认拒绝、未知操作、协议不兼容、事件通知）。
   - **H11**：通过 `pcwtools.EngineClient` 走真实协议：默认拒绝 → AI 自授权被拒 → `human:*` 授权 → 改状态成功 → 审计记录齐全。
   - **H12**：用 Python `ctypes` **实际加载 `target\release\pcw_protocol.dll`** 调用全部 C ABI 函数（`pcw_protocol_version/name/create/request/drain_events/last_error/string_free/destroy`），验证错误处理与空句柄防护。
   - **H13**：管道冒烟 `python -m pcwtools repl`（hello / throttle / step / derived / 默认拒绝 / grant / set_state / audit / quit）。
+  - **H14**：启动 `pcw-headless serve --tcp 127.0.0.1:<临时端口>`，通过真实 TCP 套接字完成 hello → send_input → step → derived 往返并核对事件通知。
 - 产物：
   - `reports/human_check_report.md` — 预检清单 + 基准指标快照；
   - `reports/human_signoff_template.md` — 签核单模板（**复制**为 `reports/human_signoff.md` 后填写）。
 - 仅想快速看二进制与脚本（跳过 cargo test）：`python scripts\human_check.py --fast`。
 - 退出码：`0` = 全部 PASS（READY，可人工介入）；`1` = 有 FAIL，按输出排错。
+- CI 复跑：推送/PR 由 `.github/workflows/ci.yml` 在 Windows + Linux 上执行同一脚本（`cargo build --release --workspace --locked` + `python scripts/human_check.py`）；本地想模拟 CI 也直接运行上面两条命令。
 
 **本次交付时的实际预检结果**见 `reports/human_check_report.md`（AI 已执行：全部检查项 PASS）。
 
