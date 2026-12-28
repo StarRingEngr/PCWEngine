@@ -11,13 +11,13 @@ metres, avoiding float jitter near the planet surface.
 
 Body axis convention (same as Rust pcw-core):
   body +Z points along the rocket's long axis from nose to engine (downward on the pad);
-  main-engine thrust is along body -Z.  Therefore larger body +Z placement values are
-  lower on the rocket: capsule (0) -> tank (2.6) -> engine (3.8).
+  main-engine thrust is along body -Z.  Larger body +Z placement values are lower on the
+  rocket: capsule (0) -> tank (2.6) -> engine (3.8).
 
-Rocket-local render frame used by QtQuick3D part nodes:
+Rocket-local render frame used by part nodes:
   +Y = rocket up (= body -Z), +X = body +X, +Z = body +Y.
-This keeps meshes and the rocket root node in a natural Y-up frame while all mapping
-to/from body/attitude stays here.
+A part orientation given in body coordinates (``rot = [w, x, y, z]``) is mapped into this
+frame as ``R_local = C * R_body * C^T`` (see :func:`craft_part_quat_local`).
 """
 
 from __future__ import annotations
@@ -27,9 +27,7 @@ from dataclasses import dataclass
 from typing import Any, Dict, Mapping, Optional, Sequence, Tuple
 
 from ..model.catalog import Vec3
-from ..model.assembly import AssemblyDocument, PlacedPart
 
-# 3x3 row-major matrices
 Mat3 = Tuple[Tuple[float, float, float], Tuple[float, float, float], Tuple[float, float, float]]
 Quat = Tuple[float, float, float, float]  # (w, x, y, z)
 
@@ -39,6 +37,8 @@ C_LOCAL_FROM_BODY: Mat3 = (
     (0.0, 0.0, -1.0),
     (0.0, 1.0, 0.0),
 )
+IDENTITY_MAT: Mat3 = ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0))
+IDENTITY_QUAT: Quat = (1.0, 0.0, 0.0, 0.0)
 
 
 def vec_add(a: Sequence[float], b: Sequence[float]) -> Tuple[float, float, float]:
@@ -96,10 +96,12 @@ def mat_transpose(m: Mat3) -> Mat3:
 
 
 def quat_normalize(q: Sequence[float]) -> Quat:
-    n = math.sqrt(sum(c * c for c in q))
-    if n <= 1e-15:
-        return (1.0, 0.0, 0.0, 0.0)
-    return (q[0] / n, q[1] / n, q[2] / n, q[3] / n)
+    if q is None or len(q) < 4:
+        return IDENTITY_QUAT
+    n = math.sqrt(sum(float(c) * float(c) for c in q))
+    if n <= 1e-15 or not math.isfinite(n):
+        return IDENTITY_QUAT
+    return (float(q[0]) / n, float(q[1]) / n, float(q[2]) / n, float(q[3]) / n)
 
 
 def quat_conjugate(q: Sequence[float]) -> Quat:
@@ -118,8 +120,7 @@ def quat_mul(a: Sequence[float], b: Sequence[float]) -> Quat:
 
 
 def quat_rotate_vec(q: Sequence[float], v: Sequence[float]) -> Tuple[float, float, float]:
-    w, x, y, z = q
-    # v' = q v q^-1 (expanded, no intermediate quaternion allocation)
+    w, x, y, z = quat_normalize(q)
     qv = (x, y, z)
     uv = vec_cross(qv, v)
     uuv = vec_cross(qv, uv)
@@ -176,6 +177,32 @@ def quat_from_axis_angle(axis: Sequence[float], angle_rad: float) -> Quat:
     return (math.cos(half), ax[0] * s, ax[1] * s, ax[2] * s)
 
 
+def quat_from_yaw_pitch_roll(yaw_rad: float, pitch_rad: float, roll_rad: float = 0.0) -> Quat:
+    """Camera-style orientation: yaw about +Y, pitch about local X, roll about local Z."""
+    qy = quat_from_axis_angle((0.0, 1.0, 0.0), yaw_rad)
+    qx = quat_from_axis_angle((1.0, 0.0, 0.0), pitch_rad)
+    qz = quat_from_axis_angle((0.0, 0.0, 1.0), roll_rad)
+    return quat_normalize(quat_mul(quat_mul(qy, qx), qz))
+
+
+# ---------------------------------------------------------------------- craft part mapping
+def craft_part_center_local(pos_body: Sequence[float], com_body: Sequence[float]) -> Tuple[float, float, float]:
+    """Part visual centre (absolute body coords) -> rocket-local Y-up offset from COM."""
+    rel = (pos_body[0] - com_body[0], pos_body[1] - com_body[1], pos_body[2] - com_body[2])
+    return mat_vec(C_LOCAL_FROM_BODY, rel)
+
+
+def craft_part_quat_local(rot_wxyz: Sequence[float]) -> Quat:
+    """Body-frame part orientation -> rocket-local orientation."""
+    r_body = mat_from_quat(rot_wxyz)
+    return quat_from_mat(mat_mul(mat_mul(C_LOCAL_FROM_BODY, r_body), mat_transpose(C_LOCAL_FROM_BODY)))
+
+
+def craft_part_extents_local(size_body: Vec3) -> Tuple[float, float, float]:
+    """Visual extents in rocket-local axes: (width X, axial height Y, depth Z)."""
+    return (float(size_body.x), float(size_body.z), float(size_body.y))
+
+
 @dataclass(frozen=True)
 class LaunchSiteFrame:
     """Local tangent frame at the launch pad plus physical->render conversion."""
@@ -219,48 +246,21 @@ class LaunchSiteFrame:
         )
         return cls(radius, origin, east, up, north, rmap, att)
 
-    # ------------------------------------------------------------------ physical -> render
     def world_vec_to_render(self, v: Sequence[float]) -> Tuple[float, float, float]:
-        """Map a physical-frame vector (m or m/s) into render axes (Y up, metres)."""
         return mat_vec(self.r_world_to_render, v)
 
     def physical_position_to_render(self, pos_frame_m: Sequence[float]) -> Tuple[float, float, float]:
-        """Map an Earth-frame physical position (~6.37e6 m) to pad-local render metres."""
         rel = vec_sub(pos_frame_m, self.origin_phys_m)
         return mat_vec(self.r_world_to_render, rel)
 
     def physical_velocity_to_render(self, vel_frame_m_s: Sequence[float]) -> Tuple[float, float, float]:
         return mat_vec(self.r_world_to_render, vel_frame_m_s)
 
-    # ------------------------------------------------------------------ rocket local frame
     def body_local_to_rocket_local(self, vec_body: Sequence[float]) -> Tuple[float, float, float]:
-        """Convert a body-frame vector (relative to COM) to rocket-local Y-up coords.
-
-        C_LOCAL_FROM_BODY maps body (Z down) vectors into the Y-up local rocket frame:
-        local = (body.x, -body.z, body.y).
-        """
         return mat_vec(C_LOCAL_FROM_BODY, vec_body)
 
     def rocket_quat_from_attitude(self, attitude_wxyz: Sequence[float]) -> Quat:
-        """Render orientation of the rocket root node (rocket-local Y-up -> render world).
-
-        world = Rmap * R_att * body, and body = C^T * local (C is orthonormal), so the
-        local->world matrix is Rmap * R_att * C^T.
-        """
+        """Render orientation of the rocket root node (rocket-local Y-up -> render world)."""
         r_att = mat_from_quat(attitude_wxyz)
         m = mat_mul(mat_mul(self.r_world_to_render, r_att), mat_transpose(C_LOCAL_FROM_BODY))
         return quat_from_mat(m)
-
-    def part_offset_render_local(self, pl: PlacedPart) -> Tuple[float, float, float]:
-        """Part centre offset in rocket-local Y-up coordinates (metres)."""
-        b = (pl.local_pos_body.x, pl.local_pos_body.y, pl.local_pos_body.z)
-        return self.body_local_to_rocket_local(b)
-
-    def part_size_render_local(self, pl: PlacedPart) -> Tuple[float, float, float]:
-        """Visual extents in rocket-local axes: (diameter X, axial height Y, diameter Z)."""
-        s = pl.part.size
-        return (s.x, s.z, s.y)
-
-
-def build_launch_frame(document: AssemblyDocument) -> LaunchSiteFrame:
-    return LaunchSiteFrame.from_scenario(document.template, document.entity_index)

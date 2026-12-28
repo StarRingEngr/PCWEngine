@@ -16,6 +16,14 @@ def repo_root() -> Path:
 
 
 @pytest.fixture(scope="session")
+def native_package_path(repo_root: Path) -> Path:
+    path = repo_root / "fixtures" / "crafts" / "new.pcwcraft.json"
+    if not path.is_file():
+        pytest.skip("native fixture fixture/crafts/new.pcwcraft.json is missing")
+    return path
+
+
+@pytest.fixture(scope="session")
 def scenario_path(repo_root: Path) -> Path:
     return repo_root / "scenarios" / "rocket_first_flight.json"
 
@@ -26,13 +34,3 @@ def engine_exe(repo_root: Path) -> Path:
         return locate_engine_exe(None, repo_root)
     except FileNotFoundError as exc:
         pytest.skip(str(exc))
-
-
-@pytest.fixture(scope="session")
-def live_catalog(engine_exe: Path, scenario_path: Path):
-    from pcw_ui.engine.client import EngineConnection
-
-    with EngineConnection(engine_exe, scenario_path, source="human:pcw_ui") as conn:
-        hello = conn.hello(client="pcw_ui_tests")
-        catalog = conn.part_catalog()
-        yield {"hello": hello, "catalog": catalog}

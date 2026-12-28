@@ -1,58 +1,85 @@
-"""Viewport backend abstraction and render-layer data transfer objects.
+"""Backend-agnostic 3D scene description and per-frame render state (pure Python, no Qt).
 
-ui/ and engine/ only talk to :class:`SceneView` and these dataclasses.  A future backend
-(Panda3D, VTK, ...) can implement the same interface without touching HUD or engine code.
+Identity everywhere is the craft part ``uid``.  A :class:`SceneView` implementation only
+ever receives :class:`SceneDescription` / :class:`RenderFrame` objects, so the Qt Quick 3D
+backend can be replaced without touching the controller or the model layer.
 """
 
 from __future__ import annotations
 
+import math
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
-from pathlib import Path
-from typing import Any, Callable, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 Vec3f = Tuple[float, float, float]
-Quat = Tuple[float, float, float, float]
+Quatf = Tuple[float, float, float, float]
 
 
 @dataclass(frozen=True)
 class ScenePart:
-    index: int
+    uid: int
     def_id: str
-    shape: str  # capsule | cylinder | engine | box | connector
-    center_local: Vec3f
-    size_local: Vec3f  # (diameter X, axial height Y, diameter Z)
-    primary: str
-    accent: str
-    secondary: str
-    metallic: float = 0.2
-    roughness: float = 0.45
-    label_zh: str = ""
-    pickable: bool = True
+    role: str
+    asset_url: str = ""  # file:// URL of the GLB mesh; empty when not renderable
+    position: Vec3f = (0.0, 0.0, 0.0)  # rocket-local metres (Y up, relative to COM)
+    rotation: Quatf = (1.0, 0.0, 0.0, 0.0)
+    size: Vec3f = (1.0, 1.0, 1.0)  # rocket-local extents (X, Y axial, Z)
+    color: str = "#7B8BA0"
+    pick_shape: str = "cylinder"  # cylinder | box | sphere
+    decorative: bool = False
 
 
 @dataclass
 class SceneDescription:
-    parts: List[ScenePart]
-    pick_parts: List[Any]  # render.picking.PickPart
-    nozzle_y: float
-    max_engine_thrust_n: float
-    environment: dict = field(default_factory=dict)
+    parts: List[ScenePart]  # renderable parts, ascending uid
+    adapters: List[ScenePart]  # visual transition rings (decorative, uid = -1)
+    bounds_min: Vec3f
+    bounds_max: Vec3f
+    height: float
+    center_y: float
+    radius: float
+    nozzle_y: float  # rocket-local lowest rendered y (nozzle exit plane)
+    contact_radius: float
+    initial_position: Vec3f  # world render position of the rocket at t=0
+    initial_rotation: Quatf
+    pad_top_y: float  # world y of the pad deck top
+    ground_y: float  # world y of the terrain
+    tower_position: Vec3f = (0.0, 0.0, 0.0)
+    tower_yaw_rad: float = 0.0
+    stage_count: int = 0
+    part_count_total: int = 0
+    name: str = ""
+
+    @property
+    def rendered_uid_list(self) -> List[int]:
+        return [p.uid for p in self.parts]
+
+    def part_by_uid(self, uid: int) -> Optional[ScenePart]:
+        for p in self.parts:
+            if p.uid == uid:
+                return p
+        return None
 
 
 @dataclass
 class RenderFrame:
-    rocket_pos: Vec3f
-    rocket_quat: Quat
+    """Per-frame state pushed from the controller into the scene view."""
+
+    rocket_pos: Vec3f = (0.0, 0.0, 0.0)
+    rocket_quat: Quatf = (1.0, 0.0, 0.0, 0.0)
+    selected_uid: int = -1
+    hovered_uid: int = -1
     flame_level: float = 0.0
     engine_on: bool = False
-    highlighted_def: str = ""
-    selected_def: str = ""
     throttle: float = 0.0
+    # rocket-local y of the nozzle relative to COM (from SceneDescription) — stored so the
+    # view can keep a single source of truth for effect anchoring.
+    nozzle_y: float = -1.0
 
 
 class SceneView(ABC):
-    """Abstract 3D viewport consumed by the UI layer."""
+    """Interface every 3D backend must implement (Qt Quick 3D is one of them)."""
 
     @abstractmethod
     def load_scene(self, scene: SceneDescription) -> None: ...
@@ -61,16 +88,48 @@ class SceneView(ABC):
     def apply_frame(self, frame: RenderFrame) -> None: ...
 
     @abstractmethod
-    def tick(self, dt: float) -> None: ...
+    def tick(self, dt: float) -> None:
+        """Advance camera smoothing / push view properties to the backend."""
 
     @abstractmethod
-    def focus_rocket(self) -> None: ...
+    def orbit(self, delta_yaw_deg: float, delta_pitch_deg: float) -> None: ...
 
     @abstractmethod
-    def reset_view(self) -> None: ...
+    def pan(self, dx_px: float, dy_px: float) -> None: ...
+
+    @abstractmethod
+    def zoom(self, steps: float, cursor_x: Optional[float] = None, cursor_y: Optional[float] = None) -> None: ...
+
+    @abstractmethod
+    def focus_part(self, uid: int) -> Optional[int]: ...
+
+    @abstractmethod
+    def reset_view(self, snap: bool = False) -> None: ...
 
     @abstractmethod
     def toggle_follow(self) -> bool: ...
+
+    @abstractmethod
+    def set_follow(self, follow: bool) -> None: ...
+
+    @abstractmethod
+    def set_shake_enabled(self, enabled: bool) -> None: ...
+
+    @abstractmethod
+    def pick(self, x: float, y: float) -> Optional[int]:
+        """Return the uid under logical pixel (x, y), or None."""
+
+    @abstractmethod
+    def project_point(self, world_xyz: Vec3f) -> Optional[Tuple[float, float]]: ...
+
+    @abstractmethod
+    def resize(self, width: int, height: int) -> None: ...
+
+    @abstractmethod
+    def set_margins(self, left: float, right: float, top: float, bottom: float) -> None: ...
+
+    @abstractmethod
+    def camera_info(self) -> Dict[str, Any]: ...
 
     @abstractmethod
     def show(self) -> None: ...
@@ -78,20 +137,5 @@ class SceneView(ABC):
     @abstractmethod
     def close(self) -> None: ...
 
-    @abstractmethod
-    def grab(self, path: str | Path) -> bool: ...
-
-    def set_part_callbacks(
-        self,
-        on_click: Optional[Callable[[str], None]] = None,
-        on_hover: Optional[Callable[[str], None]] = None,
-    ) -> None:
-        self._on_click = on_click
-        self._on_hover = on_hover
-
-    def set_selection(self, selected_def: str, highlighted_def: str = "") -> None:
-        """Update selection/highlight visuals without waiting for an engine frame."""
-        self._selected_def = selected_def
-        self._highlighted_def = highlighted_def
-        if getattr(self, "_scene", None) is not None and getattr(self, "_frame", None) is not None:
-            self.apply_frame(self._frame)
+    def grab(self) -> Any:  # pragma: no cover - backend specific
+        raise NotImplementedError

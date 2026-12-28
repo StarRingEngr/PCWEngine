@@ -1,0 +1,403 @@
+{
+  "generator": "pcw_ui.assets.generate_assets",
+  "format": 1,
+  "canonical": {
+    "capsule_mk2": [
+      2.0,
+      2.0,
+      2.9
+    ],
+    "fuel_tank_medium": [
+      2.0,
+      2.0,
+      3.4
+    ],
+    "engine_chem_m2": [
+      1.8,
+      1.8,
+      3.4
+    ],
+    "parachute_canister": [
+      0.7,
+      0.7,
+      0.36
+    ],
+    "capsule_mk1": [
+      2.5,
+      2.5,
+      3.0
+    ],
+    "fuel_tank_small": [
+      1.2,
+      1.2,
+      1.6
+    ],
+    "engine_chem_m": [
+      1.0,
+      1.0,
+      1.4
+    ]
+  },
+  "textures": {
+    "concrete.png": {
+      "file": "textures/concrete.png",
+      "bytes": 270799,
+      "sha256": "5692f01faebb2d1f"
+    },
+    "grass.png": {
+      "file": "textures/grass.png",
+      "bytes": 324906,
+      "sha256": "6a2d63cad4910610"
+    },
+    "hazard.png": {
+      "file": "textures/hazard.png",
+      "bytes": 66588,
+      "sha256": "22416b0e68177238"
+    },
+    "smoke_puff.png": {
+      "file": "textures/smoke_puff.png",
+      "bytes": 28819,
+      "sha256": "cfc6970174e957b3"
+    },
+    "glow.png": {
+      "file": "textures/glow.png",
+      "bytes": 3557,
+      "sha256": "3e062ee6be4a924c"
+    },
+    "flame.png": {
+      "file": "textures/flame.png",
+      "bytes": 12932,
+      "sha256": "d0342d89083e6af5"
+    },
+    "ring.png": {
+      "file": "textures/ring.png",
+      "bytes": 14963,
+      "sha256": "e03e4b323f0751de"
+    },
+    "day_sky.hdr": {
+      "file": "textures/day_sky.hdr",
+      "bytes": 2097202,
+      "sha256": "bb4d17413702b8cf"
+    }
+  },
+  "meshes": {
+    "capsule_mk2": {
+      "file": "meshes/capsule_mk2.glb",
+      "bytes": 742972,
+      "sha256": "0e8cb418e23f0f0a",
+      "triangles": 18892,
+      "materials": [
+        "ablator",
+        "ablator_rib",
+        "frame_dark",
+        "glass_blue",
+        "hull_band_cyan",
+        "hull_silver",
+        "steel_bright",
+        "steel_dark",
+        "steel_mid"
+      ],
+      "size": [
+        2.0,
+        2.0,
+        2.9
+      ]
+    },
+    "fuel_tank_medium": {
+      "file": "meshes/fuel_tank_medium.glb",
+      "bytes": 500020,
+      "sha256": "3ff7d8091d941d5b",
+      "triangles": 13944,
+      "materials": [
+        "copper",
+        "decal_tank_medium",
+        "hull_band",
+        "hull_band_cyan",
+        "hull_silver",
+        "hull_white",
+        "safety_yellow",
+        "steel_bright",
+        "steel_dark",
+        "steel_mid"
+      ],
+      "size": [
+        2.0,
+        2.0,
+        3.4
+      ]
+    },
+    "engine_chem_m2": {
+      "file": "meshes/engine_chem_m2.glb",
+      "bytes": 684592,
+      "sha256": "a0767f013d5cf2e1",
+      "triangles": 18288,
+      "materials": [
+        "copper",
+        "frame_dark",
+        "nozzle_inner",
+        "nozzle_outer",
+        "nozzle_rib",
+        "steel_bright",
+        "steel_dark",
+        "steel_mid"
+      ],
+      "size": [
+        1.8,
+        1.8,
+        3.4
+      ]
+    },
+    "parachute_canister": {
+      "file": "meshes/parachute_canister.glb",
+      "bytes": 87508,
+      "sha256": "7f3661e4a7ffd850",
+      "triangles": 2384,
+      "materials": [
+        "ceramic_white",
+        "orange_alarm",
+        "steel_bright",
+        "steel_dark",
+        "steel_mid"
+      ],
+      "size": [
+        0.7,
+        0.7,
+        0.36
+      ]
+    },
+    "capsule_mk1": {
+      "file": "meshes/capsule_mk1.glb",
+      "bytes": 742264,
+      "sha256": "efff68c4098a19bb",
+      "triangles": 18564,
+      "materials": [
+        "ablator",
+        "ablator_rib",
+        "frame_dark",
+        "glass_blue",
+        "hull_band_cyan",
+        "hull_silver",
+        "steel_bright",
+        "steel_dark",
+        "steel_mid"
+      ],
+      "size": [
+        2.5,
+        2.5,
+        3.0
+      ]
+    },
+    "fuel_tank_small": {
+      "file": "meshes/fuel_tank_small.glb",
+      "bytes": 421364,
+      "sha256": "b248e1ae41f56aa7",
+      "triangles": 11568,
+      "materials": [
+        "copper",
+        "decal_tank_small",
+        "hull_band",
+        "hull_band_cyan",
+        "hull_silver",
+        "steel_bright",
+        "steel_dark",
+        "steel_mid"
+      ],
+      "size": [
+        1.2,
+        1.2,
+        1.6
+      ]
+    },
+    "engine_chem_m": {
+      "file": "meshes/engine_chem_m.glb",
+      "bytes": 600240,
+      "sha256": "84d2871a28e2809b",
+      "triangles": 15876,
+      "materials": [
+        "copper",
+        "frame_dark",
+        "nozzle_inner",
+        "nozzle_outer",
+        "nozzle_rib",
+        "steel_bright",
+        "steel_dark",
+        "steel_mid"
+      ],
+      "size": [
+        1.0,
+        1.0,
+        1.4
+      ]
+    },
+    "generic_tank": {
+      "file": "meshes/generic_tank.glb",
+      "bytes": 134648,
+      "sha256": "56dd88763ebc0ffb",
+      "triangles": 3384,
+      "materials": [
+        "g_accent",
+        "hull_white",
+        "steel_bright",
+        "steel_dark",
+        "steel_mid"
+      ],
+      "size": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "generic_engine": {
+      "file": "meshes/generic_engine.glb",
+      "bytes": 115588,
+      "sha256": "7612a10578dcb63e",
+      "triangles": 2848,
+      "materials": [
+        "frame_dark",
+        "g_accent",
+        "nozzle_outer",
+        "steel_bright",
+        "steel_dark",
+        "steel_mid"
+      ],
+      "size": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "generic_capsule": {
+      "file": "meshes/generic_capsule.glb",
+      "bytes": 110736,
+      "sha256": "20f1f3e9128bd6f5",
+      "triangles": 2624,
+      "materials": [
+        "ablator",
+        "g_accent",
+        "g_hull",
+        "steel_dark"
+      ],
+      "size": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "generic_structure": {
+      "file": "meshes/generic_structure.glb",
+      "bytes": 10328,
+      "sha256": "8490d5222f9288bf",
+      "triangles": 96,
+      "materials": [
+        "g_accent",
+        "steel_dark",
+        "steel_mid"
+      ],
+      "size": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "generic_box": {
+      "file": "meshes/generic_box.glb",
+      "bytes": 21020,
+      "sha256": "ce3faac7b9e24942",
+      "triangles": 356,
+      "materials": [
+        "frame_dark",
+        "g_accent",
+        "steel_dark",
+        "steel_mid"
+      ],
+      "size": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "adapter_ring": {
+      "file": "meshes/adapter_ring.glb",
+      "bytes": 48124,
+      "sha256": "63949acfa7a17984",
+      "triangles": 1440,
+      "materials": [
+        "steel_dark",
+        "steel_mid"
+      ]
+    },
+    "launch_pad": {
+      "file": "meshes/launch_pad.glb",
+      "bytes": 562176,
+      "sha256": "f604ab100fcda0c2",
+      "triangles": 4280,
+      "materials": [
+        "beacon",
+        "clamp_amber",
+        "hazard",
+        "pad_concrete",
+        "pad_steel",
+        "paint_white",
+        "steel_bright",
+        "steel_dark",
+        "steel_mid",
+        "trench_dark"
+      ]
+    },
+    "launch_tower": {
+      "file": "meshes/launch_tower.glb",
+      "bytes": 606356,
+      "sha256": "2451d52709f956ef",
+      "triangles": 6292,
+      "materials": [
+        "beacon",
+        "deck",
+        "orange_alarm",
+        "pad_concrete",
+        "safety_yellow",
+        "steel_dark",
+        "tower_dark",
+        "tower_steel",
+        "trench_dark"
+      ]
+    },
+    "terrain": {
+      "file": "meshes/terrain.glb",
+      "bytes": 389656,
+      "sha256": "078a0503dbdff57f",
+      "triangles": 2208,
+      "materials": [
+        "terrain"
+      ]
+    },
+    "horizon_hills": {
+      "file": "meshes/horizon_hills.glb",
+      "bytes": 50640,
+      "sha256": "2c11dcb3a279ff08",
+      "triangles": 640,
+      "materials": [
+        "hills",
+        "hills_near"
+      ]
+    },
+    "flame_core": {
+      "file": "meshes/flame_core.glb",
+      "bytes": 14756,
+      "sha256": "ad2ccba9ee8334a9",
+      "triangles": 308,
+      "materials": [
+        "flame"
+      ]
+    },
+    "flame_outer": {
+      "file": "meshes/flame_outer.glb",
+      "bytes": 14716,
+      "sha256": "8b815d82e3e412ee",
+      "triangles": 308,
+      "materials": [
+        "flame"
+      ]
+    }
+  },
+  "generation_seconds": 9.9
+}

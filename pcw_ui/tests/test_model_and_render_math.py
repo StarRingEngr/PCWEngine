@@ -1,224 +1,297 @@
-"""Pure-Python model / coordinate / camera / picking tests (no Qt)."""
+"""Pure-Python tests: package model, uid identity, visual layer, camera / picking math,
+presentation primitives and controller formatting helpers.  No Qt / GUI required."""
 
+from __future__ import annotations
+
+import copy
+import json
 import math
+from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
-from pcw_ui.model.assembly import AssemblyDocument
-from pcw_ui.model.catalog import EngineSpec, PartCatalog, PartDef, ResourceDef, Vec3
-from pcw_ui.model.visual import FALLBACK, category_label, style_for
-from pcw_ui.render.camera import DEFAULT_DISTANCE_M, MAX_DISTANCE_M, MIN_DISTANCE_M, OrbitCamera
-from pcw_ui.render.coordinates import LaunchSiteFrame, quat_rotate_vec, vec_dot, vec_normalize, vec_sub
-from pcw_ui.render.picking import PickPart, pick_part
+from pcw_ui.model import package as pkg_mod
+from pcw_ui.model import visual
+from pcw_ui.model.package import CraftPackage
+from pcw_ui.render import primitives
+from pcw_ui.render.camera import OrbitCamera
+from pcw_ui.render.coordinates import LaunchSiteFrame
+from pcw_ui.render.picking import build_pick_parts, pick_part
+from pcw_ui.render.qt_scene import layout_metrics
+from pcw_ui.render.scene_builder import build_scene_description
+from pcw_ui.ui.controller import UiController
 
 
-def test_catalog_parses_and_falls_back():
-    raw = {
-        "catalog": "builtin",
-        "count": 2,
-        "parts": [
-            {
-                "id": "tank",
-                "name": "Tank",
-                "category": "fuel",
-                "dry_mass": 100.0,
-                "size": {"x": 1.0, "y": 1.0, "z": 2.0},
-                "resources": {"propellant": {"capacity": 10.0, "density": 0.5, "fill": 1.0}},
-                "engine": None,
-                "break_force": 1000.0,
-                "stiffness": 100.0,
-                "metadata": {"k": "v"},
-            },
-            {
-                "id": "eng",
-                "name": "Engine",
-                "category": "engine",
-                "dry_mass": 50.0,
-                "size": {"x": 0.5, "y": 0.5, "z": 1.0},
-                "resources": {},
-                "engine": {
-                    "kind": "chemical",
-                    "name": "E1",
-                    "thrust_vac": 1234.0,
-                    "isp_vac": 300.0,
-                    "propellant": "propellant",
-                    "thrust_dir_body": {"x": 0.0, "y": 0.0, "z": -1.0},
-                },
-            },
-        ],
-    }
-    cat = PartCatalog.from_query_result(raw)
-    assert len(cat) == 2
-    assert cat.ids() == ["eng", "tank"]
-    tank = cat.require("tank")
-    assert tank.dry_mass == 100.0
-    assert tank.resource_mass(1.0) == pytest.approx(5.0)
-    assert tank.wet_mass(1.0) == pytest.approx(105.0)
-    assert tank.wet_mass(0.5) == pytest.approx(102.5)
-    eng = cat.get("eng")
-    assert isinstance(eng.engine, EngineSpec)
-    assert eng.engine.thrust_vac == 1234.0
-    assert eng.engine.thrust_dir_body == Vec3(0.0, 0.0, -1.0)
-    assert style_for("eng", eng).shape == "engine"
-    # Unknown def must never crash the renderer/model.
-    ghost = cat.get("does_not_exist")
-    assert ghost.id == "does_not_exist"
-    assert ghost.category == "unknown"
-    assert ghost.wet_mass() == 0.0
-    assert style_for("does_not_exist", ghost) == FALLBACK
-    assert style_for("unknown_def", PartDef(id="x", name="x", category="weird", dry_mass=1.0, size=Vec3(1, 1, 1))).shape == "box"
-    assert category_label("fuel") == "燃料"
-    assert category_label("weird") == "weird"
+# ---------------------------------------------------------------------- package model
+def test_default_package_prefers_native_fixture(repo_root):
+    path, is_native = pkg_mod.default_package_path(repo_root)
+    if (repo_root / "fixtures" / "crafts" / "new.pcwcraft.json").is_file():
+        assert is_native is True
+        assert path.name == "new.pcwcraft.json"
+    else:
+        assert is_native is False
 
 
-def test_first_flight_scenario_document(repo_root, scenario_path, live_catalog):
-    doc = AssemblyDocument.from_scenario_file(scenario_path)
-    assert doc.scenario_name == "rocket_first_flight"
-    assert [(p.def_id, p.parent) for p in doc.placements] == [
-        ("capsule_mk1", None),
-        ("fuel_tank_small", 0),
-        ("engine_chem_m", 1),
-    ]
-    assert doc.placements[0].pos == Vec3(0.0, 0.0, 0.0)
-    assert doc.placements[1].pos == Vec3(0.0, 0.0, 2.6)
-    assert doc.placements[2].pos == Vec3(0.0, 0.0, 3.8)
-    out = doc.to_scenario_dict()
-    assert out.get("commands") == []
-    assert any(f.get("name") == "Earth" for f in out.get("frames", []))
-    assert out["entities"][doc.entity_index]["frame"] == "Earth"
-
-    cat = PartCatalog.from_query_result(live_catalog["catalog"])
-    assert len(cat) == 13
-    for pid in ("capsule_mk1", "fuel_tank_small", "engine_chem_m"):
-        assert pid in cat
-    resolved = doc.resolve(cat)
-    assert [p.placement.def_id for p in resolved] == ["capsule_mk1", "fuel_tank_small", "engine_chem_m"]
-    assert sum(p.wet_mass for p in resolved) == pytest.approx(3060.0)
-    assert resolved[0].wet_mass == pytest.approx(1740.0)
-    assert resolved[1].wet_mass == pytest.approx(1020.0)
-    assert resolved[2].wet_mass == pytest.approx(300.0)
-    com = doc.com_local(cat)
-    assert com.z == pytest.approx(1.239215686, abs=1e-6)
-    # Body +Z points down: larger body z placement => smaller rocket-local Y.
-    frame = LaunchSiteFrame.from_scenario(doc.template, doc.entity_index)
-    offs = [frame.part_offset_render_local(p) for p in resolved]
-    assert offs[0][1] == pytest.approx(1.239215686, abs=1e-6)
-    assert offs[1][1] == pytest.approx(-1.360784314, abs=1e-6)
-    assert offs[2][1] == pytest.approx(-2.560784314, abs=1e-6)
-    assert offs[0][1] > offs[1][1] > offs[2][1]
-    assert frame.part_size_render_local(resolved[0]) == pytest.approx((2.5, 3.0, 2.5))
-    assert frame.part_size_render_local(resolved[1]) == pytest.approx((1.2, 1.6, 1.2))
-    assert frame.part_size_render_local(resolved[2]) == pytest.approx((1.0, 1.4, 1.0))
+def test_native_fixture_loads_as_pcw_craft_1(native_package_path):
+    pkg = CraftPackage.from_file(native_package_path)
+    assert pkg.format == "pcw.craft/1"
+    assert pkg.origin == "native"
+    doc = pkg.to_document(None, entity_id=1)
+    assert doc.format == "pcw.craft/1"
+    assert doc.source_kind == "native"
+    assert doc.label == "New"
+    assert len(doc.parts) == 5
+    assert doc.uids_contiguous
+    assert [p.uid for p in doc.parts] == [0, 1, 2, 3, 4]
+    assert [p.def_id for p in doc.parts] == ["capsule_mk2", "parachute_canister", "fuel_tank_medium", "engine_chem_m2", "crew_member"]
+    crew = doc.part_by_uid(4)
+    assert crew is not None and crew.render is False
+    assert len(doc.rendered_parts) == 4
+    assert doc.stages, "native fixture carries stage metadata"
+    # UI runs missions interactively: embedded scripted commands are never replayed.
+    assert doc.to_scenario_dict().get("commands") == []
 
 
-def test_coordinates_mapping_and_initial_orientation(repo_root, scenario_path):
-    doc = AssemblyDocument.from_scenario_file(scenario_path)
-    frame = LaunchSiteFrame.from_scenario(doc.template, doc.entity_index)
-    # ~6.371e6 m physical position becomes pad-local ~(0, 2, 0) in doubles.
-    r = frame.physical_position_to_render((6371002.0, 0.0, 0.0))
-    assert r[0] == pytest.approx(0.0, abs=1e-6)
-    assert r[1] == pytest.approx(2.0, abs=1e-6)
-    assert r[2] == pytest.approx(0.0, abs=1e-6)
-    # Initial quaternion makes rocket-local +Y point to render/world up.
-    att = (0.7071067811865476, 0.0, -0.7071067811865476, 0.0)
-    q = frame.rocket_quat_from_attitude(att)
-    up = quat_rotate_vec(q, (0.0, 1.0, 0.0))
-    assert up[1] == pytest.approx(1.0, abs=1e-9)
-    # A small physical altitude change maps to the same change in render metres.
-    r2 = frame.physical_position_to_render((6371012.0, 0.0, 0.0))
-    assert r2[1] == pytest.approx(12.0, abs=1e-6)
-    # East / north vectors stay orthogonal and north maps to south render -Z.
-    assert frame.north[2] == pytest.approx(1.0, abs=1e-9)
-    assert frame.east[1] == pytest.approx(1.0, abs=1e-9)
+def test_legacy_scenario_still_supported(scenario_path):
+    pkg = CraftPackage.from_file(scenario_path)
+    doc = pkg.to_document(None, entity_id=1)
+    assert doc.format == "scenario"
+    assert doc.source_kind == "scenario"
+    assert doc.label == "rocket_first_flight"
+    assert len(doc.parts) == 3
+    assert doc.uids_contiguous
+    assert len(doc.rendered_parts) == 3
 
 
-def test_orbit_camera_controls_and_damping():
-    cam = OrbitCamera(fov_deg=50.0)
-    assert cam.distance == DEFAULT_DISTANCE_M
-    assert cam.follow is True
-    pose0 = cam.pose((0.0, 2.0, 0.0))
-    dist = math.dist(pose0.position, pose0.target)
-    assert dist == pytest.approx(DEFAULT_DISTANCE_M, abs=1e-9)
-    assert pose0.target == pytest.approx((0.0, 2.15, 0.0))
-
-    yaw0 = cam.yaw_deg
-    cam.orbit(40.0, 15.0)
-    assert cam.yaw_deg != yaw0
-    cam.orbit(0.0, 100000.0)
-    assert cam.pitch_deg <= 85.0
-    cam.orbit(0.0, -100000.0)
-    assert cam.pitch_deg >= -10.0
-
-    d0 = cam.distance
-    ray = cam.ray_from_screen(720.0, 450.0, 1440.0, 900.0, (0.0, 2.0, 0.0))
-    cam.zoom(2.0, ray, (0.0, 2.0, 0.0))
-    assert cam.distance < d0
-    cam.zoom(1000.0, None, (0.0, 2.0, 0.0))
-    assert cam.distance == pytest.approx(MIN_DISTANCE_M)
-    cam.zoom(-10000.0, None, (0.0, 2.0, 0.0))
-    assert cam.distance == pytest.approx(MAX_DISTANCE_M)
-
-    # Follow toggles off with a world-space target and back on relative to rocket.
-    assert cam.toggle_follow((0.0, 2.0, 0.0)) is False
-    target_off = cam._desired_target((0.0, 2.0, 0.0))
-    assert cam.toggle_follow((0.0, 2.0, 0.0)) is True
-    assert cam._desired_target((0.0, 100.0, 0.0))[1] == pytest.approx(100.15)
-    assert target_off is not None
-
-    # Damping converges smoothly toward desired state.
-    cam.reset((0.0, 2.0, 0.0))
-    cam.orbit(45.0, 10.0)
-    before = cam.cur_yaw_deg
-    cam.update(0.016)
-    assert cam.cur_yaw_deg != cam.yaw_deg
-    assert cam.cur_yaw_deg != before
-    for _ in range(300):
-        cam.update(0.016)
-    assert cam.cur_yaw_deg == pytest.approx(cam.yaw_deg, abs=1e-3)
-    assert cam.cur_pitch_deg == pytest.approx(cam.pitch_deg, abs=1e-3)
-
-    # Screen centre ray from the camera points at the target.
-    pose = cam.pose((0.0, 2.0, 0.0))
-    origin, direction = cam.ray_from_screen(720.0, 450.0, 1440.0, 900.0, (0.0, 2.0, 0.0))
-    assert origin == pytest.approx(pose.position)
-    want = vec_normalize(vec_sub(pose.target, pose.position))
-    assert vec_dot(vec_normalize(direction), want) > 0.999999
+def test_same_def_two_instances_keep_distinct_uids(native_package_path):
+    raw = json.loads(native_package_path.read_text(encoding="utf-8"))
+    craft = raw["craft"]
+    parts = craft["parts"] if "parts" in craft else craft.get("stack")
+    assert isinstance(parts, list) and len(parts) >= 2
+    mutated = copy.deepcopy(raw)
+    c2 = mutated["craft"]
+    p2 = c2["parts"] if "parts" in c2 else c2["stack"]
+    # Clone part 0 (capsule_mk2) onto part 1's slot: same def, different instance.
+    for key in ("uid", "def", "pos", "rot", "size", "render", "fill", "name"):
+        if key in p2[0]:
+            p2[1][key] = copy.deepcopy(p2[0][key])
+    if "uid" in p2[1]:
+        p2[1]["uid"] = 1
+    pkg = CraftPackage.from_dict(mutated, path=native_package_path)
+    doc = pkg.to_document(None, entity_id=1)
+    uids = [p.uid for p in doc.parts]
+    assert len(uids) == len(set(uids)) == len(doc.parts)
+    assert uids == list(range(len(doc.parts)))
+    defs = [p.def_id for p in doc.parts]
+    assert defs.count("capsule_mk2") >= 2
+    # Scene builder keeps both instances as separate nodes identified by uid.
+    scene = build_scene_description(doc, (0.0, 0.0, 0.0), (1.0, 0.0, 0.0, 0.0))
+    assert sorted(p.uid for p in scene.parts) == sorted(p.uid for p in doc.rendered_parts)
+    assert len({p.uid for p in scene.parts}) == len(scene.parts)
 
 
-def test_picking_hits_parts_and_blank(scenario_path, live_catalog):
-    doc = AssemblyDocument.from_scenario_file(scenario_path)
-    cat = PartCatalog.from_query_result(live_catalog["catalog"])
-    resolved = doc.resolve(cat)
-    frame = LaunchSiteFrame.from_scenario(doc.template, doc.entity_index)
-    picks = []
-    for pl in resolved:
-        center = frame.part_offset_render_local(pl)
-        size = frame.part_size_render_local(pl)
-        picks.append(
-            PickPart(
-                def_id=pl.placement.def_id,
-                index=pl.index,
-                center_local=center,
-                radius=max(size[0], size[2]) * 0.5,
-                half_height=size[1] * 0.5,
-            )
-        )
-    att = (0.7071067811865476, 0.0, -0.7071067811865476, 0.0)
-    q = frame.rocket_quat_from_attitude(att)
-    rocket_pos = (0.0, 2.0, 0.0)
+def test_invalid_package_is_rejected_with_package_error():
+    with pytest.raises(pkg_mod.PackageError):
+        CraftPackage.from_dict({"format": "something/else"})
 
-    hit_top = pick_part((0.0, 20.0, 0.0), (0.0, -1.0, 0.0), rocket_pos, q, picks)
-    assert hit_top is not None and hit_top.def_id == "capsule_mk1"
-    # Side ray at tank altitude (tank local y=-1.36 -> world y~0.64) hits the tank.
-    tank_world_y = rocket_pos[1] + picks[1].center_local[1]
-    hit_tank = pick_part((10.0, tank_world_y, 0.0), (-1.0, 0.0, 0.0), rocket_pos, q, picks)
-    assert hit_tank is not None and hit_tank.def_id == "fuel_tank_small"
-    # Ray passing far above the rocket misses everything -> blank click deselects.
-    miss = pick_part((10.0, 30.0, 0.0), (0.0, 1.0, 0.0), rocket_pos, q, picks)
-    assert miss is None
-    # A ray through the screen centre from the default camera hits the rocket.
+
+def test_external_xml_bridge_is_read_only(repo_root):
+    import hashlib
+
+    xml = repo_root / "fixtures" / "jno" / "__new__.xml"
+    if not xml.is_file():
+        pytest.skip("no external JNO fixture available")
+    status = pkg_mod.pcwformats_status()
+    assert status.get("available") is True, status
+    digest = hashlib.sha256(xml.read_bytes()).hexdigest()
+    mtime = xml.stat().st_mtime_ns
+    pkg = CraftPackage.from_file(xml)
+    assert pkg.origin == "external"
+    doc = pkg.to_document(None, entity_id=1)
+    assert doc.source_kind == "jno-xml"
+    assert "外部导入" in doc.source_label and "临时桥接" in doc.source_label
+    assert len(doc.parts) >= 1 and doc.uids_contiguous
+    assert doc.to_scenario_dict().get("commands") == []
+    # the bridge never writes back to the user's craft file
+    assert hashlib.sha256(xml.read_bytes()).hexdigest() == digest
+    assert xml.stat().st_mtime_ns == mtime
+
+
+# ---------------------------------------------------------------------- visual layer
+def test_visual_identity_covers_native_defs_and_fallbacks():
+    assert visual.def_display_name("capsule_mk2") == "指令舱 Mk2"
+    assert visual.def_display_name("made_up_part", "自定义件") == "自定义件"
+    assert visual.role_label("tank") == "推进剂储罐"
+    assert visual.role_color("engine").startswith("#")
+    assert visual.role_icon("crew") == "crew"
+    assert visual.asset_key_for("capsule_mk2", "command", "command") == "capsule_mk2"
+    assert visual.asset_key_for("crew_member", "crew", "crew", renderable=False) == ""
+    assert visual.asset_key_for("never_seen_tank", "tank", "fuel") == "generic_tank"
+    style = visual.style_for("fuel_tank_medium")
+    assert style.shape == "cylinder" and style.accent.startswith("#")
+
+
+# ---------------------------------------------------------------------- layout metrics
+@pytest.mark.parametrize("w,h,narrow,panel,topbar,dock", [
+    (1280, 720, True, 280.0, 52.0, 76.0),
+    (1366, 768, True, 280.0, 52.0, 76.0),
+    (1600, 1000, False, 300.0, 56.0, 84.0),
+    (1920, 1080, False, 300.0, 56.0, 84.0),
+])
+def test_layout_metrics_breakpoints(w, h, narrow, panel, topbar, dock):
+    m = layout_metrics(w, h)
+    assert bool(m["narrow"]) is narrow
+    assert m["panelW"] == panel and m["topbarH"] == topbar and m["dockH"] == dock
+    edge = m["edge"]
+    assert m["insetLeft"] == edge + panel + 12.0
+    assert m["insetTop"] == edge + topbar + 12.0
+    assert m["panelY"] == edge + topbar + 10.0
+    assert m["insetBottom"] == m["dockBottom"] + dock + 14.0
+    # camera viewport must stay positive on the smallest supported window
+    assert m["insetLeft"] * 2 < w and m["insetTop"] + m["insetBottom"] < h
+
+
+# ---------------------------------------------------------------------- scene + camera + picking
+@pytest.fixture(scope="module")
+def native_scene(native_package_path):
+    doc = CraftPackage.from_file(native_package_path).to_document(None, entity_id=1)
+    frame = LaunchSiteFrame.from_scenario(doc.scenario, 0)
+    pos = frame.physical_position_to_render((0.0, 0.0, 0.0))
+    quat = frame.rocket_quat_from_attitude(frame.initial_attitude)
+    scene = build_scene_description(doc, pos, quat)
+    return doc, frame, scene
+
+
+def test_scene_description_from_native_document(native_scene):
+    doc, _frame, scene = native_scene
+    assert scene.rendered_uid_list == [p.uid for p in doc.rendered_parts]
+    assert scene.part_count_total == len(doc.parts) == 5
+    assert scene.height > 5.0 and scene.radius > 0.5
+    assert scene.nozzle_y < 0.0 < scene.height
+    # ground sits below the pad deck; tower is offset from the rocket axis
+    assert scene.ground_y < scene.pad_top_y
+    assert abs(scene.tower_position[0]) > 1.0
+    # every rendered node carries a uid and a non-empty asset identity/url
+    for p in scene.parts:
+        assert isinstance(p.uid, int) and p.uid >= 0
+        assert p.asset_url.startswith("file:///")
+        assert p.size[0] > 0 and p.size[1] > 0 and p.size[2] > 0
+
+
+def test_orbit_camera_projects_and_picks_uid(native_scene):
+    _doc, _frame, scene = native_scene
+    w, h = 1600, 1000
+    m = layout_metrics(w, h)
     cam = OrbitCamera()
-    origin, direction = cam.ray_from_screen(720.0, 450.0, 1440.0, 900.0, rocket_pos)
-    center_hit = pick_part(origin, direction, rocket_pos, q, picks)
-    assert center_hit is not None
-    assert center_hit.def_id in {"capsule_mk1", "fuel_tank_small", "engine_chem_m"}
+    cam.configure(scene, w, h, [m["insetLeft"], m["insetRight"], m["insetTop"], m["insetBottom"]])
+    cam.update(0.0, scene.initial_position, scene.initial_rotation, immediate=True)
+    pose = cam.pose(with_shake=False)
+    cam_pos = (pose.position[0], pose.position[1], pose.position[2])
+    assert cam_pos[1] > scene.ground_y
+    info = cam.info()
+    assert info["distance_m"] > 5.0
+
+    pick_parts = build_pick_parts(scene, scene.initial_position, scene.initial_rotation)
+    assert sorted(p.uid for p in pick_parts) == scene.rendered_uid_list
+
+    picked = set()
+    for part in scene.parts:
+        wp = (scene.initial_position[0] + part.position[0], scene.initial_position[1] + part.position[1], scene.initial_position[2] + part.position[2])
+        pix = cam.project(wp, pose)
+        assert pix is not None, f"part uid {part.uid} should be on screen in the hero shot"
+        sx, sy = pix
+        # the projected centre lies inside the free viewport between panels
+        assert m["insetLeft"] * 0.5 < sx < w - m["insetLeft"] * 0.5
+        origin, direction = cam.ray_from_screen(sx, sy, pose)
+        hit = pick_part(pick_parts, origin, direction)
+        assert hit is not None, f"ray through uid {part.uid} should hit the rocket"
+        picked.add(hit.uid)
+    # every rendered uid can be hit from its own projected centre
+    assert picked == set(scene.rendered_uid_list)
+
+    # orbit keeps the target and zooms change distance
+    d0 = cam.info()["distance_m"]
+    cam.zoom(3.0)  # positive steps = zoom in
+    cam.update(0.0, scene.initial_position, scene.initial_rotation, immediate=True)
+    assert cam.info()["distance_m"] < d0
+    cam.reset(snap=True)
+    cam.update(0.0, scene.initial_position, scene.initial_rotation, immediate=True)
+    assert abs(cam.info()["distance_m"] - d0) < 1e-3
+
+
+# ---------------------------------------------------------------------- presentation primitives
+def test_primitives_shape_tables(native_scene):
+    _doc, _frame, scene = native_scene
+    kinds = {"box", "cyl", "cone", "sphere", "rect"}
+    for part in scene.parts:
+        shapes = primitives.part_shapes(part)
+        assert isinstance(shapes, list) and len(shapes) >= 2, f"uid {part.uid} ({part.def_id}) needs a readable silhouette"
+        for s in shapes:
+            assert s["k"] in kinds
+            assert len(s["p"]) == 3 and len(s["r"]) == 3 and len(s["s"]) == 3
+            assert all(v > 0 for v in s["s"]), s
+            assert isinstance(s["c"], str) and s["c"].startswith("#")
+    adapter_shapes = primitives.adapter_shapes(scene.adapters[0]) if scene.adapters else []
+    for s in adapter_shapes:
+        assert s["k"] in kinds and len(s["s"]) == 3
+
+    payload = primitives.site_payload(scene)
+    assert set(payload.keys()) >= {"ground", "pad", "tower"}
+    for group in ("ground", "pad", "tower"):
+        assert len(payload[group]) >= 4, group
+        for s in payload[group]:
+            assert s["k"] in kinds
+            assert len(s["p"]) == 3 and all(math.isfinite(v) for v in s["p"])
+            assert all(v > 0 for v in s["s"])
+    # payload is JSON-serialisable for the QML bridge
+    json.dumps(payload)
+
+
+# ---------------------------------------------------------------------- controller helpers
+def test_summary_fallback_when_core_lacks_craft_analysis(native_package_path):
+    from pcw_ui.model.catalog import EngineSpec, PartCatalog, PartDef, ResourceDef, Vec3
+
+    doc = CraftPackage.from_file(native_package_path).to_document(None, entity_id=1)
+    # Local catalog mirroring the core's part manifest shape (used only when core lacks craft_analysis).
+    def _def_for(part) -> PartDef:
+        res = {}
+        eng = None
+        if part.def_id.startswith("fuel_tank"):
+            res["propellant"] = ResourceDef(capacity=6048.0, density=1.0, fill=1.0)
+        if part.def_id.startswith("engine"):
+            eng = EngineSpec(kind="chem", name=part.def_id, thrust_vac=156000.0, isp_vac=310.0)
+        dry = {"capsule_mk2": 1000.0, "fuel_tank_medium": 550.0, "engine_chem_m2": 780.0}.get(part.def_id, 80.0)
+        return PartDef(id=part.def_id, name=part.def_id, category=part.category, dry_mass=dry, size=Vec3(1.0, 1.0, 1.0), resources=res, engine=eng)
+
+    cat = PartCatalog([_def_for(p) for p in doc.parts])
+
+    class _Sig:
+        def emit(self):
+            pass
+
+    fake = SimpleNamespace(
+        _document=doc,
+        _catalog=cat,
+        _analysis=None,
+        _summary={},
+        _scene=None,
+        _doc_label="",
+        _doc_source_chip="",
+        _doc_spec_line="",
+        _refresh_selected_detail=lambda: None,
+        summaryChanged=_Sig(),
+    )
+    UiController._refresh_summary(fake)
+    s = fake._summary
+    assert s["sourceNote"].startswith("本地估算")
+    assert s["sourceNote"] == "本地估算（核心未提供 craft_analysis）"
+    assert s["wetMass"] > 0.0 and s["dryMass"] > 0.0
+    assert s["thrust"] > 0.0
+    assert "Δv 真空" in s["factsLine"]
+    # doc header stays a single compact line (format · N parts · wet mass)
+    UiController._refresh_doc_header(fake)
+    assert fake._doc_spec_line.startswith("pcw.craft/1 · 5 件")
+    assert "湿重" in fake._doc_spec_line and "\n" not in fake._doc_spec_line
+    assert fake._doc_source_chip
+    assert fake._doc_label == "New"

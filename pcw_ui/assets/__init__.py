@@ -1,0 +1,1 @@
+"""Procedural asset package: mesh toolkit, builders, textures and runtime asset factory."""
