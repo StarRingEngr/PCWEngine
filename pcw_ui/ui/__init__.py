@@ -1,0 +1,1 @@
+"""UI layer (controller + QML view).  Talks only to engine/model/render interfaces."""

@@ -382,3 +382,74 @@ fn state_modify_through_direct_enum_api() {
     assert!(resp.ok);
     let _ = resp.result.unwrap();
 }
+
+#[test]
+fn part_catalog_and_propulsion_derived_readonly_fields() {
+    // Read-only core extensions for the Python UI: built-in part catalog query and per-tick
+    // propulsion diagnostics in Derived. Neither changes command semantics or physics.
+    let scenario = include_str!("../../../scenarios/rocket_first_flight.json");
+    let mut s = EngineSession::from_scenario_json(scenario).expect("first-flight scenario loads");
+
+    let (resp, _) = parse_responses(&s.handle_line(&req(1, "human:pcw_ui", json!({"op": "hello", "protocol_version": 1, "client": "test"}))));
+    assert_eq!(resp["ok"], true);
+    assert!(resp["result"]["capabilities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|c| c == "query:part_catalog"));
+
+    let (resp, _) = parse_responses(&s.handle_line(&req(2, "human:pcw_ui", json!({"op": "query", "query": {"query": "part_catalog"}}))));
+    assert_eq!(resp["ok"], true);
+    let parts = resp["result"]["parts"].as_array().unwrap();
+    assert!(parts.len() >= 3);
+    let capsule = parts.iter().find(|p| p["id"] == "capsule_mk1").expect("capsule in catalog");
+    assert_eq!(capsule["dry_mass"], 1500.0);
+    assert_eq!(capsule["size"], json!({"x": 2.5, "y": 2.5, "z": 3.0}));
+    assert!(capsule["resources"]["propellant"]["capacity"].as_f64().unwrap() > 0.0);
+    let engine = parts.iter().find(|p| p["id"] == "engine_chem_m").expect("engine in catalog");
+    assert_eq!(engine["engine"]["thrust_vac"], 60000.0);
+    assert_eq!(engine["engine"]["isp_vac"], 345.0);
+    assert_eq!(engine["engine"]["thrust_dir_body"], json!({"x": 0.0, "y": 0.0, "z": -1.0}));
+
+    // Tick 0: engine off, wet mass = 1500 + 120 + 300 + 240 + 900 = 3060 kg.
+    let (resp, _) = parse_responses(&s.handle_line(&req(3, "human:pcw_ui", json!({"op": "query", "query": {"query": "derived", "entity": 1}}))));
+    assert_eq!(resp["ok"], true);
+    let d0 = &resp["result"];
+    assert_eq!(d0["mass_kg"], 3060.0);
+    assert_eq!(d0["resources"]["propellant"]["amount"], 1140.0);
+    assert_eq!(d0["engine_active"], false);
+    assert_eq!(d0["thrust_n"], 0.0);
+    assert_eq!(d0["mass_flow_kg_s"], 0.0);
+
+    // Human pilot commands full throttle through the pcw/1 protocol.
+    let (resp, _) = parse_responses(&s.handle_line(&req(4, "human:pcw_ui", json!({"op": "command", "command": {"command": "send_input", "entity": 1, "throttle": 1.0}}))));
+    assert_eq!(resp["ok"], true, "{resp}");
+    let (resp, _) = parse_responses(&s.handle_line(&req(5, "human:pcw_ui", json!({"op": "command", "command": {"command": "step", "ticks": 1}}))));
+    assert_eq!(resp["ok"], true, "{resp}");
+    let (resp, _) = parse_responses(&s.handle_line(&req(6, "human:pcw_ui", json!({"op": "query", "query": {"query": "derived", "entity": 1}}))));
+    let d1 = &resp["result"];
+    assert_eq!(d1["engine_active"], true);
+    assert_eq!(d1["vertical_speed_m_s"].as_f64().unwrap(), d1["speed_m_s"].as_f64().unwrap());
+    assert!(d1["vertical_speed_m_s"].as_f64().unwrap() > 0.0);
+    assert!(d1["horizontal_speed_m_s"].as_f64().unwrap().abs() < 1e-9);
+    assert!((d1["thrust_n"].as_f64().unwrap() - 60000.0).abs() < 1e-6);
+    let expected_mdot = 60000.0 / (345.0 * 9.80665);
+    assert!((d1["mass_flow_kg_s"].as_f64().unwrap() - expected_mdot).abs() < 1e-6);
+    assert!(d1["mass_kg"].as_f64().unwrap() < 3060.0);
+    assert!(d1["thrust_to_weight"].as_f64().unwrap() > 1.99);
+    // Mass accounting: consumed propellant over one 0.05 s tick equals mdot * dt.
+    let consumed = 3060.0 - d1["mass_kg"].as_f64().unwrap();
+    assert!((consumed - expected_mdot * 0.05).abs() < 1e-6);
+
+    // Throttle down: thrust/mass-flow drop to zero and the engine reports inactive.
+    let (resp, _) = parse_responses(&s.handle_line(&req(7, "human:pcw_ui", json!({"op": "command", "command": {"command": "send_input", "entity": 1, "throttle": 0.0}}))));
+    assert_eq!(resp["ok"], true);
+    let (resp, _) = parse_responses(&s.handle_line(&req(8, "human:pcw_ui", json!({"op": "command", "command": {"command": "step", "ticks": 1}}))));
+    assert_eq!(resp["ok"], true);
+    let (resp, _) = parse_responses(&s.handle_line(&req(9, "human:pcw_ui", json!({"op": "query", "query": {"query": "derived", "entity": 1}}))));
+    let d2 = &resp["result"];
+    assert_eq!(d2["engine_active"], false);
+    assert_eq!(d2["thrust_n"], 0.0);
+    assert_eq!(d2["mass_flow_kg_s"], 0.0);
+    assert_eq!(d2["thrust_to_weight"], 0.0);
+}

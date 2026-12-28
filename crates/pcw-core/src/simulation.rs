@@ -222,6 +222,9 @@ impl Simulation {
         self.world.tick = next_tick;
         self.world.coord_time = next_tick as f64 * dt_core;
         self.world.load_accel.clear();
+        self.world.diag.thrust_n.clear();
+        self.world.diag.mass_flow_kg_s.clear();
+        self.world.diag.engine_active.clear();
 
         // 1. Scheduled events due at this tick (exact event points).
         let due = self.world.queue.pop_due(next_tick);
@@ -913,6 +916,15 @@ impl Simulation {
                     .collect();
                 let builtin = crate::domain::builtin_model_metas(self.world.dt_core, &self.world.frames);
                 Ok(json!({"loaded": loaded, "builtin": builtin}))
+            }
+            Query::PartCatalog => {
+                let catalog = crate::builder::PartCatalog::builtin();
+                let parts: Vec<&crate::builder::PartDef> = catalog.parts.values().collect();
+                Ok(json!({
+                    "catalog": "builtin",
+                    "count": parts.len(),
+                    "parts": parts,
+                }))
             }
         }
     }

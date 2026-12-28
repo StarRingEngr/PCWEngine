@@ -1,0 +1,5 @@
+# PCWEngine first-flight 3D UI (Python 3.12)
+PySide6==6.12.1
+
+# Test tooling (pytest is also used by the repository-level checks)
+pytest==9.2.0

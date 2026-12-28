@@ -221,7 +221,7 @@ impl EngineSession {
                 "command:grant_permission", "command:schedule_event",
                 "query:state", "query:derived", "query:events", "query:causal_chain", "query:snapshot",
                 "query:history", "query:telemetry", "query:audit", "query:permissions",
-                "query:capabilities", "query:recording", "query:models",
+                "query:capabilities", "query:recording", "query:models", "query:part_catalog",
                 "batch"
             ],
         }))

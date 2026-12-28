@@ -10,6 +10,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 
+/// Standard gravity used for Isp -> exhaust velocity conversion (m/s²).
+pub const STANDARD_GRAVITY: f64 = 9.80665;
+
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum EngineKind {
@@ -94,7 +97,7 @@ pub struct PropulsionConfig {
 impl Default for PropulsionConfig {
     fn default() -> Self {
         Self {
-            g0: 9.80665,
+            g0: STANDARD_GRAVITY,
             step_ticks: None,
         }
     }
@@ -185,6 +188,9 @@ impl DomainModel for PropulsionModel {
 
             // FFRE is reserved: interface exists, model is not defined yet.
             if engine.kind == EngineKind::Ffre {
+                world.diag.engine_active.insert(id, false);
+                world.diag.thrust_n.insert(id, 0.0);
+                world.diag.mass_flow_kg_s.insert(id, 0.0);
                 if throttle_in > 0.0 && self.state.warned_ffre.insert(id) {
                     world.emit(
                         kinds::PROPULSION_NOT_DEFINED,
@@ -276,6 +282,9 @@ impl DomainModel for PropulsionModel {
             }
 
             let active = thrust > 0.0;
+            world.diag.engine_active.insert(id, active);
+            world.diag.thrust_n.insert(id, thrust);
+            world.diag.mass_flow_kg_s.insert(id, mdot_actual);
             if active && !was_active {
                 world.emit(
                     kinds::ENGINE_IGNITION,

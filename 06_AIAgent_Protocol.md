@@ -39,8 +39,24 @@
 ### 实现的操作集
 - `hello`：握手。请求可带 `protocol_version`、`client`；成功返回 `protocol`、`protocol_version`、`min_supported_version`、`supported_versions`、`capabilities`、`permissions`、`scenario_loaded`、`scenario`、`compatibility_policy`。`protocol_version` 不匹配返回 `incompatible_protocol_version`。
 - 命令 `Command`：`Step {ticks}`、`Pause`、`Resume`、`SetTimeScale {scale}`、`LoadScenario {scenario}`、`SendInput {entity, throttle?, pitch?, yaw?, roll?}`、`SetState {entity, pos?, vel?, mass?, attitude?, ang_vel?}`、`Configure {dt_core?, domains?, history?}`、`RecordStart {label?, checkpoint_interval?}`、`RecordStop`、`Replay {recording}`、`GrantPermission {permission, grant, reason}`、`ScheduleEvent {tick, kind, message?, data?}`。
-- 查询 `Query`：`State`、`Derived`、`Events`、`CausalChain`、`Snapshot {kind:"full"|"delta"}`、`History`、`Telemetry`、`Audit {limit}`、`Permissions`、`Capabilities`、`Recording`、`Models`。
+- 查询 `Query`：`State`、`Derived`、`Events`、`CausalChain`、`Snapshot {kind:"full"|"delta"}`、`History`、`Telemetry`、`Audit {limit}`、`Permissions`、`Capabilities`、`Recording`、`Models`、`PartCatalog`（只读扩展，见下）。
 - 错误码：`bad_request`（JSON/载荷无法解析）、`unsupported_operation`（未知 op 或未知 command/query 变体，不改变引擎状态且 id 保留）、`incompatible_protocol_version`、`no_scenario_loaded`（空会话执行数据操作）、`permission_denied`、`invalid_argument`（参数/状态约束不满足）、`execution_failed`（其他引擎错误）。
+
+### 只读扩展：零件目录与推进遥测（第一次飞行 3D UI，2026-12-28）
+本次只做**只读、增量、向后兼容**的协议/核心扩展，不改变既有命令/查询语义、物理模型、零件参数、10_Verification 阈值与确定性：
+
+- `hello.capabilities` 新增 `query:part_catalog`。
+- 新增查询 `{"query":"part_catalog"}`（`Query::PartCatalog`，`name()=="part_catalog"`，只读，不改变状态、不产生事件/审计副作用）：返回
+  `{"catalog":"builtin","count":13,"parts":[PartDef...]}`。`PartDef` 字段沿用核心内置目录：`id/name/category/dry_mass/size{xyz}/resources{...}/engine/break_force/stiffness/metadata`。UI（`pcw_ui`）以此作为零件事实唯一来源（视觉形状映射独立于核心目录；未知 def 使用通用兜底几何）。
+- `Derived` 响应新增只读字段（旧客户端可忽略）：
+  - `engine_active: bool`：最近一个 tick 推进域是否实际产生推力（FFRE 占位恒为 false）；
+  - `thrust_n: f64`：最近一个 tick 实际推力大小（N；节流为 0 或推进剂耗尽时为 0）；
+  - `mass_flow_kg_s: f64`：最近一个 tick 实际推进剂质量流率（kg/s；关闭时为 0）；
+  - `thrust_to_weight: f64`：`thrust_n / (mass_kg * g0)`，`g0 = 9.80665`（`STANDARD_GRAVITY`）；
+  - `vertical_speed_m_s: f64|null`：速度在中心天体径向（发射点向上）的分量；
+  - `horizontal_speed_m_s: f64|null`：速度切向于中心天体径向的分量大小。
+- 实现位置：`pcw-core/src/command.rs`（`Query::PartCatalog`）、`simulation.rs`（每 tick 起始清空推进诊断并实现目录查询）、`world.rs`（`Diagnostics` 追加 `thrust_n/mass_flow_kg_s/engine_active`，均 `#[serde(default)]`，不参与 `state_hash`/快照）、`domain/propulsion.rs`（`STANDARD_GRAVITY`，每 tick 写入诊断；FFRE 明确写 0/false）、`derived.rs`（汇总为 Derived 字段）。
+- 测试：`crates/pcw-protocol/tests/protocol.rs::part_catalog_and_propulsion_derived_readonly_fields`（直接加载 `scenarios/rocket_first_flight.json`，核对目录字段、湿重 3060 kg、推力 60000 N、质量流率≈17.7342 kg/s、TWR≈2.0、垂直速度=静止/上升总速度、节流归零后推力/流率/active 归零）；`cargo test --workspace` 共 41 项通过；`pcw-headless verify` 保持 8/8。
 
 ### 权限与审计（实现细节）
 - 全新会话仅授予 `read_only` + `control`（AI 默认）；`state_modify`、`config` 必须由人类显式授权。
@@ -65,6 +81,7 @@
 ### 自主测试接口
 - `pcw-verify`：`run_all()` 返回 `VerificationReport`，`write_report()` 写 Markdown/JSON；CLI：`pcw-headless verify [--out reports]`，退出码 0=全过、2=有未过项（AI 自测）。
 - `tools/pcwtools`（可选，标准库 Python）：`verify` / `summary` / `export-scenarios` / `demo-client`。
+- 第一次飞行 3D UI 的独立测试与冒烟：`py -m pytest pcw_ui/tests`（8 项，含无界面自动冒烟、实时时钟驱动暂停/倍率/重置、坐标/相机/拾取、QtQuick3D UI 冒烟）；`py -m pcw_ui.smoke --report reports\first_flight\auto_smoke.json`（无界面真实引擎 600 tick 验收）；`py -m pcw_ui --evidence-dir reports\first_flight`（脚本化截图/数据采集）。
 
 ### 部署与安全说明
 - 请求中的 `source` 由调用方自报；本地单用户 IPC 进程内信任，若跨机/对外暴露需在其前增加认证层（不在本版本范围）。

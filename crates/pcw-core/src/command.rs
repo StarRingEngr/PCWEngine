@@ -295,6 +295,8 @@ pub enum Query {
     Capabilities,
     Recording,
     Models,
+    /// Read-only built-in part catalog (PartDef facts for editors / UI rendering).
+    PartCatalog,
 }
 
 impl Query {
@@ -312,6 +314,7 @@ impl Query {
             Query::Capabilities => "capabilities",
             Query::Recording => "recording",
             Query::Models => "models",
+            Query::PartCatalog => "part_catalog",
         }
     }
 }

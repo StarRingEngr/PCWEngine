@@ -78,6 +78,8 @@ pub fn derived_for(world: &World, id: EntityId) -> Result<Value, String> {
         .unwrap_or_default();
     let speed = v.norm();
     let mut altitude: Option<f64> = None;
+    let mut vertical_speed: Option<f64> = None;
+    let mut horizontal_speed: Option<f64> = None;
     let mut elements = Value::Null;
     let mut central_name: Option<String> = None;
     if let Some(cid) = world.frames.central_body(e.frame) {
@@ -95,6 +97,13 @@ pub fn derived_for(world: &World, id: EntityId) -> Result<Value, String> {
             if cn.radius > 0.0 {
                 altitude = Some(r.norm() - cn.radius);
             }
+            let rmag = r.norm();
+            if rmag > 0.0 {
+                let radial = r / rmag;
+                let v_rad = v.dot(radial);
+                vertical_speed = Some(v_rad);
+                horizontal_speed = Some((speed * speed - v_rad * v_rad).max(0.0).sqrt());
+            }
             elements = orbital_elements(r, v, cn.mu);
         }
     }
@@ -103,6 +112,14 @@ pub fn derived_for(world: &World, id: EntityId) -> Result<Value, String> {
         e.proper_time / coord
     } else {
         1.0
+    };
+    let thrust_n = world.diag.thrust_n.get(&id).copied().unwrap_or(0.0);
+    let mass_flow_kg_s = world.diag.mass_flow_kg_s.get(&id).copied().unwrap_or(0.0);
+    let engine_active = world.diag.engine_active.get(&id).copied().unwrap_or(false);
+    let thrust_to_weight = if e.body.mass > 0.0 && e.body.mass.is_finite() {
+        thrust_n / (e.body.mass * crate::domain::propulsion::STANDARD_GRAVITY)
+    } else {
+        0.0
     };
     Ok(json!({
         "entity": id,
@@ -118,9 +135,15 @@ pub fn derived_for(world: &World, id: EntityId) -> Result<Value, String> {
         "speed_over_c": speed / crate::physics::C,
         "mass_kg": e.body.mass,
         "altitude_m": altitude,
+        "vertical_speed_m_s": vertical_speed,
+        "horizontal_speed_m_s": horizontal_speed,
         "landed": e.landed,
         "heat_flux_w_m2": world.diag.heat_flux.get(&id).copied().unwrap_or(0.0),
         "dynamic_pressure_pa": world.diag.dynamic_pressure.get(&id).copied().unwrap_or(0.0),
+        "engine_active": engine_active,
+        "thrust_n": thrust_n,
+        "mass_flow_kg_s": mass_flow_kg_s,
+        "thrust_to_weight": thrust_to_weight,
         "coordinate_time_s": coord,
         "proper_time_s": e.proper_time,
         "proper_time_rate": ratio,

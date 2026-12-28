@@ -15,6 +15,15 @@ pub struct Diagnostics {
     pub heat_flux: BTreeMap<EntityId, f64>,
     /// Most recent dynamic pressure per entity (Pa).
     pub dynamic_pressure: BTreeMap<EntityId, f64>,
+    /// Actual thrust magnitude produced by the propulsion domain on the most recent tick (N).
+    #[serde(default)]
+    pub thrust_n: BTreeMap<EntityId, f64>,
+    /// Actual propellant mass flow rate on the most recent tick (kg/s).
+    #[serde(default)]
+    pub mass_flow_kg_s: BTreeMap<EntityId, f64>,
+    /// Whether the propulsion domain produced thrust for the entity on the most recent tick.
+    #[serde(default)]
+    pub engine_active: BTreeMap<EntityId, bool>,
 }
 
 pub struct World {
