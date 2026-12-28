@@ -126,6 +126,19 @@ def cmd_demo_client(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_repl(args: argparse.Namespace) -> int:
+    from .repl import run_repl
+
+    root = Path(args.root).resolve()
+    exe = find_exe(root, args.exe)
+    scenario = args.scenario
+    if scenario is None:
+        default = root / "scenarios" / "rocket_assembly_launch.json"
+        if default.exists():
+            scenario = str(default)
+    return run_repl(exe, scenario=scenario, root=root)
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="pcwtools", description="PCWEngine helper tools (delegates to pure-Rust engine)")
     p.add_argument("--root", default=str(REPO_ROOT), help="repository root (default: auto-detected)")
@@ -149,6 +162,10 @@ def build_parser() -> argparse.ArgumentParser:
     d.add_argument("--scenario", default=None, help="scenario JSON file (default: engine built-in)")
     d.add_argument("--ticks", type=int, default=20)
     d.set_defaults(func=cmd_demo_client)
+
+    r = sub.add_parser("repl", help="interactive human test console over the pcw/1 stdio protocol")
+    r.add_argument("--scenario", default=None, help="scenario JSON file (default: scenarios/rocket_assembly_launch.json if present)")
+    r.set_defaults(func=cmd_repl)
     return p
 
 

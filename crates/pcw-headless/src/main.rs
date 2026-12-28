@@ -135,6 +135,43 @@ fn write_recording(rec: &Recording, out: &str) -> Result<PathBuf, String> {
     Ok(path)
 }
 
+/// Advance `total_ticks` fixed ticks while applying tick-indexed scripted commands from the
+/// scenario (`scenario.commands`, e.g. pilot inputs for `run`/`record`). Commands are routed through
+/// the normal command bus/audit path, and are captured by an active recording so replay reproduces them.
+/// Commands due at the final tick are applied before returning (mirrors replayed final-tick commands).
+fn advance_with_scripted_commands(sim: &mut Simulation, total_ticks: u64) -> Result<u64, String> {
+    let mut script = sim.scenario.commands.clone();
+    script.sort_by_key(|c| c.tick);
+    let target = sim.world.tick + total_ticks;
+    let mut cursor = 0usize;
+    let mut executed = 0u64;
+    loop {
+        let t = sim.world.tick;
+        while cursor < script.len() && script[cursor].tick <= t {
+            let c = &script[cursor];
+            if c.tick < t {
+                return Err(format!(
+                    "scenario scripted command at tick {} was missed (current tick {t})",
+                    c.tick
+                ));
+            }
+            sim.execute(&c.source, c.command.clone()).map_err(|e| {
+                format!(
+                    "scenario scripted command at tick {} from '{}' failed: {e}",
+                    c.tick, c.source
+                )
+            })?;
+            cursor += 1;
+        }
+        if sim.world.tick >= target {
+            break;
+        }
+        sim.step_one_tick()?;
+        executed += 1;
+    }
+    Ok(executed)
+}
+
 fn cmd_run(args: &[String]) -> Result<u8, String> {
     let quiet = has_flag(args, "--quiet");
     let (name, sc) = load_scenario(args)?;
@@ -159,7 +196,7 @@ fn cmd_run(args: &[String]) -> Result<u8, String> {
             },
         )?;
     }
-    sim.advance(ticks)?;
+    advance_with_scripted_commands(&mut sim, ticks)?;
     if record_out.is_some() {
         sim.execute("human:cli", Command::RecordStop)?;
     }

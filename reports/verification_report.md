@@ -3,7 +3,7 @@
 - 报告版本：`PCWVerificationReport/1`
 - 核心版本：`pcw-core 0.1.0`
 - 平台：`windows/x86_64`
-- 生成时间：2026-12-28 04:51:32 UTC（unix 1798433492）
+- 生成时间：2026-12-28 05:01:42 UTC（unix 1798434102）
 - 汇总：**8/8 项通过**，AI 自测全部通过；阈值均为**草案**，最终通过标准**待人工签核**
 
 > 说明：本报告由 AI 执行系统按 `10_Verification.md` 自动运行生成。所有阈值来自草案数值，未经过人工签核（见 10 / 12 文档）。
@@ -19,7 +19,7 @@
 | B5 5 | 相对论速度上限 v < c | `max_observed_speed / c` | 1.000000 | ratio | < 1.000000 | PASS（AI 自测通过） |
 | B6 6 | 固定步长（加速下步长序列不变、不丢步） | `step_sequence_mismatch_count` | 0.000000 | count | == 0.000000 | PASS（AI 自测通过） |
 | B7 7 | 回放确定性（哈希一致） | `replay_mismatch_count` | 0.000000 | count | == 0.000000 | PASS（AI 自测通过） |
-| B8 8 | 4GB 内存预算 | `peak_working_set` | 204.867188 | MiB | <= 4096.000000 | PASS（AI 自测通过） |
+| B8 8 | 4GB 内存预算 | `peak_working_set` | 203.695312 | MiB | <= 4096.000000 | PASS（AI 自测通过） |
 
 ## 逐项明细
 
@@ -28,7 +28,7 @@
 - 指标：`position_error / orbital_radius` = 7.454445e-8 ratio
 - 判定：7.454445e-8 < 0.010000 → **PASS（AI 自测通过）**
 - 阈值状态：draft — pending human sign-off (10_Verification)
-- 耗时：5.8 ms
+- 耗时：7.0 ms
 - 细节：
 
 ```json
@@ -57,7 +57,7 @@
 - 指标：`landing_range_deviation / reference_range` = 2.271415e-5 ratio
 - 判定：2.271415e-5 < 0.050000 → **PASS（AI 自测通过）**
 - 阈值状态：draft — pending human sign-off (10_Verification)
-- 耗时：33.0 ms
+- 耗时：28.5 ms
 - 细节：
 
 ```json
@@ -90,7 +90,7 @@
 - 指标：`max(energy_rel_err, mass_rel_err, rocket_eq_dv_rel_err)` = 1.112741e-4 ratio
 - 判定：1.112741e-4 < 0.001000 → **PASS（AI 自测通过）**
 - 阈值状态：draft — pending human sign-off (10_Verification)
-- 耗时：4.7 ms
+- 耗时：6.1 ms
 - 细节：
 
 ```json
@@ -138,7 +138,7 @@
 - 指标：`max_observed_speed / c` = 1.000000 ratio
 - 判定：1.000000 < 1.000000 → **PASS（AI 自测通过）**
 - 阈值状态：draft — pending human sign-off (10_Verification)
-- 耗时：1.2 ms
+- 耗时：1.3 ms
 - 细节：
 
 ```json
@@ -159,7 +159,7 @@
 - 指标：`step_sequence_mismatch_count` = 0.000000 count
 - 判定：0.000000 == 0.000000 → **PASS（AI 自测通过）**
 - 阈值状态：draft — pending human sign-off (10_Verification)
-- 耗时：4.3 ms
+- 耗时：8.1 ms
 - 细节：
 
 ```json
@@ -196,7 +196,7 @@
 - 指标：`replay_mismatch_count` = 0.000000 count
 - 判定：0.000000 == 0.000000 → **PASS（AI 自测通过）**
 - 阈值状态：draft — pending human sign-off (10_Verification)
-- 耗时：117.5 ms
+- 耗时：113.9 ms
 - 细节：
 
 ```json
@@ -225,10 +225,10 @@
 
 ### B8 4GB 内存预算（8）
 
-- 指标：`peak_working_set` = 204.867188 MiB
-- 判定：204.867188 <= 4096.000000 → **PASS（AI 自测通过）**
+- 指标：`peak_working_set` = 203.695312 MiB
+- 判定：203.695312 <= 4096.000000 → **PASS（AI 自测通过）**
 - 阈值状态：draft — pending human sign-off (10_Verification)
-- 耗时：993.2 ms
+- 耗时：888.3 ms
 - 细节：
 
 ```json
@@ -239,10 +239,10 @@
   "history_max_frames": 24,
   "history_retained_frames": 24,
   "peak_working_set_measurement": "GetProcessMemoryInfo.PeakWorkingSetSize",
-  "peak_working_set_mib": 204.8671875,
+  "peak_working_set_mib": 203.6953125,
   "recording_checkpoints": 11,
   "ticks": 1000,
-  "wall_seconds": 0.9931907
+  "wall_seconds": 0.8883488
 }
 ```
 

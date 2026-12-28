@@ -59,3 +59,8 @@
 - [ ] 人工确认渲染/表现层验收（不在本报告范围，见 07）
 - 签核人：__________  日期：__________
 - 修订记录请写入 `12_OpenItems.md` 决策记录。
+
+### 人工介入复跑与签核入口（2026-12-28 追加）
+- 一键预检：`python scripts\human_check.py`（`--fast` 可跳过 cargo test）→ 逐项检查并生成 `reports/human_check_report.md` 与 `reports/human_signoff_template.md`；预检同时刷新本报告的 md/json。
+- 交互式人工体验：`$env:PYTHONPATH="D:\PCWEngine\tools"; python -m pcwtools repl --scenario scenarios\rocket_assembly_launch.json`（权限拒绝→人工授权→改状态→审计；录制→回放）。
+- 详细步骤、预期现象与故障排查见根目录 `HUMAN_TEST_GUIDE.md`；签核时复制模板为 `reports/human_signoff.md` 填写并提交。

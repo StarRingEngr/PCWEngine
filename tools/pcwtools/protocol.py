@@ -6,6 +6,7 @@ import json
 import queue
 import subprocess
 import threading
+import time
 from pathlib import Path
 from typing import Any, Iterable, Optional
 
@@ -48,6 +49,7 @@ class EngineClient:
         )
         self._next_id = 0
         self.notifications: list[dict] = []
+        self._pending: list[dict] = []
         self._inbox: "queue.Queue[Optional[dict]]" = queue.Queue()
         self._reader = threading.Thread(target=self._read_loop, daemon=True)
         self._reader.start()
@@ -65,6 +67,8 @@ class EngineClient:
         self._inbox.put(None)
 
     def _next_message(self) -> Any:
+        if self._pending:
+            return self._pending.pop(0)
         try:
             msg = self._inbox.get(timeout=self.timeout)
         except queue.Empty:
@@ -123,6 +127,35 @@ class EngineClient:
         if not first.get("ok"):
             raise ProtocolError(first.get("error", {}), first)
         return first.get("result", {})
+
+    def drain_notifications(self, wait: float = 0.05) -> list[dict]:
+        """Collect event notifications that arrived after the latest response (non-blocking-ish).
+
+        The server writes the response line first, then any event notifications it caused.
+        This drains those already in flight so interactive callers can display them right away.
+        """
+        got: list[dict] = []
+        deadline = time.time() + wait
+        while True:
+            remaining = deadline - time.time()
+            try:
+                if remaining > 0:
+                    msg = self._inbox.get(timeout=min(remaining, 0.02))
+                else:
+                    msg = self._inbox.get_nowait()
+            except queue.Empty:
+                break
+            if msg is None:
+                self._inbox.put(None)
+                break
+            if isinstance(msg, dict) and msg.get("notification") == "event":
+                self.notifications.append(msg)
+                got.append(msg)
+                deadline = time.time() + 0.01  # keep draining while notifications keep coming
+            else:
+                self._pending.append(msg)
+                break
+        return got
 
     # -- convenience -----------------------------------------------------
     def hello(self, client: str = "pcwtools") -> dict:

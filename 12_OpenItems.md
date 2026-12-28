@@ -30,5 +30,7 @@
 | 2026-12-28 | **B2 参考解复用 `pcw-core::integrator::dopri5_integrate`**（rtol 1e-11/atol 1e-9，分段 0.25 s + 二分到 r=R_EARTH） | 避免引入外部 ODE 工具；共享积分器实现可能掩盖缺陷，属残余风险；核心用独立 RK4 固定步长 dt=0.02 s 已给出 2.27e-5 相对偏差 | 独立参考工具复核（建议人工签核前做一次） |
 | 2026-12-28 | `pcw-headless serve --tcp` 仅承载 AI/控制协议 `pcw/1`（每连接独立会话，顺序服务）；多人同步 `pcw-core::sync` 目前为库级权威状态机 + 单元测试，**尚未接网络传输层** | 初版聚焦无头核心与协议；08 的 8–16 人/网络环境仍未确认 | 立即实现多人网络会话（依赖人数/网络决策，待定） |
 | 2026-12-28 | 验证用场景参数固化在 `crates/pcw-verify/src/scenarios.rs` 并由 `export-scenarios` 导出 10 个 JSON 到 `scenarios/`；`pcw-verify` 依赖 `windows-sys 0.59` 仅用于峰值工作集查询 | 报告可复现、场景可审阅；修改阈值/场景参数需重跑并更新签核记录 | 运行时读外部场景文件（当前 B1–B8 用内置参数以便独立复现） |
+| 2026-12-28 | `scenario.commands`（tick 索引脚本输入）由 `pcw-headless run/record` 按 tick 经正常命令总线应用（受审计、录制激活时写入 `Recording.commands`，故 replay 自动复现）；`serve`/REPL 不自动执行场景脚本，由操作者通过协议控制 | 无头离线运行可复现带自动驾驶脚本的场景（`rocket_assembly_launch` 在 tick 0 满推力、tick 600 关机，700 tick 生成 2 条录制命令，回放 21 检查点一致）；交互式会话保持人工/AI 完全控制，避免脚本在人工刚输入后被覆盖。此前 `scenario.commands` 字段被忽略（场景不会起飞），本次补齐 | 在 `Simulation::new` 自动应用脚本（会与 replay 的录制命令重复执行，且剥夺交互会话控制权，已否决） |
+| 2026-12-28 | 人工介入入口固化为：`scripts/human_check.py`（H01–H13 一键预检，含 `cargo test`、`verify`、场景导出、run/record/replay、serve 脚本、EngineClient 权限流、ctypes 加载 C ABI 动态库、REPL 管道冒烟）+ `tools/pcwtools repl`（交互式人工控制台）+ `HUMAN_TEST_GUIDE.md` + `reports/human_check_report.md` / `human_signoff_template.md` | 人工在 10–30 分钟内可复核全部自动化结论并亲手操作；C ABI 经实际动态库加载验证（而非仅编译通过）；签核模板每次预检刷新但**不覆盖**人工填写的 `reports/human_signoff.md` | 仅提供静态文档与日志（不可交互、无法暴露人工测试问题，已否决） |
 
 > 仍未决的开放项见上方“待定义”列表；其中协议兼容策略细节、精度阈值数值已有实现草案，但签核与最终数值仍待人工确认。

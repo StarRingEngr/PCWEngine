@@ -18,6 +18,8 @@ PCWEngine 是一个面向 Windows 的高精度航空航天模拟核心，不含�
 - 11_Roadmap：里程碑
 - 12_OpenItems：待定项
 
+> 人工测试/签核请直接看：**`HUMAN_TEST_GUIDE.md`**（一键预检、REPL 剧本、签核流程）。
+
 ## 给 AI 执行系统的指令
 1. 按 01–04 实现核心库与无头进程，按 06 暴露协议。
 2. 按 10 的基准跑自主测试，产出报告。
@@ -40,9 +42,12 @@ crates/pcw-headless/            无头 CLI：run / record / replay / serve / ver
 crates/pcw-render-host/         只读渲染宿主占位 crate（消费快照/事件、表现层插值；不含 GPU/窗口）
 scenarios/*.json                10 个固化的可审阅场景（由 export-scenarios 生成）
 reports/verification_report.md|json   AI 自测报告（阈值标注草案，待人工签核）
+reports/human_check_report.md    最近一次人工预检结果（H01–H13）；human_signoff_template.md 为签核模板
+scripts/human_check.py           人工介入一键预检脚本（cargo test / verify / CLI / 协议 / C ABI ctypes / REPL 冒烟）
+HUMAN_TEST_GUIDE.md              人工测试介入指南（复跑、REPL 剧本、签核、故障排查）
 examples/serve_demo.jsonl       协议演示请求脚本（serve --script）
-examples/rocket_assembly_recording.json  录制/回放样例（PCWRecording/1）
-tools/pcwtools/                 可选 Python 标准库辅助包（verify 汇总 / 场景导出 / 协议客户端）
+examples/rocket_assembly_recording.json  录制/回放样例（PCWRecording/1，700 tick，含 2 条脚本输入）
+tools/pcwtools/                 可选 Python 标准库辅助包（repl 交互控制台 / verify 汇总 / 场景导出 / 协议客户端）
 ```
 各文档的实现附录：`06`（协议报文/权限/兼容策略/C ABI）、`08`（同步细节）、`10`（基准实现与实测结果）、`12`（全部决策记录与开放项状态）。
 
@@ -60,12 +65,16 @@ cargo build --release -p pcw-headless
 # 可选：Python 辅助
 $env:PYTHONPATH = "D:\PCWEngine\tools"; python -m pcwtools summary
 $env:PYTHONPATH = "D:\PCWEngine\tools"; python -m pcwtools demo-client --scenario scenarios\rocket_assembly_launch.json
+# 人工介入测试（推荐从一键预检开始；详见 HUMAN_TEST_GUIDE.md）
+python scripts\human_check.py                   # 全量预检；--fast 跳过 cargo test
+$env:PYTHONPATH = "D:\PCWEngine\tools"; python -m pcwtools repl --scenario scenarios\rocket_assembly_launch.json
 ```
 
 ### 自主验收结论（AI 自测，release/Windows x86_64）
 - 测试：`pcw-core` 16 项单元测试、`pcw-protocol` 7 项集成测试、`pcw-render-host` 2 项测试全部通过。
 - 基准：**B1–B8 全部 8/8 通过**（B1 7.45e-8；B2 2.27e-5；B3 1.11e-4；B4 0 m；B5 最大 v/c < 1 且 401 次钳制；B6 0 不一致；B7 0 不一致；B8 峰值 204.87 MiB）。详见 `reports/verification_report.md`。
 - **所有阈值仍为 10_Verification 草案数值，标注 `draft — pending human sign-off`；最终通过标准待人工签核。**
+- 人工介入就绪：`python scripts\human_check.py`（H01–H13 一键预检，含真实加载 `pcw_protocol.dll` 验证 C ABI 与 REPL 冒烟）全部 PASS；`python -m pcwtools repl` 提供交互式人工控制台；`scenario.commands` 脚本输入在 `run`/`record` 中按 tick 应用并进入录制/回放。
 
 ### 边界与待办（人工）
 - 渲染/表现层（07）：`pcw-render-host` 仅为只读数据流占位，不含真实渲染后端；归人工主攻。
