@@ -17,7 +17,7 @@ use crate::state::{
 };
 use crate::world::World;
 use serde_json::{json, Value};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::time::Instant;
 
 pub struct Simulation {
@@ -926,7 +926,97 @@ impl Simulation {
                     "parts": parts,
                 }))
             }
+            Query::CraftAnalysis { entity } => self.craft_analysis(entity),
         }
+    }
+
+    /// Read-only vessel design analysis. All values are derived in the core from the entity's
+    /// assembly / catalog / propulsion parameters; the UI must not recompute physics.
+    ///
+    /// Definitions:
+    /// - `wet_mass_kg` = `dry_mass_kg` + full propellant capacity mass (design full-load mass,
+    ///   independent of current burn state).
+    /// - `propellant_kg` = current remaining propellant mass (equals capacity at tick 0).
+    /// - `propellant_capacity_kg` = full propellant capacity mass.
+    /// - `engine_count` = number of engines the core actually drives (current core drives the
+    ///   first engine only, so this is 1 if an active engine spec exists, else 0).
+    /// - `total_thrust_vac_n` / `isp_vac_s` = the currently effective engine's vacuum values.
+    /// - `twr_sea_level` = total_thrust_vac_n / (wet_mass_kg * g0).
+    /// - `delta_v_vac_m_s` = isp_vac_s * g0 * ln(wet_mass_kg / dry_mass_kg); 0 if undefined.
+    pub fn craft_analysis(&self, entity: EntityId) -> Result<Value, String> {
+        let e = self
+            .world
+            .state
+            .get(entity)
+            .ok_or_else(|| format!("entity {entity} does not exist"))?;
+        if e.kind != "vessel" {
+            return Err(format!(
+                "entity {entity} is not a vessel (kind '{}')",
+                e.kind
+            ));
+        }
+        let part_count = e.assembly.as_ref().map(|a| a.parts.len()).unwrap_or(1);
+        let dry_mass = e
+            .assembly
+            .as_ref()
+            .map(|a| a.dry_mass)
+            .unwrap_or(e.body.dry_mass);
+        let mut prop_keys: BTreeSet<String> = BTreeSet::new();
+        if let Some(asm) = &e.assembly {
+            for p in &asm.parts {
+                if let Some(eng) = &p.engine {
+                    prop_keys.insert(eng.propellant.clone());
+                }
+            }
+        }
+        if prop_keys.is_empty() {
+            if let Some(eng) = &e.engine {
+                prop_keys.insert(eng.propellant.clone());
+            } else {
+                prop_keys.insert("propellant".to_string());
+            }
+        }
+        let mut propellant_kg = 0.0;
+        let mut propellant_capacity_kg = 0.0;
+        for key in &prop_keys {
+            if let Some(r) = e.resources.get(key) {
+                propellant_kg += r.amount.max(0.0) * r.density;
+                propellant_capacity_kg += r.capacity.max(0.0) * r.density;
+            }
+        }
+        let wet_mass_kg = dry_mass + propellant_capacity_kg;
+        let (total_thrust_vac_n, isp_vac_s, engine_count) = match &e.engine {
+            Some(eng) => (eng.thrust_vac, eng.isp_vac, 1u32),
+            None => (0.0, 0.0, 0u32),
+        };
+        let g0 = crate::domain::propulsion::STANDARD_GRAVITY;
+        let twr_sea_level = if wet_mass_kg > 0.0 {
+            total_thrust_vac_n / (wet_mass_kg * g0)
+        } else {
+            0.0
+        };
+        let delta_v_vac_m_s = if dry_mass > 0.0
+            && wet_mass_kg >= dry_mass
+            && wet_mass_kg > 0.0
+            && isp_vac_s > 0.0
+        {
+            isp_vac_s * g0 * (wet_mass_kg / dry_mass).ln()
+        } else {
+            0.0
+        };
+        Ok(json!({
+            "entity": entity,
+            "part_count": part_count,
+            "wet_mass_kg": wet_mass_kg,
+            "dry_mass_kg": dry_mass,
+            "propellant_kg": propellant_kg,
+            "propellant_capacity_kg": propellant_capacity_kg,
+            "engine_count": engine_count,
+            "total_thrust_vac_n": total_thrust_vac_n,
+            "isp_vac_s": isp_vac_s,
+            "twr_sea_level": twr_sea_level,
+            "delta_v_vac_m_s": delta_v_vac_m_s,
+        }))
     }
 
     pub fn audit_entries(&self) -> &[crate::command::AuditEntry] {

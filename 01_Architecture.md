@@ -30,3 +30,8 @@
 - Builder：零件图与质量属性聚合。
 - Recorder：录制、回放、确定性校验。
 - CommandBus：命令、权限、审计。
+
+## 原生载具格式与外部桥接（2026-12-28）
+- 自研原生载具文档格式 `pcw.craft/1`（`.pcwcraft.json`：`craft` 清单 + 内嵌可运行 `scenario`）与 `tools/pcwformats/` 原生包工具链；面向未来 VAB/载具库/运行时，是核心、数据模型与 UI 的共同事实来源。
+- 外部 SimpleRockets 2 / Juno XML 仅通过 `tools/pcwformats/jno/` 临时导入适配器转为原生包；核心 `pcw-core` 不出现任何外部类型名或专用字段，`source_ref`/`source_meta` 只作可选诊断/透传。未来自研编辑器成熟后可整体移除该适配器而不影响核心与原生格式（详见 `docs/JNO_BRIDGE.md`）。
+- 核心只读增量扩展：5 个原生 `PartDef`、`PartPlacement.overrides`（通用实例级参数覆盖）、`Query::CraftAnalysis`（`craft_analysis`）与 `Derived.clearance_m`。

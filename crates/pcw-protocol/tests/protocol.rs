@@ -453,3 +453,121 @@ fn part_catalog_and_propulsion_derived_readonly_fields() {
     assert_eq!(d2["mass_flow_kg_s"], 0.0);
     assert_eq!(d2["thrust_to_weight"], 0.0);
 }
+
+#[test]
+fn native_catalog_entries_and_craft_analysis() {
+    let scenario = include_str!("../../../scenarios/rocket_first_flight.json");
+    let mut s = EngineSession::from_scenario_json(scenario).expect("first-flight scenario loads");
+
+    // hello advertises the new read-only query.
+    let (resp, _) = parse_responses(&s.handle_line(&req(1, "human:pcw_ui", json!({"op": "hello"}))));
+    assert!(resp["result"]["capabilities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|c| c == "query:craft_analysis"));
+
+    // Five new native PartDefs are published by part_catalog with no external-format names.
+    let (resp, _) = parse_responses(&s.handle_line(&req(2, "human:pcw_ui", json!({"op": "query", "query": {"query": "part_catalog"}}))));
+    assert_eq!(resp["ok"], true);
+    let parts = resp["result"]["parts"].as_array().unwrap();
+    for id in ["capsule_mk2", "fuel_tank_medium", "engine_chem_m2", "parachute_canister", "crew_member"] {
+        assert!(parts.iter().any(|p| p["id"] == id), "part_catalog missing {id}");
+    }
+    let eng = parts.iter().find(|p| p["id"] == "engine_chem_m2").unwrap();
+    assert_eq!(eng["engine"]["kind"], "chemical");
+    assert_eq!(eng["engine"]["thrust_vac"], 156000.0);
+    assert_eq!(eng["engine"]["isp_vac"], 253.0);
+    assert_eq!(eng["engine"]["thrust_dir_body"], json!({"x": 0.0, "y": 0.0, "z": -1.0}));
+    assert_eq!(eng["category"], "engine");
+    let crew = parts.iter().find(|p| p["id"] == "crew_member").unwrap();
+    assert_eq!(crew["metadata"]["render"], "false");
+    assert_eq!(crew["metadata"]["role"], "crew");
+    // No JNO-specific names leak into the native catalog.
+    let serialized = serde_json::to_string(&resp).unwrap();
+    for forbidden in ["CommandPod4", "Fuselage1", "RocketEngine1", "Parachute1"] {
+        assert!(!serialized.contains(forbidden), "catalog leaked external name {forbidden}");
+    }
+
+    // craft_analysis on the 3-part first-flight rocket.
+    let (resp, _) = parse_responses(&s.handle_line(&req(3, "human:pcw_ui", json!({"op": "query", "query": {"query": "craft_analysis", "entity": 1}}))));
+    assert_eq!(resp["ok"], true, "{resp}");
+    let a = &resp["result"];
+    assert_eq!(a["entity"], 1);
+    assert_eq!(a["part_count"], 3);
+    assert_eq!(a["wet_mass_kg"], 3060.0);
+    assert_eq!(a["dry_mass_kg"], 1920.0);
+    assert_eq!(a["propellant_kg"], 1140.0);
+    assert_eq!(a["propellant_capacity_kg"], 1140.0);
+    assert_eq!(a["engine_count"], 1);
+    assert_eq!(a["total_thrust_vac_n"], 60000.0);
+    assert_eq!(a["isp_vac_s"], 345.0);
+    let g0 = 9.80665_f64;
+    assert!((a["twr_sea_level"].as_f64().unwrap() - 60000.0 / (3060.0 * g0)).abs() < 1e-9);
+    let dv_expected = 345.0 * g0 * (3060.0_f64 / 1920.0).ln();
+    assert!((a["delta_v_vac_m_s"].as_f64().unwrap() - dv_expected).abs() < 1e-6);
+
+    // After burning a few ticks: full-load wet_mass stays design value, propellant_kg decreases.
+    let (resp, _) = parse_responses(&s.handle_line(&req(4, "human:pcw_ui", json!({"op": "command", "command": {"command": "send_input", "entity": 1, "throttle": 1.0}}))));
+    assert_eq!(resp["ok"], true);
+    let (resp, _) = parse_responses(&s.handle_line(&req(5, "human:pcw_ui", json!({"op": "command", "command": {"command": "step", "ticks": 1}}))));
+    assert_eq!(resp["ok"], true);
+    let (resp, _) = parse_responses(&s.handle_line(&req(6, "human:pcw_ui", json!({"op": "query", "query": {"query": "craft_analysis", "entity": 1}}))));
+    assert_eq!(resp["result"]["wet_mass_kg"], 3060.0);
+    assert!(resp["result"]["propellant_kg"].as_f64().unwrap() < 1140.0);
+
+    // Unknown entity and non-vessel entity return structured errors.
+    let (resp, _) = parse_responses(&s.handle_line(&req(7, "human:pcw_ui", json!({"op": "query", "query": {"query": "craft_analysis", "entity": 99}}))));
+    assert_eq!(resp["ok"], false);
+    assert_eq!(resp["error"]["code"], "invalid_argument");
+    let mut sc: Value = serde_json::from_str(scenario).unwrap();
+    sc["entities"][0]["kind"] = json!("structure");
+    let mut non_vessel = EngineSession::from_scenario_json(&sc.to_string()).unwrap();
+    let (resp, _) = parse_responses(&non_vessel.handle_line(&req(8, "human:pcw_ui", json!({"op": "query", "query": {"query": "craft_analysis", "entity": 1}}))));
+    assert_eq!(resp["ok"], false);
+    assert_eq!(resp["error"]["code"], "invalid_argument");
+    assert!(resp["error"]["message"].as_str().unwrap().contains("not a vessel"));
+}
+
+#[test]
+fn derived_clearance_respects_contact_radius_tag() {
+    let base = include_str!("../../../scenarios/rocket_first_flight.json");
+    // Entity starts at r = R_EARTH + 2.0 m: altitude = 2.0 m.
+    for (radius, expected_clearance) in [(Some("2.0"), 0.0), (Some("5.0"), -3.0), (None, 2.0), (Some("bad"), 2.0)] {
+        let mut sc: Value = serde_json::from_str(base).unwrap();
+        let tags = sc["entities"][0]["tags"].as_object_mut().unwrap();
+        match radius {
+            Some(r) => {
+                tags.insert("contact_radius".to_string(), json!(r));
+            }
+            None => {
+                tags.remove("contact_radius");
+            }
+        }
+        let mut s = EngineSession::from_scenario_json(&sc.to_string()).unwrap();
+        let (resp, _) = parse_responses(&s.handle_line(&req(1, "human:pcw_ui", json!({"op": "query", "query": {"query": "derived", "entity": 1}}))));
+        assert_eq!(resp["ok"], true, "{resp}");
+        assert!((resp["result"]["altitude_m"].as_f64().unwrap() - 2.0).abs() < 1e-9);
+        let clearance = resp["result"]["clearance_m"].as_f64().expect("clearance_m must be numeric for Earth entity");
+        assert!(
+            (clearance - expected_clearance).abs() < 1e-9,
+            "radius={radius:?}: clearance {clearance} != {expected_clearance}"
+        );
+    }
+    // Missing altitude (no central body) yields null clearance rather than a bogus number.
+    let scenario = json!({
+        "name": "root-only", "dt_core": 0.05, "root_name": "Barycenter", "granted": [], "frames": [], "domains": {},
+        "entities": [{
+            "name": "Free", "kind": "vessel", "frame": "Barycenter",
+            "pos": {"x": 0.0, "y": 0.0, "z": 0.0}, "vel": {"x": 0.0, "y": 0.0, "z": 0.0},
+            "attitude": {"w": 1.0, "x": 0.0, "y": 0.0, "z": 0.0},
+            "mass": 100.0, "dry_mass": 100.0, "resources": {}, "parts": null, "engine": null,
+            "throttle": 0.0, "tags": {"contact_radius": "1.0"}, "landed": false
+        }]
+    });
+    let mut s = EngineSession::from_scenario_json(&scenario.to_string()).unwrap();
+    let (resp, _) = parse_responses(&s.handle_line(&req(1, "human:pcw_ui", json!({"op": "query", "query": {"query": "derived", "entity": 1}}))));
+    assert_eq!(resp["ok"], true, "{resp}");
+    assert!(resp["result"]["altitude_m"].is_null());
+    assert!(resp["result"]["clearance_m"].is_null());
+}

@@ -297,6 +297,8 @@ pub enum Query {
     Models,
     /// Read-only built-in part catalog (PartDef facts for editors / UI rendering).
     PartCatalog,
+    /// Read-only vessel design analysis (mass budget, thrust, TWR, ideal delta-v).
+    CraftAnalysis { entity: EntityId },
 }
 
 impl Query {
@@ -315,6 +317,7 @@ impl Query {
             Query::Recording => "recording",
             Query::Models => "models",
             Query::PartCatalog => "part_catalog",
+            Query::CraftAnalysis { .. } => "craft_analysis",
         }
     }
 }

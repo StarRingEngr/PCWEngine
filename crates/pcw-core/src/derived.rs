@@ -108,6 +108,13 @@ pub fn derived_for(world: &World, id: EntityId) -> Result<Value, String> {
         }
     }
     let coord = world.coord_time;
+    let contact_radius = e
+        .tags
+        .get("contact_radius")
+        .and_then(|s| s.parse::<f64>().ok())
+        .filter(|v| v.is_finite())
+        .unwrap_or(0.0);
+    let clearance_m = altitude.map(|a| a - contact_radius);
     let ratio = if coord > 0.0 {
         e.proper_time / coord
     } else {
@@ -135,6 +142,7 @@ pub fn derived_for(world: &World, id: EntityId) -> Result<Value, String> {
         "speed_over_c": speed / crate::physics::C,
         "mass_kg": e.body.mass,
         "altitude_m": altitude,
+        "clearance_m": clearance_m,
         "vertical_speed_m_s": vertical_speed,
         "horizontal_speed_m_s": horizontal_speed,
         "landed": e.landed,

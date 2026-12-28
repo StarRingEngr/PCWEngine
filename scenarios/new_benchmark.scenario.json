@@ -1,0 +1,209 @@
+{
+  "name": "new_benchmark",
+  "description": "Compiled from imported craft '__new__.xml' via jno-xml@1; Earth launch pad, body +Z down.",
+  "dt_core": 0.05,
+  "root_name": "SSB",
+  "root_mu": 0.0,
+  "time_mode": "single_player",
+  "initial_time_scale": 1.0,
+  "min_time_scale": null,
+  "per_tick_budget_us": null,
+  "seed": 0,
+  "rebase_threshold": 100000000.0,
+  "history": {
+    "enabled": false,
+    "interval_ticks": 100,
+    "max_frames": 64
+  },
+  "granted": [],
+  "frames": [
+    {
+      "name": "Earth",
+      "kind": "planet",
+      "parent": null,
+      "mu": 398600441800000.0,
+      "radius": 6371000.0,
+      "soi_radius": 924000000.0,
+      "pos": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+      },
+      "vel": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+      },
+      "rotation_rate": 7.2921159e-05
+    }
+  ],
+  "domains": {
+    "ground": {
+      "body": "Earth",
+      "friction_mu": 0.3,
+      "landed_speed_threshold": 5.0,
+      "restitution": 0.0,
+      "step_ticks": 1
+    },
+    "orbit": {
+      "include_perturbations": false,
+      "integrator": "rk4",
+      "step_ticks": 1
+    },
+    "propulsion": {
+      "step_ticks": 1
+    },
+    "structure": {
+      "step_ticks": 1
+    },
+    "thermal": {
+      "max_internal_dt": 0.5,
+      "step_ticks": 10
+    }
+  },
+  "entities": [
+    {
+      "name": "New",
+      "kind": "vessel",
+      "frame": "Earth",
+      "pos": {
+        "x": 6371005.72354427,
+        "y": 0.0,
+        "z": 0.0
+      },
+      "vel": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+      },
+      "attitude": {
+        "w": 0.7071067811865476,
+        "x": 0.0,
+        "y": -0.7071067811865476,
+        "z": 0.0
+      },
+      "ang_vel": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+      },
+      "mass": null,
+      "dry_mass": null,
+      "inertia_diag": null,
+      "resources": {},
+      "parts": [
+        {
+          "def": "capsule_mk2",
+          "pos": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": -2.129538
+          },
+          "fill": 1.0,
+          "parent": null,
+          "overrides": {
+            "dry_mass": 601.724646114,
+            "size": {
+              "x": 2.0,
+              "y": 2.0,
+              "z": 2.9
+            },
+            "resources": {
+              "propellant": {
+                "capacity": 3410.859375
+              }
+            }
+          }
+        },
+        {
+          "def": "parachute_canister",
+          "pos": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": -3.754538
+          },
+          "fill": 1.0,
+          "parent": 0,
+          "overrides": {
+            "dry_mass": 446.768761,
+            "size": {
+              "x": 0.7,
+              "y": 0.7,
+              "z": 0.35
+            }
+          }
+        },
+        {
+          "def": "fuel_tank_medium",
+          "pos": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 1.070462
+          },
+          "fill": 1.0,
+          "parent": 0,
+          "overrides": {
+            "dry_mass": 551.359003917,
+            "size": {
+              "x": 2.0,
+              "y": 2.0,
+              "z": 3.5
+            },
+            "resources": {
+              "propellant": {
+                "capacity": 6047.565917969
+              }
+            }
+          }
+        },
+        {
+          "def": "engine_chem_m2",
+          "pos": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 4.270462
+          },
+          "fill": 1.0,
+          "parent": 2,
+          "overrides": {
+            "dry_mass": 788.880157,
+            "size": {
+              "x": 1.8,
+              "y": 1.8,
+              "z": 2.9
+            },
+            "engine": {
+              "thrust_vac": 156000.0,
+              "isp_vac": 253.0
+            }
+          }
+        },
+        {
+          "def": "crew_member",
+          "pos": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": -2.129538
+          },
+          "fill": 1.0,
+          "parent": 0,
+          "overrides": {
+            "dry_mass": 116.126,
+            "size": {
+              "x": 0.4,
+              "y": 0.4,
+              "z": 0.9
+            }
+          }
+        }
+      ],
+      "engine": null,
+      "throttle": 0.0,
+      "tags": {
+        "contact_radius": "5.72354427"
+      },
+      "landed": false
+    }
+  ],
+  "commands": []
+}

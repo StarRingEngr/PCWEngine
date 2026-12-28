@@ -1,0 +1,257 @@
+{
+  "report_version": "PCWVerificationReport/1",
+  "engine_version": "0.1.0",
+  "platform": "windows/x86_64",
+  "generated_unix_s": 1798452708,
+  "generated_utc": "2026-12-28 10:11:48 UTC",
+  "draft_thresholds": true,
+  "passed_all": true,
+  "passed_count": 8,
+  "total_count": 8,
+  "results": [
+    {
+      "id": 1,
+      "code": "B1",
+      "name": "轨道传播 24h",
+      "metric": "position_error / orbital_radius",
+      "value": 7.454444922294933e-8,
+      "unit": "ratio",
+      "threshold": 0.01,
+      "comparator": "<",
+      "threshold_status": "draft — pending human sign-off (10_Verification)",
+      "passed": true,
+      "details": {
+        "dt_core_s": 10.0,
+        "error_m": 0.5047404656885899,
+        "measured_position_m": [
+          -5891757.256052024,
+          -3336710.5575429685,
+          0.0
+        ],
+        "note": "reference: analytic Kepler two-body propagation",
+        "orbital_radius_m": 6771000.0,
+        "reference_position_m": [
+          -5891757.510606599,
+          -3336710.1216933317,
+          -0.0
+        ],
+        "ticks": 8640,
+        "velocity_error_m_s": 0.000571008941004456
+      },
+      "duration_ms": 5.098400000000001
+    },
+    {
+      "id": 2,
+      "code": "B2",
+      "name": "再入弹道落点偏差",
+      "metric": "landing_range_deviation / reference_range",
+      "value": 0.000022714154556754466,
+      "unit": "ratio",
+      "threshold": 0.05,
+      "comparator": "<",
+      "threshold_status": "draft — pending human sign-off (10_Verification)",
+      "passed": true,
+      "details": {
+        "ballistic_coefficient_kg_m2": 300.0,
+        "core_flight_time_s": 494.96000000000004,
+        "core_impact_position_m": [
+          6037838.478731999,
+          2033260.3140629227,
+          0.0
+        ],
+        "core_impact_speed_m_s": 70.60096098289465,
+        "core_range_km": 2069.4607397618684,
+        "deviation_km": 0.04700711881904863,
+        "dt_core_s": 0.02,
+        "reference_flight_time_s": 494.7938304901798,
+        "reference_impact_position_m": [
+          6037823.476572804,
+          2033304.8629623384,
+          0.0
+        ],
+        "reference_integrator": "DOPRI5 rtol=1e-11 atol=1e-9",
+        "reference_range_km": 2069.507746880687,
+        "reference_steps": 1985
+      },
+      "duration_ms": 29.5131
+    },
+    {
+      "id": 3,
+      "code": "B3",
+      "name": "能量/质量守恒",
+      "metric": "max(energy_rel_err, mass_rel_err, rocket_eq_dv_rel_err)",
+      "value": 0.0001112741274972187,
+      "unit": "ratio",
+      "threshold": 0.001,
+      "comparator": "<",
+      "threshold_status": "draft — pending human sign-off (10_Verification)",
+      "passed": true,
+      "details": {
+        "burn_time_s": 20.0,
+        "dt_core_mass_s": 0.01,
+        "dv_rel_err": 0.0001112741274972187,
+        "dv_rocket_equation_m_s": 1481.9336477401334,
+        "dv_simulated_m_s": 1482.0985486137945,
+        "energy_final_j_per_kg": -22777168.108236093,
+        "energy_initial_j_per_kg": -22777168.102857143,
+        "energy_rel_err": 2.36155362376446e-10,
+        "mass_rel_err": 3.109141196944165e-14,
+        "orbit_ticks": 8640,
+        "propellant_burned_kg": 354.683900166247,
+        "propellant_expected_kg": 354.68390016623596,
+        "rocket_mass_final_kg": 645.316099833753,
+        "rocket_mass_initial_kg": 1000.0
+      },
+      "duration_ms": 4.6502
+    },
+    {
+      "id": 4,
+      "code": "B4",
+      "name": "参考系切换连续性",
+      "metric": "max_frame_continuity_error",
+      "value": 0.0,
+      "unit": "m",
+      "threshold": 0.00001,
+      "comparator": "<=",
+      "threshold_status": "draft — pending human sign-off (10_Verification)",
+      "passed": true,
+      "details": {
+        "continuity_error_m": 0.0,
+        "continuity_error_m_s": 0.0,
+        "entity_frame_after": 2,
+        "from_frame": "Earth",
+        "state_finite": true,
+        "switch_tick": 19,
+        "threshold_note": "position continuity <= 1e-5 m and velocity continuity <= 1e-9 m/s (draft); no jump allowed",
+        "to_frame": "Moon"
+      },
+      "duration_ms": 0.0501
+    },
+    {
+      "id": 5,
+      "code": "B5",
+      "name": "相对论速度上限 v < c",
+      "metric": "max_observed_speed / c",
+      "value": 0.9999999999990001,
+      "unit": "ratio",
+      "threshold": 1.0,
+      "comparator": "<",
+      "threshold_status": "draft — pending human sign-off (10_Verification)",
+      "passed": true,
+      "details": {
+        "c_limit_target_over_c": 0.9999999999989999,
+        "final_speed_over_c": 0.9999999999989999,
+        "max_observed_over_c": 0.9999999999990001,
+        "note": "v < c hard clamp applies in both single-player and multiplayer modes",
+        "reached_clamp_region": true,
+        "speed_after_first_clamp_over_c": 0.9999999999989999,
+        "speed_before_clamp_over_c": 1.5,
+        "speed_clamped_events": 401
+      },
+      "duration_ms": 0.869
+    },
+    {
+      "id": 6,
+      "code": "B6",
+      "name": "固定步长（加速下步长序列不变、不丢步）",
+      "metric": "step_sequence_mismatch_count",
+      "value": 0.0,
+      "unit": "count",
+      "threshold": 0.0,
+      "comparator": "==",
+      "threshold_status": "draft — pending human sign-off (10_Verification)",
+      "passed": true,
+      "details": {
+        "a_domain_steps": {
+          "orbit": 2000,
+          "propulsion": 2000,
+          "thermal": 666
+        },
+        "a_dropped_ticks": 0,
+        "a_executed_ticks": 2000,
+        "a_state_hash": "135bbc3bbfa1ad8d",
+        "a_step_digest": "2b7376f09fd7f80e",
+        "a_time_scale": 1.0,
+        "b_budget_overruns": 2000,
+        "b_domain_steps": {
+          "orbit": 2000,
+          "propulsion": 2000,
+          "thermal": 666
+        },
+        "b_dropped_ticks": 0,
+        "b_effective_time_scale": 0.001,
+        "b_executed_ticks": 2000,
+        "b_requested_time_scale": 1000.0,
+        "b_state_hash": "135bbc3bbfa1ad8d",
+        "b_step_digest": "2b7376f09fd7f80e",
+        "mismatches": [],
+        "ticks": 2000
+      },
+      "duration_ms": 4.8083
+    },
+    {
+      "id": 7,
+      "code": "B7",
+      "name": "回放确定性（哈希一致）",
+      "metric": "replay_mismatch_count",
+      "value": 0.0,
+      "unit": "count",
+      "threshold": 0.0,
+      "comparator": "==",
+      "threshold_status": "draft — pending human sign-off (10_Verification)",
+      "passed": true,
+      "details": {
+        "checkpoints": 5001,
+        "failures": [],
+        "recorded_commands": 4,
+        "recording_final_events_hash": "d725ee035d021218",
+        "recording_final_hash": "64a0723e4f392dcd",
+        "replay1": {
+          "checkpoints_compared": 5001,
+          "commands_applied": 4,
+          "final_events_hash": "d725ee035d021218",
+          "final_state_hash": "64a0723e4f392dcd",
+          "mismatches": [],
+          "ok": true
+        },
+        "replay2": {
+          "final_events_hash": "d725ee035d021218",
+          "final_state_hash": "64a0723e4f392dcd",
+          "ok": true
+        },
+        "total_ticks": 5000
+      },
+      "duration_ms": 113.8421
+    },
+    {
+      "id": 8,
+      "code": "B8",
+      "name": "4GB 内存预算",
+      "metric": "peak_working_set",
+      "value": 204.98828125,
+      "unit": "MiB",
+      "threshold": 4096.0,
+      "comparator": "<=",
+      "threshold_status": "draft — pending human sign-off (10_Verification)",
+      "passed": true,
+      "details": {
+        "assembled_parts": 3000,
+        "dt_core_s": 2.0,
+        "entities": 1000,
+        "history_max_frames": 24,
+        "history_retained_frames": 24,
+        "peak_working_set_measurement": "GetProcessMemoryInfo.PeakWorkingSetSize",
+        "peak_working_set_mib": 204.98828125,
+        "recording_checkpoints": 11,
+        "ticks": 1000,
+        "wall_seconds": 1.0756719
+      },
+      "duration_ms": 1075.6721
+    }
+  ],
+  "notes": [
+    "Thresholds are draft values from 10_Verification.md and require human sign-off.",
+    "Standard library only (Rust); deterministic single-threaded fixed-order reduction.",
+    "B8 peak working set measured for the whole verification process on this machine."
+  ]
+}

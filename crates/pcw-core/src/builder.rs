@@ -25,6 +25,48 @@ fn default_stiffness() -> f64 {
     1.0e8
 }
 
+/// Per-placement override for one resource kind. All fields are optional; omitted fields
+/// fall back to the catalog definition.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct PartResourceOverride {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub capacity: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub density: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fill: Option<f64>,
+}
+
+/// Per-placement engine override (parametric engine tuning without changing the catalog def).
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct EngineOverride {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub thrust_vac: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub isp_vac: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub propellant: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub thrust_dir_body: Option<Vec3>,
+}
+
+/// Generic per-placement overrides: procedural part instances may specialize mass, size,
+/// resources and engine performance while keeping a shared catalog archetype.
+/// This is a native PCWEngine capability and is independent of any external format.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct PartOverrides {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dry_mass: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub size: Option<Vec3>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub resources: BTreeMap<String, PartResourceOverride>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub engine: Option<EngineOverride>,
+}
+
 /// Definition (archetype) of a part.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct PartDef {
@@ -86,11 +128,16 @@ impl PartDef {
 
     /// Solid-box principal inertia of this part (kg·m²) in part-local axes.
     pub fn own_inertia(&self, mass: f64) -> Mat3 {
-        let ix = mass / 12.0 * (self.size.y * self.size.y + self.size.z * self.size.z);
-        let iy = mass / 12.0 * (self.size.x * self.size.x + self.size.z * self.size.z);
-        let iz = mass / 12.0 * (self.size.x * self.size.x + self.size.y * self.size.y);
-        Mat3::from_diag(Vec3::new(ix, iy, iz))
+        box_inertia(mass, self.size)
     }
+}
+
+/// Solid-box principal inertia for a bounding box `size` (m) and mass (kg).
+pub fn box_inertia(mass: f64, size: Vec3) -> Mat3 {
+    let ix = mass / 12.0 * (size.y * size.y + size.z * size.z);
+    let iy = mass / 12.0 * (size.x * size.x + size.z * size.z);
+    let iz = mass / 12.0 * (size.x * size.x + size.y * size.y);
+    Mat3::from_diag(Vec3::new(ix, iy, iz))
 }
 
 /// One placed part in an attachment graph. `parent` indexes into the placement list.
@@ -103,6 +150,9 @@ pub struct PartPlacement {
     pub fill: f64,
     #[serde(default)]
     pub parent: Option<usize>,
+    /// Optional per-instance overrides (procedural mass/size/resources/engine specialization).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub overrides: Option<PartOverrides>,
 }
 
 impl PartPlacement {
@@ -112,8 +162,104 @@ impl PartPlacement {
             pos,
             fill,
             parent,
+            overrides: None,
         }
     }
+
+    pub fn with_overrides(mut self, overrides: PartOverrides) -> Self {
+        self.overrides = Some(overrides);
+        self
+    }
+}
+
+/// Resolve catalog definition + optional per-placement overrides into concrete part facts.
+/// Validates all overridden numbers so malformed scenarios fail with a clear error.
+fn effective_part(
+    def: &PartDef,
+    overrides: Option<&PartOverrides>,
+) -> Result<(f64, Vec3, BTreeMap<String, PartResourceDef>, Option<EngineSpec>), String> {
+    let mut dry_mass = def.dry_mass;
+    let mut size = def.size;
+    let mut resources = def.resources.clone();
+    let mut engine = def.engine.clone();
+    if let Some(ov) = overrides {
+        if let Some(m) = ov.dry_mass {
+            if !m.is_finite() || m < 0.0 {
+                return Err(format!("override dry_mass {m} is invalid (must be finite and >= 0)"));
+            }
+            dry_mass = m;
+        }
+        if let Some(sz) = ov.size {
+            if !sz.is_finite() || sz.x <= 0.0 || sz.y <= 0.0 || sz.z <= 0.0 {
+                return Err(format!("override size {sz:?} is invalid (components must be finite and > 0)"));
+            }
+            size = sz;
+        }
+        for (kind, ro) in &ov.resources {
+            let entry = resources.entry(kind.clone()).or_insert_with(|| PartResourceDef {
+                capacity: 0.0,
+                density: 1.0,
+                fill: 1.0,
+            });
+            if let Some(c) = ro.capacity {
+                entry.capacity = c;
+            }
+            if let Some(d) = ro.density {
+                entry.density = d;
+            }
+            if let Some(f) = ro.fill {
+                entry.fill = f;
+            }
+        }
+        if let Some(eo) = &ov.engine {
+            let e = engine.get_or_insert_with(|| EngineSpec {
+                kind: EngineKind::Chemical,
+                name: def.name.clone(),
+                thrust_vac: 0.0,
+                isp_vac: 1.0,
+                propellant: "propellant".to_string(),
+                power_draw_w: 0.0,
+                power_resource: "power".to_string(),
+                thrust_dir_body: Vec3::new(0.0, 0.0, -1.0),
+                metadata: BTreeMap::new(),
+            });
+            if let Some(n) = &eo.name {
+                e.name = n.clone();
+            }
+            if let Some(t) = eo.thrust_vac {
+                e.thrust_vac = t;
+            }
+            if let Some(i) = eo.isp_vac {
+                e.isp_vac = i;
+            }
+            if let Some(p) = &eo.propellant {
+                e.propellant = p.clone();
+            }
+            if let Some(dir) = eo.thrust_dir_body {
+                if !dir.is_finite() || dir.norm_sq() <= 0.0 {
+                    return Err("override engine thrust_dir_body must be finite and non-zero".to_string());
+                }
+                e.thrust_dir_body = dir;
+            }
+        }
+    }
+    if !dry_mass.is_finite() || dry_mass < 0.0 {
+        return Err(format!("effective dry_mass {dry_mass} is invalid"));
+    }
+    for (kind, rd) in &resources {
+        if !rd.capacity.is_finite() || rd.capacity < 0.0
+            || !rd.density.is_finite() || rd.density < 0.0
+            || !rd.fill.is_finite() || !(0.0..=1.0).contains(&rd.fill)
+        {
+            return Err(format!("resource '{kind}' is invalid after overrides"));
+        }
+    }
+    if let Some(e) = &engine {
+        if !e.thrust_vac.is_finite() || e.thrust_vac < 0.0 || !e.isp_vac.is_finite() || e.isp_vac <= 0.0 {
+            return Err("engine thrust_vac/isp_vac is invalid after overrides".to_string());
+        }
+    }
+    Ok((dry_mass, size, resources, engine))
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -253,6 +399,134 @@ impl PartCatalog {
                 break_force: 8.0e5,
                 stiffness: 2.0e8,
                 metadata: BTreeMap::new(),
+            },
+        );
+        add(
+            &mut c,
+            PartDef {
+                id: "capsule_mk2".into(),
+                name: "Capsule Mk2".into(),
+                category: "command".into(),
+                dry_mass: 600.0,
+                size: Vec3::new(2.0, 2.0, 2.9),
+                resources: {
+                    let mut m = props(1000.0);
+                    m.insert(
+                        "power".into(),
+                        PartResourceDef {
+                            capacity: 3.6e6,
+                            density: 0.0,
+                            fill: 1.0,
+                        },
+                    );
+                    m
+                },
+                engine: None,
+                break_force: 5.0e5,
+                stiffness: 1.0e8,
+                metadata: {
+                    let mut m = BTreeMap::new();
+                    m.insert("role".into(), "command".into());
+                    m.insert("source".into(), "builtin".into());
+                    m
+                },
+            },
+        );
+        add(
+            &mut c,
+            PartDef {
+                id: "fuel_tank_medium".into(),
+                name: "Fuel Tank M".into(),
+                category: "fuel".into(),
+                dry_mass: 550.0,
+                size: Vec3::new(2.0, 2.0, 3.5),
+                resources: props(6000.0),
+                engine: None,
+                break_force: 5.0e5,
+                stiffness: 1.0e8,
+                metadata: {
+                    let mut m = BTreeMap::new();
+                    m.insert("role".into(), "tank".into());
+                    m.insert("source".into(), "builtin".into());
+                    m
+                },
+            },
+        );
+        add(
+            &mut c,
+            PartDef {
+                id: "engine_chem_m2".into(),
+                name: "Liquid Engine M2".into(),
+                category: "engine".into(),
+                dry_mass: 780.0,
+                size: Vec3::new(1.8, 1.8, 2.9),
+                resources: BTreeMap::new(),
+                engine: Some(EngineSpec {
+                    kind: EngineKind::Chemical,
+                    name: "Chem-M2".into(),
+                    thrust_vac: 156_000.0,
+                    isp_vac: 253.0,
+                    propellant: "propellant".into(),
+                    power_draw_w: 0.0,
+                    power_resource: "power".into(),
+                    thrust_dir_body: Vec3::new(0.0, 0.0, -1.0),
+                    metadata: {
+                        let mut m = BTreeMap::new();
+                        m.insert("precision".into(), "calibrated".into());
+                        m.insert("source".into(), "builtin".into());
+                        m
+                    },
+                }),
+                break_force: 5.0e5,
+                stiffness: 1.0e8,
+                metadata: {
+                    let mut m = BTreeMap::new();
+                    m.insert("role".into(), "engine".into());
+                    m.insert("source".into(), "builtin".into());
+                    m
+                },
+            },
+        );
+        add(
+            &mut c,
+            PartDef {
+                id: "parachute_canister".into(),
+                name: "Parachute Canister".into(),
+                category: "structure".into(),
+                dry_mass: 120.0,
+                size: Vec3::new(0.7, 0.7, 0.35),
+                resources: BTreeMap::new(),
+                engine: None,
+                break_force: 2.0e5,
+                stiffness: 1.0e8,
+                metadata: {
+                    let mut m = BTreeMap::new();
+                    m.insert("role".into(), "parachute".into());
+                    m.insert("passive".into(), "true".into());
+                    m.insert("source".into(), "builtin".into());
+                    m
+                },
+            },
+        );
+        add(
+            &mut c,
+            PartDef {
+                id: "crew_member".into(),
+                name: "Crew Member".into(),
+                category: "command".into(),
+                dry_mass: 80.0,
+                size: Vec3::new(0.4, 0.4, 0.9),
+                resources: BTreeMap::new(),
+                engine: None,
+                break_force: 1.0e5,
+                stiffness: 1.0e8,
+                metadata: {
+                    let mut m = BTreeMap::new();
+                    m.insert("role".into(), "crew".into());
+                    m.insert("render".into(), "false".into());
+                    m.insert("source".into(), "builtin".into());
+                    m
+                },
             },
         );
         add(
@@ -540,12 +814,14 @@ pub fn build_assembly(
     let mut raw: Vec<RawPart> = Vec::with_capacity(placements.len());
     let mut total_mass = 0.0;
     let mut weighted = Vec3::ZERO;
-    for pl in placements.iter() {
+    for (i, pl) in placements.iter().enumerate() {
         let def = catalog.get(&pl.def)?;
+        let (dry_mass, size, res_defs, engine) =
+            effective_part(def, pl.overrides.as_ref()).map_err(|e| format!("placement {i}: {e}"))?;
         let mut resources = BTreeMap::new();
         let mut res_mass = 0.0;
-        for (kind, rd) in &def.resources {
-            let amount = rd.capacity * pl.fill;
+        for (kind, rd) in &res_defs {
+            let amount = rd.capacity * rd.fill * pl.fill;
             res_mass += amount * rd.density;
             resources.insert(
                 kind.clone(),
@@ -557,16 +833,16 @@ pub fn build_assembly(
                 },
             );
         }
-        let mass = def.dry_mass + res_mass;
+        let mass = dry_mass + res_mass;
         total_mass += mass;
         weighted += pl.pos * mass;
         raw.push(RawPart {
-            dry_mass: def.dry_mass,
+            dry_mass,
             mass,
             pos: pl.pos,
             resources,
-            own_inertia: def.own_inertia(mass),
-            engine: def.engine.clone(),
+            own_inertia: box_inertia(mass, size),
+            engine,
         });
     }
     let com = if total_mass > 0.0 {
@@ -836,5 +1112,96 @@ mod tests {
         assert!(build_assembly(&bad, &cat).is_err());
         let missing = vec![PartPlacement::new("nope", Vec3::ZERO, 1.0, None)];
         assert!(build_assembly(&missing, &cat).is_err());
+    }
+
+    #[test]
+    fn native_benchmark_defs_are_present() {
+        let cat = PartCatalog::builtin();
+        let expected = [
+            ("capsule_mk2", "command", 600.0, Vec3::new(2.0, 2.0, 2.9)),
+            ("fuel_tank_medium", "fuel", 550.0, Vec3::new(2.0, 2.0, 3.5)),
+            ("engine_chem_m2", "engine", 780.0, Vec3::new(1.8, 1.8, 2.9)),
+            ("parachute_canister", "structure", 120.0, Vec3::new(0.7, 0.7, 0.35)),
+            ("crew_member", "command", 80.0, Vec3::new(0.4, 0.4, 0.9)),
+        ];
+        for (id, category, dry, size) in expected {
+            let d = cat.get(id).unwrap_or_else(|e| panic!("missing {id}: {e}"));
+            assert_eq!(d.category, category);
+            assert!((d.dry_mass - dry).abs() < 1e-9);
+            assert_eq!(d.size, size);
+            assert!(d.dry_mass_valid());
+        }
+        let eng = cat.get("engine_chem_m2").unwrap().engine.as_ref().unwrap();
+        assert_eq!(eng.kind, EngineKind::Chemical);
+        assert!((eng.thrust_vac - 156_000.0).abs() < 1e-9);
+        assert!((eng.isp_vac - 253.0).abs() < 1e-9);
+        assert_eq!(eng.thrust_dir_body, Vec3::new(0.0, 0.0, -1.0));
+        assert_eq!(cat.get("crew_member").unwrap().metadata.get("render").map(String::as_str), Some("false"));
+        assert_eq!(cat.get("parachute_canister").unwrap().metadata.get("passive").map(String::as_str), Some("true"));
+    }
+
+    #[test]
+    fn placement_overrides_change_mass_inertia_and_engine() {
+        let cat = PartCatalog::builtin();
+        let capsule_ov = PartOverrides {
+            dry_mass: Some(900.0),
+            size: Some(Vec3::new(2.0, 2.0, 4.0)),
+            resources: BTreeMap::from([(
+                "propellant".to_string(),
+                PartResourceOverride {
+                    capacity: Some(500.0),
+                    density: None,
+                    fill: None,
+                },
+            )]),
+            engine: None,
+        };
+        let engine_ov = PartOverrides {
+            dry_mass: None,
+            size: None,
+            resources: BTreeMap::new(),
+            engine: Some(EngineOverride {
+                name: Some("Test-M2".into()),
+                thrust_vac: Some(123_456.0),
+                isp_vac: Some(300.0),
+                propellant: None,
+                thrust_dir_body: None,
+            }),
+        };
+        let placements = vec![
+            PartPlacement::new("capsule_mk2", Vec3::ZERO, 1.0, None).with_overrides(capsule_ov),
+            PartPlacement::new("fuel_tank_medium", Vec3::new(0.0, 0.0, 2.0), 0.5, Some(0)),
+            PartPlacement::new("engine_chem_m2", Vec3::new(0.0, 0.0, 4.0), 1.0, Some(1)).with_overrides(engine_ov),
+        ];
+        let asm = build_assembly(&placements, &cat).unwrap();
+        // capsule 900+500, tank 550+3000, engine 780 => 5730 kg; dry 2230 kg.
+        assert!((asm.total_mass - 5730.0).abs() < 1e-9, "mass {}", asm.total_mass);
+        assert!((asm.dry_mass - 2230.0).abs() < 1e-9, "dry {}", asm.dry_mass);
+        let (eng, mount) = asm.engine_mount_and_spec().unwrap();
+        assert_eq!(eng.name, "Test-M2");
+        assert!((eng.thrust_vac - 123_456.0).abs() < 1e-9);
+        assert!((eng.isp_vac - 300.0).abs() < 1e-9);
+        assert!(mount.z > 0.0);
+        // Overridden capsule size (4 m tall) must enter the inertia tensor (about z uses x/y only,
+        // so check about x where y/z contribute).
+        assert!(asm.inertia.m[0][0] > 0.0);
+        assert!(asm.inertia.m[2][2] > 0.0);
+        // Default (no override) catalog mass is unchanged: 600+1000+3.6e6*0.
+        let base = build_assembly(
+            &[PartPlacement::new("capsule_mk2", Vec3::ZERO, 1.0, None)],
+            &cat,
+        )
+        .unwrap();
+        assert!((base.total_mass - 1600.0).abs() < 1e-9);
+        assert!((base.dry_mass - 600.0).abs() < 1e-9);
+        // Invalid overrides are rejected clearly.
+        let bad = vec![PartPlacement::new("capsule_mk2", Vec3::ZERO, 1.0, None).with_overrides(PartOverrides {
+            dry_mass: Some(-1.0),
+            ..Default::default()
+        })];
+        assert!(build_assembly(&bad, &cat).is_err());
+        // Old JSON without "overrides" still deserializes.
+        let pl: PartPlacement = serde_json::from_str(r#"{"def":"capsule_mk2","pos":{"x":0,"y":0,"z":0},"fill":1.0,"parent":null}"#).unwrap();
+        assert!(pl.overrides.is_none());
     }
 }

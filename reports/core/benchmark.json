@@ -1,0 +1,1101 @@
+{
+  "format": "pcw.benchmark/1",
+  "package": "fixtures\\crafts\\new.pcwcraft.json",
+  "headless": "target\\release\\pcw-headless.exe",
+  "scenario": "new_benchmark",
+  "craft_source": {
+    "kind": "jno-xml",
+    "adapter": "jno-xml@1",
+    "file": "__new__.xml",
+    "version": 14
+  },
+  "jno_source_meta": {
+    "root_attributes": {
+      "name": "New",
+      "parent": "",
+      "initialBoundsMin": "-1.003338,-5.720462,-1.003338",
+      "initialBoundsMax": "1.003338,4.251756,1.003338",
+      "price": "2024638",
+      "xmlVersion": "14",
+      "suppressCraftConfigWarnings": "false",
+      "activeCommandPod": "0",
+      "localCenterOfMass": "0,-2.969288,0"
+    },
+    "bodies": [
+      {
+        "id": 1,
+        "source_part_ids": [
+          0,
+          2,
+          3
+        ],
+        "uids": [
+          0,
+          2,
+          3
+        ],
+        "mass_jno": 114.003891,
+        "mass_kg": 11400.3891,
+        "merged": true
+      },
+      {
+        "id": 2,
+        "source_part_ids": [
+          1
+        ],
+        "uids": [
+          1
+        ],
+        "mass_jno": 4.46768761,
+        "mass_kg": 446.768761,
+        "merged": true
+      },
+      {
+        "id": 3,
+        "source_part_ids": [
+          4
+        ],
+        "uids": [
+          4
+        ],
+        "mass_jno": 1.16126,
+        "mass_kg": 116.12599999999999,
+        "merged": true
+      }
+    ],
+    "merged_bodies": 3
+  },
+  "placement": {
+    "contact_radius_m": 5.72354427,
+    "entity_pos": {
+      "x": 6371005.72354427,
+      "y": 0.0,
+      "z": 0.0
+    },
+    "attitude": {
+      "w": 0.7071067811865476,
+      "x": 0.0,
+      "y": -0.7071067811865476,
+      "z": 0.0
+    },
+    "clearance_target_m": 0.0
+  },
+  "mass_budget": [
+    {
+      "uid": 0,
+      "def": "capsule_mk2",
+      "source_part_id": "0",
+      "source_part_type": "CommandPod4",
+      "role": "command",
+      "render": true,
+      "parent": null,
+      "dry_mass_kg": 601.724646,
+      "propellant_capacity_kg": 3410.859375,
+      "propellant_kg": 3410.859375,
+      "wet_mass_kg": 4012.584021,
+      "fill": 1.0,
+      "engine_thrust_vac_n": null,
+      "engine_isp_vac_s": null
+    },
+    {
+      "uid": 1,
+      "def": "parachute_canister",
+      "source_part_id": "1",
+      "source_part_type": "Parachute1",
+      "role": "parachute",
+      "render": true,
+      "parent": 0,
+      "dry_mass_kg": 446.768761,
+      "propellant_capacity_kg": 0.0,
+      "propellant_kg": 0.0,
+      "wet_mass_kg": 446.768761,
+      "fill": 1.0,
+      "engine_thrust_vac_n": null,
+      "engine_isp_vac_s": null
+    },
+    {
+      "uid": 2,
+      "def": "fuel_tank_medium",
+      "source_part_id": "2",
+      "source_part_type": "Fuselage1",
+      "role": "tank",
+      "render": true,
+      "parent": 0,
+      "dry_mass_kg": 551.359004,
+      "propellant_capacity_kg": 6047.565918,
+      "propellant_kg": 6047.565918,
+      "wet_mass_kg": 6598.924922,
+      "fill": 1.0,
+      "engine_thrust_vac_n": null,
+      "engine_isp_vac_s": null
+    },
+    {
+      "uid": 3,
+      "def": "engine_chem_m2",
+      "source_part_id": "3",
+      "source_part_type": "RocketEngine1",
+      "role": "engine",
+      "render": true,
+      "parent": 2,
+      "dry_mass_kg": 788.880157,
+      "propellant_capacity_kg": 0.0,
+      "propellant_kg": 0.0,
+      "wet_mass_kg": 788.880157,
+      "fill": 1.0,
+      "engine_thrust_vac_n": 156000.0,
+      "engine_isp_vac_s": 253.0
+    },
+    {
+      "uid": 4,
+      "def": "crew_member",
+      "source_part_id": "4",
+      "source_part_type": "Eva",
+      "role": "crew",
+      "render": false,
+      "parent": 0,
+      "dry_mass_kg": 116.126,
+      "propellant_capacity_kg": 0.0,
+      "propellant_kg": 0.0,
+      "wet_mass_kg": 116.126,
+      "fill": 1.0,
+      "engine_thrust_vac_n": null,
+      "engine_isp_vac_s": null
+    }
+  ],
+  "capabilities": [
+    "command:step",
+    "command:pause",
+    "command:resume",
+    "command:set_time_scale",
+    "command:load_scenario",
+    "command:send_input",
+    "command:set_state",
+    "command:configure",
+    "command:record_start",
+    "command:record_stop",
+    "command:replay",
+    "command:grant_permission",
+    "command:schedule_event",
+    "query:state",
+    "query:derived",
+    "query:events",
+    "query:causal_chain",
+    "query:snapshot",
+    "query:history",
+    "query:telemetry",
+    "query:audit",
+    "query:permissions",
+    "query:capabilities",
+    "query:recording",
+    "query:models",
+    "query:part_catalog",
+    "query:craft_analysis",
+    "batch"
+  ],
+  "catalog_count": 18,
+  "part_catalog_native_defs": [
+    {
+      "break_force": 500000.0,
+      "category": "command",
+      "dry_mass": 600.0,
+      "engine": null,
+      "id": "capsule_mk2",
+      "metadata": {
+        "role": "command",
+        "source": "builtin"
+      },
+      "name": "Capsule Mk2",
+      "resources": {
+        "power": {
+          "capacity": 3600000.0,
+          "density": 0.0,
+          "fill": 1.0
+        },
+        "propellant": {
+          "capacity": 1000.0,
+          "density": 1.0,
+          "fill": 1.0
+        }
+      },
+      "size": {
+        "x": 2.0,
+        "y": 2.0,
+        "z": 2.9
+      },
+      "stiffness": 100000000.0
+    },
+    {
+      "break_force": 100000.0,
+      "category": "command",
+      "dry_mass": 80.0,
+      "engine": null,
+      "id": "crew_member",
+      "metadata": {
+        "render": "false",
+        "role": "crew",
+        "source": "builtin"
+      },
+      "name": "Crew Member",
+      "resources": {},
+      "size": {
+        "x": 0.4,
+        "y": 0.4,
+        "z": 0.9
+      },
+      "stiffness": 100000000.0
+    },
+    {
+      "break_force": 500000.0,
+      "category": "engine",
+      "dry_mass": 780.0,
+      "engine": {
+        "isp_vac": 253.0,
+        "kind": "chemical",
+        "metadata": {
+          "precision": "calibrated",
+          "source": "builtin"
+        },
+        "name": "Chem-M2",
+        "power_draw_w": 0.0,
+        "power_resource": "power",
+        "propellant": "propellant",
+        "thrust_dir_body": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": -1.0
+        },
+        "thrust_vac": 156000.0
+      },
+      "id": "engine_chem_m2",
+      "metadata": {
+        "role": "engine",
+        "source": "builtin"
+      },
+      "name": "Liquid Engine M2",
+      "resources": {},
+      "size": {
+        "x": 1.8,
+        "y": 1.8,
+        "z": 2.9
+      },
+      "stiffness": 100000000.0
+    },
+    {
+      "break_force": 500000.0,
+      "category": "fuel",
+      "dry_mass": 550.0,
+      "engine": null,
+      "id": "fuel_tank_medium",
+      "metadata": {
+        "role": "tank",
+        "source": "builtin"
+      },
+      "name": "Fuel Tank M",
+      "resources": {
+        "propellant": {
+          "capacity": 6000.0,
+          "density": 1.0,
+          "fill": 1.0
+        }
+      },
+      "size": {
+        "x": 2.0,
+        "y": 2.0,
+        "z": 3.5
+      },
+      "stiffness": 100000000.0
+    },
+    {
+      "break_force": 200000.0,
+      "category": "structure",
+      "dry_mass": 120.0,
+      "engine": null,
+      "id": "parachute_canister",
+      "metadata": {
+        "passive": "true",
+        "role": "parachute",
+        "source": "builtin"
+      },
+      "name": "Parachute Canister",
+      "resources": {},
+      "size": {
+        "x": 0.7,
+        "y": 0.7,
+        "z": 0.35
+      },
+      "stiffness": 100000000.0
+    }
+  ],
+  "initial_craft_analysis": {
+    "delta_v_vac_m_s": 3879.4453496857777,
+    "dry_mass_kg": 2504.8585680310002,
+    "engine_count": 1,
+    "entity": 1,
+    "isp_vac_s": 253.0,
+    "part_count": 5,
+    "propellant_capacity_kg": 9458.425292969001,
+    "propellant_kg": 9458.425292969001,
+    "total_thrust_vac_n": 156000.0,
+    "twr_sea_level": 1.3296995296010623,
+    "wet_mass_kg": 11963.283861000002
+  },
+  "initial_derived": {
+    "altitude_m": 5.723544269800186,
+    "clearance_m": -1.9981349907993717e-10,
+    "mass_kg": 11963.283861,
+    "landed": false,
+    "thrust_n": 0.0,
+    "engine_active": false
+  },
+  "prelaunch": {
+    "tick": 5,
+    "t_s": 0.0,
+    "altitude_m": 5.723544269800186,
+    "clearance_m": -1.9981349907993717e-10,
+    "vertical_speed_m_s": 0.0,
+    "speed_m_s": 0.0,
+    "mass_kg": 11963.283861,
+    "propellant_kg": 9458.425292969001,
+    "propellant_capacity_kg": 9458.425292969001,
+    "propellant_pct": 100.0,
+    "thrust_n": 0.0,
+    "mass_flow_kg_s": 0.0,
+    "twr_instant": 0.0,
+    "engine_active": false,
+    "landed": true
+  },
+  "samples": [
+    {
+      "tick": 25,
+      "t_s": 1.0,
+      "altitude_m": 7.67260418087244,
+      "clearance_m": 1.9490599108724407,
+      "vertical_speed_m_s": 3.255777411463096,
+      "speed_m_s": 3.255777411463096,
+      "mass_kg": 11900.408078697821,
+      "propellant_kg": 9395.54951066682,
+      "propellant_capacity_kg": 9458.425292969001,
+      "propellant_pct": 99.3352404829066,
+      "thrust_n": 156000.0,
+      "mass_flow_kg_s": 62.87578230219637,
+      "twr_instant": 1.3367249944084554,
+      "engine_active": true,
+      "landed": false
+    },
+    {
+      "tick": 45,
+      "t_s": 2.0,
+      "altitude_m": 12.913757095113397,
+      "clearance_m": 7.190212825113397,
+      "vertical_speed_m_s": 6.580845442374713,
+      "speed_m_s": 6.580845442374713,
+      "mass_kg": 11837.53229639564,
+      "propellant_kg": 9332.67372836464,
+      "propellant_capacity_kg": 9458.425292969001,
+      "propellant_pct": 98.6704809658132,
+      "thrust_n": 156000.0,
+      "mass_flow_kg_s": 62.87578230219637,
+      "twr_instant": 1.343825091594412,
+      "engine_active": true,
+      "landed": false
+    },
+    {
+      "tick": 65,
+      "t_s": 3.0,
+      "altitude_m": 21.516685229726136,
+      "clearance_m": 15.793140959726136,
+      "vertical_speed_m_s": 9.975952377179718,
+      "speed_m_s": 9.975952377179718,
+      "mass_kg": 11774.65651409346,
+      "propellant_kg": 9269.79794606246,
+      "propellant_capacity_kg": 9458.425292969001,
+      "propellant_pct": 98.00572144871981,
+      "thrust_n": 156000.0,
+      "mass_flow_kg_s": 62.87578230219637,
+      "twr_instant": 1.3510010167528372,
+      "engine_active": true,
+      "landed": false
+    },
+    {
+      "tick": 85,
+      "t_s": 4.0,
+      "altitude_m": 33.55182539951056,
+      "clearance_m": 27.828281129510565,
+      "vertical_speed_m_s": 13.441858572596809,
+      "speed_m_s": 13.441858572596809,
+      "mass_kg": 11711.78073179128,
+      "propellant_kg": 9206.922163760279,
+      "propellant_capacity_kg": 9458.425292969001,
+      "propellant_pct": 97.34096193162641,
+      "thrust_n": 156000.0,
+      "mass_flow_kg_s": 62.87578230219637,
+      "twr_instant": 1.3582539911522635,
+      "engine_active": true,
+      "landed": false
+    },
+    {
+      "tick": 105,
+      "t_s": 5.0,
+      "altitude_m": 49.09038122650236,
+      "clearance_m": 43.36683695650236,
+      "vertical_speed_m_s": 16.97933671524116,
+      "speed_m_s": 16.97933671524116,
+      "mass_kg": 11648.904949489099,
+      "propellant_kg": 9144.046381458098,
+      "propellant_capacity_kg": 9458.425292969001,
+      "propellant_pct": 96.67620241453301,
+      "thrust_n": 156000.0,
+      "mass_flow_kg_s": 62.87578230219637,
+      "twr_instant": 1.365585262428754,
+      "engine_active": true,
+      "landed": false
+    },
+    {
+      "tick": 125,
+      "t_s": 6.0,
+      "altitude_m": 68.20433559454978,
+      "clearance_m": 62.48079132454978,
+      "vertical_speed_m_s": 20.589172086192075,
+      "speed_m_s": 20.589172086192075,
+      "mass_kg": 11586.029167186918,
+      "propellant_kg": 9081.170599155917,
+      "propellant_capacity_kg": 9458.425292969001,
+      "propellant_pct": 96.01144289743961,
+      "thrust_n": 156000.0,
+      "mass_flow_kg_s": 62.87578230219637,
+      "twr_instant": 1.3729961053013673,
+      "engine_active": true,
+      "landed": false
+    },
+    {
+      "tick": 145,
+      "t_s": 7.0,
+      "altitude_m": 90.96646340470761,
+      "clearance_m": 85.2429191347076,
+      "vertical_speed_m_s": 24.272162832731883,
+      "speed_m_s": 24.272162832731883,
+      "mass_kg": 11523.153384884738,
+      "propellant_kg": 9018.294816853737,
+      "propellant_capacity_kg": 9458.425292969001,
+      "propellant_pct": 95.3466833803462,
+      "thrust_n": 156000.0,
+      "mass_flow_kg_s": 62.87578230219637,
+      "twr_instant": 1.3804878223110453,
+      "engine_active": true,
+      "landed": false
+    },
+    {
+      "tick": 165,
+      "t_s": 8.0,
+      "altitude_m": 117.45034456625581,
+      "clearance_m": 111.7268002962558,
+      "vertical_speed_m_s": 28.02912024749127,
+      "speed_m_s": 28.02912024749127,
+      "mass_kg": 11460.277602582557,
+      "propellant_kg": 8955.419034551556,
+      "propellant_capacity_kg": 9458.425292969001,
+      "propellant_pct": 94.68192386325282,
+      "thrust_n": 156000.0,
+      "mass_flow_kg_s": 62.87578230219637,
+      "twr_instant": 1.3880617445838253,
+      "engine_active": true,
+      "landed": false
+    },
+    {
+      "tick": 185,
+      "t_s": 9.0,
+      "altitude_m": 147.73037731461227,
+      "clearance_m": 142.00683304461228,
+      "vertical_speed_m_s": 31.860869055244844,
+      "speed_m_s": 31.860869055244844,
+      "mass_kg": 11397.401820280376,
+      "propellant_kg": 8892.543252249376,
+      "propellant_capacity_kg": 9458.425292969001,
+      "propellant_pct": 94.0171643461594,
+      "thrust_n": 156000.0,
+      "mass_flow_kg_s": 62.87578230219637,
+      "twr_instant": 1.3957192326193124,
+      "engine_active": true,
+      "landed": false
+    },
+    {
+      "tick": 205,
+      "t_s": 10.0,
+      "altitude_m": 181.88179177884012,
+      "clearance_m": 176.15824750884013,
+      "vertical_speed_m_s": 35.768247707610776,
+      "speed_m_s": 35.768247707610776,
+      "mass_kg": 11334.526037978196,
+      "propellant_kg": 8829.667469947195,
+      "propellant_capacity_kg": 9458.425292969001,
+      "propellant_pct": 93.35240482906602,
+      "thrust_n": 156000.0,
+      "mass_flow_kg_s": 62.87578230219637,
+      "twr_instant": 1.403461677105398,
+      "engine_active": true,
+      "landed": false
+    },
+    {
+      "tick": 225,
+      "t_s": 11.0,
+      "altitude_m": 219.98066387791187,
+      "clearance_m": 214.25711960791187,
+      "vertical_speed_m_s": 39.7521086859175,
+      "speed_m_s": 39.7521086859175,
+      "mass_kg": 11271.650255676015,
+      "propellant_kg": 8766.791687645014,
+      "propellant_capacity_kg": 9458.425292969001,
+      "propellant_pct": 92.68764531197262,
+      "thrust_n": 156000.0,
+      "mass_flow_kg_s": 62.87578230219637,
+      "twr_instant": 1.4112904997602438,
+      "engine_active": true,
+      "landed": false
+    },
+    {
+      "tick": 245,
+      "t_s": 12.0,
+      "altitude_m": 262.1039295075461,
+      "clearance_m": 256.38038523754614,
+      "vertical_speed_m_s": 43.813318812511255,
+      "speed_m_s": 43.813318812511255,
+      "mass_kg": 11208.774473373835,
+      "propellant_kg": 8703.915905342834,
+      "propellant_capacity_kg": 9458.425292969001,
+      "propellant_pct": 92.02288579487922,
+      "thrust_n": 156000.0,
+      "mass_flow_kg_s": 62.87578230219637,
+      "twr_instant": 1.419207154202605,
+      "engine_active": true,
+      "landed": false
+    },
+    {
+      "tick": 265,
+      "t_s": 13.0,
+      "altitude_m": 308.32939904741943,
+      "clearance_m": 302.60585477741944,
+      "vertical_speed_m_s": 47.95275957078931,
+      "speed_m_s": 47.95275957078931,
+      "mass_kg": 11145.898691071654,
+      "propellant_kg": 8641.040123040653,
+      "propellant_capacity_kg": 9458.425292969001,
+      "propellant_pct": 91.35812627778581,
+      "thrust_n": 156000.0,
+      "mass_flow_kg_s": 62.87578230219637,
+      "twr_instant": 1.4272131268516135,
+      "engine_active": true,
+      "landed": false
+    },
+    {
+      "tick": 285,
+      "t_s": 14.0,
+      "altitude_m": 358.73577219899744,
+      "clearance_m": 353.01222792899745,
+      "vertical_speed_m_s": 52.17132743425369,
+      "speed_m_s": 52.17132743425369,
+      "mass_kg": 11083.022908769473,
+      "propellant_kg": 8578.164340738473,
+      "propellant_capacity_kg": 9458.425292969001,
+      "propellant_pct": 90.69336676069241,
+      "thrust_n": 156000.0,
+      "mass_flow_kg_s": 62.87578230219637,
+      "twr_instant": 1.435309937857186,
+      "engine_active": true,
+      "landed": false
+    },
+    {
+      "tick": 305,
+      "t_s": 15.0,
+      "altitude_m": 413.40265315026045,
+      "clearance_m": 407.67910888026046,
+      "vertical_speed_m_s": 56.46993420489375,
+      "speed_m_s": 56.46993420489375,
+      "mass_kg": 11020.147126467293,
+      "propellant_kg": 8515.288558436292,
+      "propellant_capacity_kg": 9458.425292969001,
+      "propellant_pct": 90.02860724359903,
+      "thrust_n": 156000.0,
+      "mass_flow_kg_s": 62.87578230219637,
+      "twr_instant": 1.443499142062284,
+      "engine_active": true,
+      "landed": false
+    },
+    {
+      "tick": 325,
+      "t_s": 16.0,
+      "altitude_m": 472.4105660850182,
+      "clearance_m": 466.6870218150182,
+      "vertical_speed_m_s": 60.849507361216816,
+      "speed_m_s": 60.849507361216816,
+      "mass_kg": 10957.271344165112,
+      "propellant_kg": 8452.412776134111,
+      "propellant_capacity_kg": 9458.425292969001,
+      "propellant_pct": 89.36384772650563,
+      "thrust_n": 156000.0,
+      "mass_flow_kg_s": 62.87578230219637,
+      "twr_instant": 1.4517823299983046,
+      "engine_active": true,
+      "landed": false
+    },
+    {
+      "tick": 345,
+      "t_s": 17.0,
+      "altitude_m": 535.84097104799,
+      "clearance_m": 530.11742677799,
+      "vertical_speed_m_s": 65.31099041625968,
+      "speed_m_s": 65.31099041625968,
+      "mass_kg": 10894.395561862932,
+      "propellant_kg": 8389.53699383193,
+      "propellant_capacity_kg": 9458.425292969001,
+      "propellant_pct": 88.69908820941222,
+      "thrust_n": 156000.0,
+      "mass_flow_kg_s": 62.87578230219637,
+      "twr_instant": 1.4601611289149392,
+      "engine_active": true,
+      "landed": false
+    },
+    {
+      "tick": 365,
+      "t_s": 18.0,
+      "altitude_m": 603.7762801703066,
+      "clearance_m": 598.0527359003065,
+      "vertical_speed_m_s": 69.85534328592712,
+      "speed_m_s": 69.85534328592712,
+      "mass_kg": 10831.519779560751,
+      "propellant_kg": 8326.66121152975,
+      "propellant_capacity_kg": 9458.425292969001,
+      "propellant_pct": 88.03432869231882,
+      "thrust_n": 156000.0,
+      "mass_flow_kg_s": 62.87578230219637,
+      "twr_instant": 1.4686372038459021,
+      "engine_active": true,
+      "landed": false
+    },
+    {
+      "tick": 385,
+      "t_s": 19.0,
+      "altitude_m": 676.2998742721975,
+      "clearance_m": 670.5763300021974,
+      "vertical_speed_m_s": 74.48354266801742,
+      "speed_m_s": 74.48354266801742,
+      "mass_kg": 10768.64399725857,
+      "propellant_kg": 8263.78542922757,
+      "propellant_capacity_kg": 9458.425292969001,
+      "propellant_pct": 87.36956917522544,
+      "thrust_n": 156000.0,
+      "mass_flow_kg_s": 62.87578230219637,
+      "twr_instant": 1.4772122587119934,
+      "engine_active": true,
+      "landed": false
+    },
+    {
+      "tick": 405,
+      "t_s": 20.0,
+      "altitude_m": 753.4961198475212,
+      "clearance_m": 747.7725755775211,
+      "vertical_speed_m_s": 79.19658243231012,
+      "speed_m_s": 79.19658243231012,
+      "mass_kg": 10705.76821495639,
+      "propellant_kg": 8200.90964692539,
+      "propellant_capacity_kg": 9458.425292969001,
+      "propellant_pct": 86.70480965813204,
+      "thrust_n": 156000.0,
+      "mass_flow_kg_s": 62.87578230219637,
+      "twr_instant": 1.4858880374630343,
+      "engine_active": true,
+      "landed": false
+    },
+    {
+      "tick": 425,
+      "t_s": 21.0,
+      "altitude_m": 835.4503864441067,
+      "clearance_m": 829.7268421741067,
+      "vertical_speed_m_s": 83.99547402210634,
+      "speed_m_s": 83.99547402210634,
+      "mass_kg": 10642.892432654193,
+      "propellant_kg": 8138.033864623192,
+      "propellant_capacity_kg": 9458.425292969001,
+      "propellant_pct": 86.04005014103845,
+      "thrust_n": 156000.0,
+      "mass_flow_kg_s": 62.87578230219637,
+      "twr_instant": 1.4946663252602799,
+      "engine_active": true,
+      "landed": false
+    },
+    {
+      "tick": 445,
+      "t_s": 22.0,
+      "altitude_m": 922.2490644594654,
+      "clearance_m": 916.5255201894654,
+      "vertical_speed_m_s": 88.88124686762782,
+      "speed_m_s": 88.88124686762782,
+      "mass_kg": 10580.016650351994,
+      "propellant_kg": 8075.158082320993,
+      "propellant_capacity_kg": 9458.425292969001,
+      "propellant_pct": 85.37529062394486,
+      "thrust_n": 156000.0,
+      "mass_flow_kg_s": 62.87578230219637,
+      "twr_instant": 1.5035489497009857,
+      "engine_active": true,
+      "landed": false
+    },
+    {
+      "tick": 465,
+      "t_s": 23.0,
+      "altitude_m": 1013.9795833369717,
+      "clearance_m": 1008.2560390669717,
+      "vertical_speed_m_s": 93.85494881169902,
+      "speed_m_s": 93.85494881169902,
+      "mass_kg": 10517.140868049795,
+      "propellant_kg": 8012.282300018795,
+      "propellant_capacity_kg": 9458.425292969001,
+      "propellant_pct": 84.71053110685128,
+      "thrust_n": 156000.0,
+      "mass_flow_kg_s": 62.87578230219637,
+      "twr_instant": 1.5125377820869141,
+      "engine_active": true,
+      "landed": false
+    },
+    {
+      "tick": 485,
+      "t_s": 24.0,
+      "altitude_m": 1110.7304302249104,
+      "clearance_m": 1105.0068859549103,
+      "vertical_speed_m_s": 98.91764654815289,
+      "speed_m_s": 98.91764654815289,
+      "mass_kg": 10454.265085747596,
+      "propellant_kg": 7949.406517716596,
+      "propellant_capacity_kg": 9458.425292969001,
+      "propellant_pct": 84.04577158975769,
+      "thrust_n": 156000.0,
+      "mass_flow_kg_s": 62.87578230219637,
+      "twr_instant": 1.5216347387386067,
+      "engine_active": true,
+      "landed": false
+    },
+    {
+      "tick": 505,
+      "t_s": 25.0,
+      "altitude_m": 1212.5911690481007,
+      "clearance_m": 1206.8676247781007,
+      "vertical_speed_m_s": 104.07042607342049,
+      "speed_m_s": 104.07042607342049,
+      "mass_kg": 10391.389303445398,
+      "propellant_kg": 7886.530735414397,
+      "propellant_capacity_kg": 9458.425292969001,
+      "propellant_pct": 83.38101207266409,
+      "thrust_n": 156000.0,
+      "mass_flow_kg_s": 62.87578230219637,
+      "twr_instant": 1.530841782357372,
+      "engine_active": true,
+      "landed": false
+    },
+    {
+      "tick": 525,
+      "t_s": 26.0,
+      "altitude_m": 1319.652460059151,
+      "clearance_m": 1313.928915789151,
+      "vertical_speed_m_s": 109.31439315178407,
+      "speed_m_s": 109.31439315178407,
+      "mass_kg": 10328.513521143199,
+      "propellant_kg": 7823.654953112198,
+      "propellant_capacity_kg": 9458.425292969001,
+      "propellant_pct": 82.7162525555705,
+      "thrust_n": 156000.0,
+      "mass_flow_kg_s": 62.87578230219637,
+      "twr_instant": 1.5401609234370224,
+      "engine_active": true,
+      "landed": false
+    },
+    {
+      "tick": 545,
+      "t_s": 27.0,
+      "altitude_m": 1432.0060798674822,
+      "clearance_m": 1426.2825355974821,
+      "vertical_speed_m_s": 114.65067379479325,
+      "speed_m_s": 114.65067379479325,
+      "mass_kg": 10265.637738841,
+      "propellant_kg": 7760.779170809999,
+      "propellant_capacity_kg": 9458.425292969001,
+      "propellant_pct": 82.0514930384769,
+      "thrust_n": 156000.0,
+      "mass_flow_kg_s": 62.87578230219637,
+      "twr_instant": 1.5495942217274912,
+      "engine_active": true,
+      "landed": false
+    },
+    {
+      "tick": 565,
+      "t_s": 28.0,
+      "altitude_m": 1549.7449419209734,
+      "clearance_m": 1544.0213976509733,
+      "vertical_speed_m_s": 120.08041475536581,
+      "speed_m_s": 120.08041475536581,
+      "mass_kg": 10202.761956538801,
+      "propellant_kg": 7697.903388507801,
+      "propellant_capacity_kg": 9458.425292969001,
+      "propellant_pct": 81.38673352138332,
+      "thrust_n": 156000.0,
+      "mass_flow_kg_s": 62.87578230219637,
+      "twr_instant": 1.5591437877525653,
+      "engine_active": true,
+      "landed": false
+    },
+    {
+      "tick": 585,
+      "t_s": 29.0,
+      "altitude_m": 1672.9631175342947,
+      "clearance_m": 1667.2395732642947,
+      "vertical_speed_m_s": 125.60478403711734,
+      "speed_m_s": 125.60478403711734,
+      "mass_kg": 10139.886174236603,
+      "propellant_kg": 7635.027606205602,
+      "propellant_capacity_kg": 9458.425292969001,
+      "propellant_pct": 80.72197400428973,
+      "thrust_n": 156000.0,
+      "mass_flow_kg_s": 62.87578230219637,
+      "twr_instant": 1.5688117843840894,
+      "engine_active": true,
+      "landed": false
+    },
+    {
+      "tick": 605,
+      "t_s": 30.0,
+      "altitude_m": 1801.7558574071154,
+      "clearance_m": 1796.0323131371154,
+      "vertical_speed_m_s": 131.2249714194873,
+      "speed_m_s": 131.2249714194873,
+      "mass_kg": 10077.010391934404,
+      "propellant_kg": 7572.151823903403,
+      "propellant_capacity_kg": 9458.425292969001,
+      "propellant_pct": 80.05721448719613,
+      "thrust_n": 156000.0,
+      "mass_flow_kg_s": 62.87578230219637,
+      "twr_instant": 1.5786004284750996,
+      "engine_active": true,
+      "landed": false
+    }
+  ],
+  "cutoff": {
+    "after_1_tick": {
+      "tick": 606,
+      "t_s": 30.05,
+      "altitude_m": 1808.3048376133665,
+      "clearance_m": 1802.5812933433665,
+      "vertical_speed_m_s": 130.73423700437792,
+      "speed_m_s": 130.73423700437792,
+      "mass_kg": 10077.010391934404,
+      "propellant_kg": 7572.151823903403,
+      "propellant_capacity_kg": 9458.425292969001,
+      "propellant_pct": 80.05721448719613,
+      "thrust_n": 0.0,
+      "mass_flow_kg_s": 0.0,
+      "twr_instant": 0.0,
+      "engine_active": false,
+      "landed": false
+    },
+    "after_20_ticks": {
+      "tick": 625,
+      "t_s": 31.0,
+      "altitude_m": 1928.0735457362607,
+      "clearance_m": 1922.3500014662607,
+      "vertical_speed_m_s": 121.41047008106541,
+      "speed_m_s": 121.41047008106541,
+      "mass_kg": 10077.010391934404,
+      "propellant_kg": 7572.151823903403,
+      "propellant_capacity_kg": 9458.425292969001,
+      "propellant_pct": 80.05721448719613,
+      "thrust_n": 0.0,
+      "mass_flow_kg_s": 0.0,
+      "twr_instant": 0.0,
+      "engine_active": false,
+      "landed": false
+    }
+  },
+  "events": [
+    {
+      "causal_parent": null,
+      "data": {
+        "body": "Earth",
+        "crashed": false,
+        "impact_speed_m_s": 0.49101164275877435,
+        "latitude_deg": 0.0,
+        "longitude_deg": 0.0,
+        "position_body_frame_m": [
+          6371005.72354427,
+          0.0,
+          0.0
+        ],
+        "radial_impact_speed_m_s": 0.49101164275877435
+      },
+      "entity": 1,
+      "id": 1,
+      "kind": "GroundContact",
+      "message": "surface contact",
+      "source": "ground",
+      "tick": 1
+    },
+    {
+      "causal_parent": 1,
+      "data": {
+        "body": "Earth",
+        "crashed": false,
+        "impact_speed_m_s": 0.49101164275877435,
+        "latitude_deg": 0.0,
+        "longitude_deg": 0.0,
+        "position_body_frame_m": [
+          6371005.72354427,
+          0.0,
+          0.0
+        ],
+        "radial_impact_speed_m_s": 0.49101164275877435
+      },
+      "entity": 1,
+      "id": 2,
+      "kind": "GroundImpact",
+      "message": "surface impact",
+      "source": "ground",
+      "tick": 1
+    },
+    {
+      "causal_parent": null,
+      "data": {
+        "body": "Earth",
+        "speed_m_s": 0.0
+      },
+      "entity": 1,
+      "id": 3,
+      "kind": "Landed",
+      "message": "landed",
+      "source": "ground",
+      "tick": 1
+    },
+    {
+      "causal_parent": null,
+      "data": {
+        "engine": "Chem-M2",
+        "kind": "chemical",
+        "mdot_kg_s": 62.87578230219637,
+        "thrust_n": 156000.0
+      },
+      "entity": 1,
+      "id": 4,
+      "kind": "EngineIgnition",
+      "message": "Chem-M2 ignition",
+      "source": "propulsion",
+      "tick": 6
+    },
+    {
+      "causal_parent": null,
+      "data": {
+        "altitude_m": 5.743877292610705
+      },
+      "entity": 1,
+      "id": 5,
+      "kind": "Liftoff",
+      "message": "left the surface",
+      "source": "ground",
+      "tick": 6
+    },
+    {
+      "causal_parent": null,
+      "data": {
+        "engine": "Chem-M2",
+        "kind": "chemical"
+      },
+      "entity": 1,
+      "id": 6,
+      "kind": "EngineCutoff",
+      "message": "Chem-M2 cutoff",
+      "source": "propulsion",
+      "tick": 606
+    }
+  ],
+  "final_craft_analysis": {
+    "delta_v_vac_m_s": 3879.4453496857777,
+    "dry_mass_kg": 2504.8585680310002,
+    "engine_count": 1,
+    "entity": 1,
+    "isp_vac_s": 253.0,
+    "part_count": 5,
+    "propellant_capacity_kg": 9458.425292969001,
+    "propellant_kg": 7572.151823903403,
+    "total_thrust_vac_n": 156000.0,
+    "twr_sea_level": 1.3296995296010623,
+    "wet_mass_kg": 11963.283861000002
+  },
+  "notifications_count": 6,
+  "checks": {
+    "hello_protocol_pcw1": true,
+    "part_catalog_has_5_native_defs": true,
+    "craft_analysis_has_all_fields": true,
+    "craft_analysis_part_count_5": true,
+    "wet_mass_ge_10t": true,
+    "thrust_ge_105_3kn": true,
+    "twr_gt_1_1": true,
+    "delta_v_positive": true,
+    "engine_ignition_event": true,
+    "liftoff_event": true,
+    "landed_before_launch": true,
+    "landed_false_after": true,
+    "altitude_gain_gt_300m": true,
+    "altitude_gain_gt_1000m": true,
+    "mass_monotonic_decrease": true,
+    "propellant_monotonic_decrease": true,
+    "propellant_consumption_matches_isp": true,
+    "throttle_zero_thrust_zero": true,
+    "cutoff_no_further_acceleration": true
+  },
+  "summary": {
+    "wet_mass_kg": 11963.283861000002,
+    "dry_mass_kg": 2504.8585680310002,
+    "propellant_capacity_kg": 9458.425292969001,
+    "total_thrust_vac_n": 156000.0,
+    "isp_vac_s": 253.0,
+    "twr_sea_level": 1.3296995296010623,
+    "delta_v_vac_m_s": 3879.4453496857777,
+    "altitude_prelaunch_m": 5.723544269800186,
+    "altitude_30s_m": 1801.7558574071154,
+    "altitude_gain_m": 1796.0323131373152,
+    "vertical_speed_30s_m_s": 131.2249714194873,
+    "speed_30s_m_s": 131.2249714194873,
+    "mass_30s_kg": 10077.010391934404,
+    "propellant_30s_kg": 7572.151823903403,
+    "propellant_consumed_kg": 1886.2734690655961,
+    "expected_mdot_kg_s": 62.87578230219637,
+    "expected_consumed_kg": 1886.273469065891,
+    "cutoff_vertical_speed_after_1s_m_s": 121.41047008106541,
+    "events": [
+      {
+        "tick": 1,
+        "kind": "GroundContact",
+        "message": "surface contact"
+      },
+      {
+        "tick": 1,
+        "kind": "GroundImpact",
+        "message": "surface impact"
+      },
+      {
+        "tick": 1,
+        "kind": "Landed",
+        "message": "landed"
+      },
+      {
+        "tick": 6,
+        "kind": "EngineIgnition",
+        "message": "Chem-M2 ignition"
+      },
+      {
+        "tick": 6,
+        "kind": "Liftoff",
+        "message": "left the surface"
+      },
+      {
+        "tick": 606,
+        "kind": "EngineCutoff",
+        "message": "Chem-M2 cutoff"
+      }
+    ]
+  }
+}

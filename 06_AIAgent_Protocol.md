@@ -58,6 +58,74 @@
 - 实现位置：`pcw-core/src/command.rs`（`Query::PartCatalog`）、`simulation.rs`（每 tick 起始清空推进诊断并实现目录查询）、`world.rs`（`Diagnostics` 追加 `thrust_n/mass_flow_kg_s/engine_active`，均 `#[serde(default)]`，不参与 `state_hash`/快照）、`domain/propulsion.rs`（`STANDARD_GRAVITY`，每 tick 写入诊断；FFRE 明确写 0/false）、`derived.rs`（汇总为 Derived 字段）。
 - 测试：`crates/pcw-protocol/tests/protocol.rs::part_catalog_and_propulsion_derived_readonly_fields`（直接加载 `scenarios/rocket_first_flight.json`，核对目录字段、湿重 3060 kg、推力 60000 N、质量流率≈17.7342 kg/s、TWR≈2.0、垂直速度=静止/上升总速度、节流归零后推力/流率/active 归零）；`cargo test --workspace` 共 41 项通过；`pcw-headless verify` 保持 8/8。
 
+### 只读扩展：原生载具格式、`craft_analysis` 与 `clearance_m`（2026-12-28）
+
+本次扩展为 `pcw.craft/1` 原生载具桥接服务（`tools/pcwformats`）与 `__new__.xml` 基准提供核心事实来源，仍然**只读、增量、向后兼容**：不改变既有命令/查询语义、物理模型、零件参数、10_Verification 阈值与确定性，旧场景/旧客户端无需修改。
+
+- `hello.capabilities` 新增 `query:craft_analysis`（保留 `query:part_catalog`）。
+- `Query::PartCatalog` 目录追加 5 个原生 `PartDef`（总计 18 项；`docs/JNO_BRIDGE.md` 有完整参数表与标定推导）：
+  - `capsule_mk2`（command）：dry 600 kg，size 2.0×2.0×2.9，propellant cap 1000 + power cap 3.6e6；
+  - `fuel_tank_medium`（fuel）：dry 550 kg，size 2.0×2.0×3.5，propellant cap 6000；
+  - `engine_chem_m2`（engine）：dry 780 kg，size 1.8×1.8×2.9，chemical `thrust_vac=156000` N、`isp_vac=253` s、`thrust_dir_body=(0,0,-1)`，metadata `precision=calibrated`；
+  - `parachute_canister`（structure，role `parachute`）：dry 120 kg，size 0.7×0.7×0.35，被动质量 metadata `passive=true`；
+  - `crew_member`（command，role `crew`）：dry 80 kg，size 0.4×0.4×0.9，metadata `render=false`、`role=crew`。
+  - 核心目录中不出现任何外部格式类型名；JNO partType→原生 def 的映射仅在 `tools/pcwformats/jno/`。
+- 新增只读查询 `Query::CraftAnalysis { entity }`（协议 `query` 名 `craft_analysis`，无状态副作用）：
+
+请求（`pcw/1` JSON-lines）：
+
+```json
+{"protocol":"pcw/1","id":3,"source":"human:pcw_ui","payload":{"op":"query","query":{"query":"craft_analysis","entity":1}}}
+```
+
+对 `fixtures/crafts/new.pcwcraft.json` 内嵌场景（`scenarios/new_benchmark.scenario.json`）的响应：
+
+```json
+{
+  "protocol": "pcw/1",
+  "id": 3,
+  "ok": true,
+  "result": {
+    "entity": 1,
+    "part_count": 5,
+    "wet_mass_kg": 11963.283861000002,
+    "dry_mass_kg": 2504.8585680310002,
+    "propellant_kg": 9458.425292969001,
+    "propellant_capacity_kg": 9458.425292969001,
+    "engine_count": 1,
+    "total_thrust_vac_n": 156000.0,
+    "isp_vac_s": 253.0,
+    "twr_sea_level": 1.3296995296010623,
+    "delta_v_vac_m_s": 3879.4453496857777
+  }
+}
+```
+
+字段语义（字段名固定）：
+
+- `part_count`：装配零件数（`assembly.parts.len()`）。
+- `wet_mass_kg`：**设计满载湿重** = 干重 + 各资源容量×密度（`capacity*density`），不随推进剂消耗变化；`dry_mass_kg` 为干重；`propellant_kg` 为当前剩余推进剂质量（随燃烧下降）；`propellant_capacity_kg` 为推进剂容量质量。
+- `engine_count`：当前核心实际可驱动的发动机数（`Assembly::engine_mount_and_spec()` 只取首台发动机，故为 0 或 1；多发动机未实现，列入后续路线）；`total_thrust_vac_n` / `isp_vac_s` 为该生效发动机的真空推力与 Isp（无发动机为 0）。
+- `twr_sea_level = total_thrust_vac_n / (wet_mass_kg * 9.80665)`；`delta_v_vac_m_s = isp_vac_s * 9.80665 * ln(wet_mass_kg / dry_mass_kg)`（仅在 `dry_mass_kg > 0` 且 `wet_mass_kg >= dry_mass_kg` 且 `isp_vac_s > 0` 时计算，否则为 0）。
+- 错误：不存在的实体或非 `vessel` 实体返回 `invalid_argument`（消息分别含 `does not exist` / `is not a vessel`），不改变状态。
+- 实现：`crates/pcw-core/src/command.rs`（`Query::CraftAnalysis`）、`simulation.rs::craft_analysis`、`crates/pcw-protocol/src/protocol.rs`（capability 与错误映射）。
+
+- `Derived` 响应追加只读字段 `clearance_m: f64 | null`：
+  - 语义：`altitude_m - contact_radius`；`contact_radius` 取实体 `tags.contact_radius`（字符串或数值，缺失/非法按 `0.0` 处理）；若实体无中心天体（`altitude_m` 为 `null`）则 `clearance_m` 也为 `null`。不改变 `altitude_m` 原语义。
+  - 示例（发射台静止）：`"altitude_m": 5.723544269800186, "clearance_m": -1.9981349907993717e-10`；`contact_radius=2.0`、`altitude=2.0` 时 `clearance_m=0.0`。
+  - 实现：`crates/pcw-core/src/derived.rs`；测试 `crates/pcw-protocol/tests/protocol.rs::derived_clearance_respects_contact_radius_tag`。
+- 通用 per-placement 参数覆盖（场景 JSON，核心 `PartPlacement.overrides`）：`overrides` 为可选对象，字段全部 `#[serde(default)]`，旧场景缺省行为完全不变：
+  ```json
+  "overrides": {
+    "dry_mass": 601.724646114,
+    "size": {"x": 2.0, "y": 2.0, "z": 2.9},
+    "resources": {"propellant": {"capacity": 3410.859375}},
+    "engine": {"thrust_vac": 156000.0, "isp_vac": 253.0}
+  }
+  ```
+  `resources` 可按资源名覆盖 `capacity`/`density`/`fill`；`engine` 可覆盖 `name`/`thrust_vac`/`isp_vac`/`propellant`/`thrust_dir_body`；非法值（负干重、非有限值、非正尺寸、非正 Isp、零推力方向等）在场景装配时报错。覆盖后的干重/尺寸/资源/发动机参与质量、质心、惯量与推进计算。测试：`builder.rs::placement_overrides_change_mass_inertia_and_engine`（含旧 JSON 无 overrides 反序列化）与 `native_benchmark_defs_are_present`。
+- 协议测试汇总：`crates/pcw-protocol/tests/protocol.rs::native_catalog_entries_and_craft_analysis`（capabilities、5 个原生 def、无外部格式名称泄漏、`rocket_first_flight` 的 craft_analysis、燃烧后 propellant 下降而 wet 不变、未知/非 vessel 错误）与 `derived_clearance_respects_contact_radius_tag`。
+
 ### 权限与审计（实现细节）
 - 全新会话仅授予 `read_only` + `control`（AI 默认）；`state_modify`、`config` 必须由人类显式授权。
 - `GrantPermission` 仅 `human*` / `scenario*` 来源可调用；该命令不受 `config` 前置权限限制（否则新会话无法完成首次授权），但 AI 来源调用会被拒绝并记审计。

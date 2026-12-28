@@ -102,6 +102,7 @@ pub fn map_core_error(e: String) -> ProtocolError {
     }
     let lower = e.to_lowercase();
     if lower.contains("does not exist")
+        || lower.contains("not a vessel")
         || lower.contains("unknown")
         || lower.contains("invalid")
         || lower.contains("must be")
@@ -222,6 +223,7 @@ impl EngineSession {
                 "query:state", "query:derived", "query:events", "query:causal_chain", "query:snapshot",
                 "query:history", "query:telemetry", "query:audit", "query:permissions",
                 "query:capabilities", "query:recording", "query:models", "query:part_catalog",
+                "query:craft_analysis",
                 "batch"
             ],
         }))
