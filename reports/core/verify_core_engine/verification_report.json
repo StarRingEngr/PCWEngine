@@ -2,8 +2,8 @@
   "report_version": "PCWVerificationReport/1",
   "engine_version": "0.1.0",
   "platform": "windows/x86_64",
-  "generated_unix_s": 1798452708,
-  "generated_utc": "2026-12-28 10:11:48 UTC",
+  "generated_unix_s": 1798524059,
+  "generated_utc": "2026-12-29 06:00:59 UTC",
   "draft_thresholds": true,
   "passed_all": true,
   "passed_count": 8,
@@ -38,7 +38,7 @@
         "ticks": 8640,
         "velocity_error_m_s": 0.000571008941004456
       },
-      "duration_ms": 5.098400000000001
+      "duration_ms": 4.414000000000001
     },
     {
       "id": 2,
@@ -73,14 +73,14 @@
         "reference_range_km": 2069.507746880687,
         "reference_steps": 1985
       },
-      "duration_ms": 29.5131
+      "duration_ms": 26.939600000000002
     },
     {
       "id": 3,
       "code": "B3",
       "name": "能量/质量守恒",
       "metric": "max(energy_rel_err, mass_rel_err, rocket_eq_dv_rel_err)",
-      "value": 0.0001112741274972187,
+      "value": 0.00011125735771966825,
       "unit": "ratio",
       "threshold": 0.001,
       "comparator": "<",
@@ -89,9 +89,9 @@
       "details": {
         "burn_time_s": 20.0,
         "dt_core_mass_s": 0.01,
-        "dv_rel_err": 0.0001112741274972187,
+        "dv_rel_err": 0.00011125735771966825,
         "dv_rocket_equation_m_s": 1481.9336477401334,
-        "dv_simulated_m_s": 1482.0985486137945,
+        "dv_simulated_m_s": 1481.76877171817,
         "energy_final_j_per_kg": -22777168.108236093,
         "energy_initial_j_per_kg": -22777168.102857143,
         "energy_rel_err": 2.36155362376446e-10,
@@ -102,7 +102,7 @@
         "rocket_mass_final_kg": 645.316099833753,
         "rocket_mass_initial_kg": 1000.0
       },
-      "duration_ms": 4.6502
+      "duration_ms": 7.1027
     },
     {
       "id": 4,
@@ -125,7 +125,7 @@
         "threshold_note": "position continuity <= 1e-5 m and velocity continuity <= 1e-9 m/s (draft); no jump allowed",
         "to_frame": "Moon"
       },
-      "duration_ms": 0.0501
+      "duration_ms": 0.0945
     },
     {
       "id": 5,
@@ -148,7 +148,7 @@
         "speed_before_clamp_over_c": 1.5,
         "speed_clamped_events": 401
       },
-      "duration_ms": 0.869
+      "duration_ms": 1.1057000000000001
     },
     {
       "id": 6,
@@ -169,7 +169,7 @@
         },
         "a_dropped_ticks": 0,
         "a_executed_ticks": 2000,
-        "a_state_hash": "135bbc3bbfa1ad8d",
+        "a_state_hash": "db4ea12d6e979dac",
         "a_step_digest": "2b7376f09fd7f80e",
         "a_time_scale": 1.0,
         "b_budget_overruns": 2000,
@@ -182,12 +182,12 @@
         "b_effective_time_scale": 0.001,
         "b_executed_ticks": 2000,
         "b_requested_time_scale": 1000.0,
-        "b_state_hash": "135bbc3bbfa1ad8d",
+        "b_state_hash": "db4ea12d6e979dac",
         "b_step_digest": "2b7376f09fd7f80e",
         "mismatches": [],
         "ticks": 2000
       },
-      "duration_ms": 4.8083
+      "duration_ms": 7.6373999999999995
     },
     {
       "id": 7,
@@ -204,31 +204,31 @@
         "checkpoints": 5001,
         "failures": [],
         "recorded_commands": 4,
-        "recording_final_events_hash": "d725ee035d021218",
-        "recording_final_hash": "64a0723e4f392dcd",
+        "recording_final_events_hash": "02413daed76f63a3",
+        "recording_final_hash": "96af77e00181ca22",
         "replay1": {
           "checkpoints_compared": 5001,
           "commands_applied": 4,
-          "final_events_hash": "d725ee035d021218",
-          "final_state_hash": "64a0723e4f392dcd",
+          "final_events_hash": "02413daed76f63a3",
+          "final_state_hash": "96af77e00181ca22",
           "mismatches": [],
           "ok": true
         },
         "replay2": {
-          "final_events_hash": "d725ee035d021218",
-          "final_state_hash": "64a0723e4f392dcd",
+          "final_events_hash": "02413daed76f63a3",
+          "final_state_hash": "96af77e00181ca22",
           "ok": true
         },
         "total_ticks": 5000
       },
-      "duration_ms": 113.8421
+      "duration_ms": 156.5006
     },
     {
       "id": 8,
       "code": "B8",
       "name": "4GB 内存预算",
       "metric": "peak_working_set",
-      "value": 204.98828125,
+      "value": 270.6875,
       "unit": "MiB",
       "threshold": 4096.0,
       "comparator": "<=",
@@ -241,12 +241,12 @@
         "history_max_frames": 24,
         "history_retained_frames": 24,
         "peak_working_set_measurement": "GetProcessMemoryInfo.PeakWorkingSetSize",
-        "peak_working_set_mib": 204.98828125,
+        "peak_working_set_mib": 270.6875,
         "recording_checkpoints": 11,
         "ticks": 1000,
-        "wall_seconds": 1.0756719
+        "wall_seconds": 3.1599405
       },
-      "duration_ms": 1075.6721
+      "duration_ms": 3159.9406
     }
   ],
   "notes": [

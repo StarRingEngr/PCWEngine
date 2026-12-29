@@ -1,6 +1,7 @@
 //! Domain plugin interface, model metadata and on-demand domain registry.
 
 pub mod atmosphere;
+pub mod flight_control;
 pub mod ground;
 pub mod ocean;
 pub mod orbit;
@@ -24,7 +25,8 @@ pub enum PrecisionLevel {
 }
 
 /// Fixed domain execution order inside a tick (operator splitting on fixed boundaries).
-pub const DOMAIN_ORDER: [&str; 7] = [
+pub const DOMAIN_ORDER: [&str; 8] = [
+    "flight_control",
     "propulsion",
     "orbit",
     "atmosphere",
@@ -92,6 +94,9 @@ pub fn build_domain(
 ) -> Result<Box<dyn DomainModel>, String> {
     let v = normalized_cfg(cfg)?;
     match id {
+        "flight_control" => Ok(Box::new(flight_control::FlightControlModel::from_config(
+            &v, dt_core,
+        )?)),
         "propulsion" => Ok(Box::new(propulsion::PropulsionModel::from_config(&v, dt_core)?)),
         "orbit" => Ok(Box::new(orbit::OrbitModel::from_config(&v, dt_core)?)),
         "atmosphere" => Ok(Box::new(atmosphere::AtmosphereModel::from_config(

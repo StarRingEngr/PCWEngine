@@ -111,6 +111,7 @@ pub fn map_core_error(e: String) -> ProtocolError {
         || lower.contains("cannot ")
         || lower.contains("no active")
         || lower.contains("already active")
+        || lower.contains("not enabled")
     {
         return ProtocolError::new("invalid_argument", e, None);
     }
@@ -220,10 +221,15 @@ impl EngineSession {
                 "command:load_scenario", "command:send_input", "command:set_state", "command:configure",
                 "command:record_start", "command:record_stop", "command:replay",
                 "command:grant_permission", "command:schedule_event",
+                "command:activate_next_stage", "command:set_attitude_target",
+                "query:stage_plan",
                 "query:state", "query:derived", "query:events", "query:causal_chain", "query:snapshot",
                 "query:history", "query:telemetry", "query:audit", "query:permissions",
                 "query:capabilities", "query:recording", "query:models", "query:part_catalog",
                 "query:craft_analysis",
+                "ground:rigid_body", "derived:gimbal_geometry",
+                "data:attachment_nodes", "data:craft_connections",
+                "service:craft-serve",
                 "batch"
             ],
         }))

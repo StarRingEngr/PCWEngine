@@ -3,6 +3,9 @@
 use crate::builder::PartCatalog;
 use crate::command::{AuditLog, Command, Permission, PermissionSet, Query};
 use crate::derived::derived_for;
+use crate::domain::atmosphere::AtmosphereConfig;
+use crate::domain::flight_control;
+use crate::domain::propulsion::{operating_point, full_throttle_vacuum_point, STANDARD_GRAVITY};
 use crate::domain::{build_domains, DomainModel};
 use crate::event::kinds;
 use crate::math::Vec3;
@@ -12,6 +15,7 @@ use crate::recorder::{
 };
 use crate::scenario::Scenario;
 use crate::scheduler::{Scheduler, SchedulerConfig, TimeMode};
+use crate::stage::activate_next_stage;
 use crate::state::{
     diff_entities, hash_state, DeltaSnapshot, Entity, EntityId, FullSnapshot, SparseHistory,
 };
@@ -48,6 +52,22 @@ impl Simulation {
         );
         let domains = build_domains(&scenario.domains, scenario.dt_core, &world.frames)?;
         let domain_ids: Vec<String> = domains.iter().map(|d| d.meta().id).collect();
+        // Shared ambient model from the scenario atmosphere domain (Earth defaults if absent).
+        if let Some(v) = scenario.domains.get("atmosphere") {
+            if v.get("enabled").and_then(|e| e.as_bool()) != Some(false) {
+                let acfg: AtmosphereConfig = serde_json::from_value(v.clone())
+                    .map_err(|e| format!("atmosphere config: {e}"))?;
+                let body = world.frames.find_by_name(&acfg.body).ok_or_else(|| {
+                    format!("atmosphere: body frame '{}' not found", acfg.body)
+                })?;
+                world.ambient.body = Some(body);
+                world.ambient.rho0 = acfg.rho0;
+                world.ambient.scale_height = acfg.scale_height;
+                world.ambient.top_altitude = acfg.top_altitude;
+                world.ambient.sea_level_pressure_pa = acfg.sea_level_pressure_pa;
+                world.ambient.configured = true;
+            }
+        }
         let catalog = PartCatalog::builtin();
         for def in &scenario.entities {
             let id = world.state.alloc_id();
@@ -55,6 +75,17 @@ impl Simulation {
             let ent_id = world.spawn(ent);
             if let Some(e) = world.state.get_mut(ent_id) {
                 e.proper_time = 0.0;
+            }
+        }
+        // New flight control is enabled per scenario: presence of the domain enables it for all
+        // existing entities and gives each a local-ENU zenith default target.
+        if domain_ids.iter().any(|d| d == "flight_control") {
+            let ids: Vec<EntityId> = world.state.entities.keys().copied().collect();
+            for id in ids {
+                if let Some(mut e) = world.state.entities.remove(&id) {
+                    flight_control::init_runtime(&world, &mut e);
+                    world.state.entities.insert(id, e);
+                }
             }
         }
         let mut perms = PermissionSet::default();
@@ -225,6 +256,9 @@ impl Simulation {
         self.world.diag.thrust_n.clear();
         self.world.diag.mass_flow_kg_s.clear();
         self.world.diag.engine_active.clear();
+        self.world.diag.ground_contact_count.clear();
+        self.world.diag.ground_clamped.clear();
+        self.world.diag.ground_clearance_m.clear();
 
         // 1. Scheduled events due at this tick (exact event points).
         let due = self.world.queue.pop_due(next_tick);
@@ -611,6 +645,61 @@ impl Simulation {
                 }
                 Ok(json!({"entity": entity, "control": e.control}))
             }
+            Command::ActivateNextStage { entity } => activate_next_stage(&mut self.world, entity),
+            Command::SetAttitudeTarget {
+                entity,
+                frame,
+                azimuth_deg,
+                elevation_deg,
+                roll_deg,
+            } => {
+                let (az, el, roll_req) =
+                    flight_control::validate_attitude_request(&frame, azimuth_deg, elevation_deg, roll_deg)?;
+                let (roll, q, prev_q) = {
+                    let e = self
+                        .world
+                        .state
+                        .get_mut(entity)
+                        .ok_or_else(|| format!("entity {entity} does not exist"))?;
+                    let Some(fc) = e.flight_control.as_mut() else {
+                        return Err(format!(
+                            "set_attitude_target: flight control is not enabled for entity {entity} (legacy scenario); load a scenario with the flight_control domain"
+                        ));
+                    };
+                    let roll = roll_req.unwrap_or(fc.target.roll_deg);
+                    let q = flight_control::target_quat_from_az_el_roll(az, el, roll);
+                    let prev_q = flight_control::array_to_quat(fc.target.quat_body_to_frame);
+                    let qc = flight_control::quat_sign_continuous(q, prev_q);
+                    fc.target.frame = "local_enu".to_string();
+                    fc.target.azimuth_deg = az;
+                    fc.target.elevation_deg = el;
+                    fc.target.roll_deg = roll;
+                    fc.target.quat_body_to_frame = flight_control::quat_to_array(qc);
+                    (roll, qc, prev_q)
+                };
+                let _ = prev_q;
+                let e = self.world.state.get(entity).unwrap();
+                let (_, err_deg) = flight_control::attitude_error_body(&self.world, e, q);
+                if let Some(fc) = self
+                    .world
+                    .state
+                    .get_mut(entity)
+                    .and_then(|e| e.flight_control.as_mut())
+                {
+                    fc.attitude_error_deg = err_deg;
+                }
+                Ok(json!({
+                    "entity": entity,
+                    "target": {
+                        "frame": "local_enu",
+                        "azimuth_deg": az,
+                        "elevation_deg": el,
+                        "roll_deg": roll,
+                        "quat_body_to_frame": flight_control::quat_to_array(q),
+                    },
+                    "attitude_error_deg": err_deg
+                }))
+            }
             Command::SetState {
                 entity,
                 pos,
@@ -688,6 +777,41 @@ impl Simulation {
                     build_domains(&self.scenario.domains, new_dt, &self.world.frames)?;
                 self.domain_ids = new_domains.iter().map(|d| d.meta().id).collect();
                 self.domains = new_domains;
+                // Rebuild shared ambient model from the current scenario config at tick 0.
+                self.world.ambient = crate::world::AmbientModel::default();
+                if let Some(v) = self.scenario.domains.get("atmosphere") {
+                    if v.get("enabled").and_then(|e| e.as_bool()) != Some(false) {
+                        let acfg: AtmosphereConfig = serde_json::from_value(v.clone())
+                            .map_err(|e| format!("atmosphere config: {e}"))?;
+                        if let Some(body) = self.world.frames.find_by_name(&acfg.body) {
+                            self.world.ambient.body = Some(body);
+                            self.world.ambient.rho0 = acfg.rho0;
+                            self.world.ambient.scale_height = acfg.scale_height;
+                            self.world.ambient.top_altitude = acfg.top_altitude;
+                            self.world.ambient.sea_level_pressure_pa =
+                                acfg.sea_level_pressure_pa;
+                            self.world.ambient.configured = true;
+                        }
+                    }
+                }
+                let fc_on = self.domain_ids.iter().any(|d| d == "flight_control");
+                let ids: Vec<EntityId> = self.world.state.entities.keys().copied().collect();
+                if fc_on {
+                    for id in ids {
+                        if let Some(mut e) = self.world.state.entities.remove(&id) {
+                            if e.flight_control.is_none() {
+                                flight_control::init_runtime(&self.world, &mut e);
+                            }
+                            self.world.state.entities.insert(id, e);
+                        }
+                    }
+                } else {
+                    for id in ids {
+                        if let Some(e) = self.world.state.entities.get_mut(&id) {
+                            e.flight_control = None;
+                        }
+                    }
+                }
                 if let Some(h) = history {
                     self.scenario.history = h.clone();
                     self.history = SparseHistory::new(h);
@@ -898,7 +1022,12 @@ impl Simulation {
                     "domains_loaded": loaded,
                     "domain_order": crate::domain::DOMAIN_ORDER,
                     "permissions": self.permissions.names(),
-                    "features": ["fixed_step", "snapshots_full_delta", "sparse_history", "recording_replay", "builder", "multiplayer_sync", "c_abi"],
+                    "features": [
+                        "fixed_step", "snapshots_full_delta", "sparse_history",
+                        "recording_replay", "builder", "multiplayer_sync", "c_abi",
+                        "native_craft_format", "multi_engine", "nozzle_model",
+                        "stage_plan", "flight_control", "parachute_drag"
+                    ],
                 }))
             }
             Query::Recording => {
@@ -927,6 +1056,22 @@ impl Simulation {
                 }))
             }
             Query::CraftAnalysis { entity } => self.craft_analysis(entity),
+            Query::StagePlan { entity } => {
+                let e = self
+                    .world
+                    .state
+                    .get(entity)
+                    .ok_or_else(|| format!("entity {entity} does not exist"))?;
+                let stages = e.stage_plan.clone().unwrap_or_default();
+                Ok(json!({
+                    "entity": entity,
+                    "current_stage": e.stage_runtime.current_stage,
+                    "next_stage": e.stage_runtime.next_stage,
+                    "completed": e.stage_runtime.completed,
+                    "has_plan": e.stage_plan.is_some(),
+                    "stages": stages,
+                }))
+            }
         }
     }
 
@@ -934,15 +1079,17 @@ impl Simulation {
     /// assembly / catalog / propulsion parameters; the UI must not recompute physics.
     ///
     /// Definitions:
-    /// - `wet_mass_kg` = `dry_mass_kg` + full propellant capacity mass (design full-load mass,
-    ///   independent of current burn state).
+    /// - `wet_mass_kg` = `dry_mass_kg` + full propellant capacity mass (design full-load mass).
     /// - `propellant_kg` = current remaining propellant mass (equals capacity at tick 0).
-    /// - `propellant_capacity_kg` = full propellant capacity mass.
-    /// - `engine_count` = number of engines the core actually drives (current core drives the
-    ///   first engine only, so this is 1 if an active engine spec exists, else 0).
-    /// - `total_thrust_vac_n` / `isp_vac_s` = the currently effective engine's vacuum values.
-    /// - `twr_sea_level` = total_thrust_vac_n / (wet_mass_kg * g0).
-    /// - `delta_v_vac_m_s` = isp_vac_s * g0 * ln(wet_mass_kg / dry_mass_kg); 0 if undefined.
+    /// - `parts[]` = per-part dry / current propellant / capacity / current wet mass, identical
+    ///   to the runtime `AssemblyPart` + resource state.
+    /// - `total_thrust_vac_n` / `total_thrust_sl_n` = sum over all engines at full throttle
+    ///   (vacuum vs ambient sea-level pressure; legacy engines without nozzle data have SL=VAC).
+    /// - `isp_vac_s` / `isp_sl_s` = mass-flow-weighted Isp at full throttle.
+    /// - `twr_sea_level` = total_thrust_sl_n / (wet_mass_kg * g0).
+    /// - `stages[]` = per-stage analysis from `stage_plan` (or one legacy stage when absent);
+    ///   because physical separation is not implemented yet, all propellant is assigned to the
+    ///   earliest ignition stage and later stages carry zero propellant/delta-v.
     pub fn craft_analysis(&self, entity: EntityId) -> Result<Value, String> {
         let e = self
             .world
@@ -955,25 +1102,93 @@ impl Simulation {
                 e.kind
             ));
         }
+        let g0 = STANDARD_GRAVITY;
+        let sea_pa = self.world.sea_level_pressure_pa();
         let part_count = e.assembly.as_ref().map(|a| a.parts.len()).unwrap_or(1);
         let dry_mass = e
             .assembly
             .as_ref()
             .map(|a| a.dry_mass)
             .unwrap_or(e.body.dry_mass);
-        let mut prop_keys: BTreeSet<String> = BTreeSet::new();
+
+        // Engine list from assembly parts (uid order) with legacy single-engine fallback.
+        let mut engines: Vec<(u32, crate::domain::propulsion::EngineSpec)> = Vec::new();
         if let Some(asm) = &e.assembly {
             for p in &asm.parts {
-                if let Some(eng) = &p.engine {
-                    prop_keys.insert(eng.propellant.clone());
+                if let Some(spec) = &p.engine {
+                    engines.push((p.uid, spec.clone()));
                 }
             }
         }
+        if engines.is_empty() {
+            if let Some(spec) = &e.engine {
+                engines.push((0, spec.clone()));
+            }
+        }
+
+        // Per-part mass / propellant budget.
+        let mut parts_json: Vec<Value> = Vec::new();
+        if let Some(asm) = &e.assembly {
+            let mut children_by_parent: BTreeMap<u32, Vec<u32>> = BTreeMap::new();
+            for p in &asm.parts {
+                if let Some(parent) = p.parent_uid {
+                    children_by_parent.entry(parent).or_default().push(p.uid);
+                }
+            }
+            for p in &asm.parts {
+                let mut prop_mass = 0.0;
+                let mut prop_cap = 0.0;
+                for r in p.resources.values() {
+                    if r.density > 0.0 {
+                        prop_mass += r.amount.max(0.0) * r.density;
+                        prop_cap += r.capacity.max(0.0) * r.density;
+                    }
+                }
+                let children = children_by_parent.get(&p.uid).cloned().unwrap_or_default();
+                parts_json.push(json!({
+                    "uid": p.uid,
+                    "def": p.def,
+                    "name": p.name,
+                    "category": p.category,
+                    "position_m": p.pos_local.to_array(),
+                    "attach_parent": p.parent_uid,
+                    "attach_node": p.parent_node,
+                    "attach_self_node": p.attachment_node,
+                    "attach_children": children,
+                    "dry_mass_kg": p.dry_mass,
+                    "propellant_mass_kg": prop_mass,
+                    "propellant_capacity_kg": prop_cap,
+                    "wet_mass_kg": p.dry_mass + prop_mass,
+                }));
+            }
+        } else {
+            let mut prop_mass = 0.0;
+            let mut prop_cap = 0.0;
+            for r in e.resources.values() {
+                if r.density > 0.0 {
+                    prop_mass += r.amount.max(0.0) * r.density;
+                    prop_cap += r.capacity.max(0.0) * r.density;
+                }
+            }
+            parts_json.push(json!({
+                "uid": 0,
+                "def": e.name,
+                "dry_mass_kg": e.body.dry_mass,
+                "propellant_mass_kg": prop_mass,
+                "propellant_capacity_kg": prop_cap,
+                "wet_mass_kg": e.body.dry_mass + prop_mass,
+            }));
+        }
+
+        let mut prop_keys: BTreeSet<String> = BTreeSet::new();
+        for (_, eng) in &engines {
+            prop_keys.insert(eng.propellant.clone());
+        }
         if prop_keys.is_empty() {
-            if let Some(eng) = &e.engine {
-                prop_keys.insert(eng.propellant.clone());
-            } else {
-                prop_keys.insert("propellant".to_string());
+            for (k, r) in &e.resources {
+                if r.density > 0.0 {
+                    prop_keys.insert(k.clone());
+                }
             }
         }
         let mut propellant_kg = 0.0;
@@ -984,14 +1199,34 @@ impl Simulation {
                 propellant_capacity_kg += r.capacity.max(0.0) * r.density;
             }
         }
-        let wet_mass_kg = dry_mass + propellant_capacity_kg;
-        let (total_thrust_vac_n, isp_vac_s, engine_count) = match &e.engine {
-            Some(eng) => (eng.thrust_vac, eng.isp_vac, 1u32),
-            None => (0.0, 0.0, 0u32),
+        let wet_mass_kg = dry_mass + propellant_kg;
+
+        let mut total_thrust_vac_n = 0.0;
+        let mut total_thrust_sl_n = 0.0;
+        let mut mdot_full_sum = 0.0;
+        for (_, spec) in &engines {
+            let vac = full_throttle_vacuum_point(spec, g0);
+            let sl = operating_point(spec, 1.0, sea_pa, g0);
+            total_thrust_vac_n += vac.thrust_n.max(0.0);
+            total_thrust_sl_n += sl.thrust_n.max(0.0);
+            mdot_full_sum += vac.mass_flow_kg_s.max(0.0);
+        }
+        let isp_vac_s = if mdot_full_sum > 0.0 {
+            total_thrust_vac_n / (mdot_full_sum * g0)
+        } else {
+            engines
+                .first()
+                .map(|(_, s)| s.isp_vac)
+                .unwrap_or(0.0)
         };
-        let g0 = crate::domain::propulsion::STANDARD_GRAVITY;
+        let isp_sl_s = if mdot_full_sum > 0.0 {
+            total_thrust_sl_n / (mdot_full_sum * g0)
+        } else {
+            0.0
+        };
+        let engine_count = engines.len() as u32;
         let twr_sea_level = if wet_mass_kg > 0.0 {
-            total_thrust_vac_n / (wet_mass_kg * g0)
+            total_thrust_sl_n / (wet_mass_kg * g0)
         } else {
             0.0
         };
@@ -1004,6 +1239,154 @@ impl Simulation {
         } else {
             0.0
         };
+
+        let stage_json = |index: u32,
+                          name: &str,
+                          stage_part_count: usize,
+                          specs: &[&crate::domain::propulsion::EngineSpec],
+                          prop: f64,
+                          stage_dry: f64|
+         -> Value {
+            let stage_wet = stage_dry + prop;
+            let mut s_vac = 0.0;
+            let mut s_sl = 0.0;
+            let mut s_mdot = 0.0;
+            let mut s_count = 0u32;
+            if prop > 0.0 {
+                for spec in specs {
+                    let vac = full_throttle_vacuum_point(spec, g0);
+                    let sl = operating_point(spec, 1.0, sea_pa, g0);
+                    s_vac += vac.thrust_n.max(0.0);
+                    s_sl += sl.thrust_n.max(0.0);
+                    s_mdot += vac.mass_flow_kg_s.max(0.0);
+                    s_count += 1;
+                }
+            }
+            let s_isp_vac = if s_mdot > 0.0 {
+                s_vac / (s_mdot * g0)
+            } else {
+                0.0
+            };
+            let s_isp_sl = if s_mdot > 0.0 {
+                s_sl / (s_mdot * g0)
+            } else {
+                0.0
+            };
+            let s_twr = if stage_wet > 0.0 {
+                s_sl / (stage_wet * g0)
+            } else {
+                0.0
+            };
+            let s_burn = if s_mdot > 0.0 {
+                prop / s_mdot
+            } else {
+                0.0
+            };
+            let s_dv = if prop > 0.0
+                && stage_dry > 0.0
+                && stage_wet > stage_dry
+                && s_isp_vac > 0.0
+            {
+                s_isp_vac * g0 * (stage_wet / stage_dry).ln()
+            } else {
+                0.0
+            };
+            json!({
+                "index": index,
+                "name": name,
+                "part_count": stage_part_count,
+                "wet_mass_kg": stage_wet,
+                "dry_mass_kg": stage_dry,
+                "propellant_kg": prop,
+                "engine_count": s_count,
+                "thrust_sl_n": s_sl,
+                "thrust_vac_n": s_vac,
+                "isp_sl_s": s_isp_sl,
+                "isp_vac_s": s_isp_vac,
+                "twr_sl": s_twr,
+                "burn_time_s": s_burn,
+                "delta_v_vac_m_s": s_dv,
+            })
+        };
+
+        let mut stages_json: Vec<Value> = Vec::new();
+        if let Some(plan) = &e.stage_plan {
+            if plan.is_empty() {
+                if engine_count > 0 {
+                    let specs: Vec<&crate::domain::propulsion::EngineSpec> =
+                        engines.iter().map(|(_, s)| s).collect();
+                    stages_json.push(stage_json(
+                        0,
+                        "默认级",
+                        part_count,
+                        &specs,
+                        propellant_kg,
+                        dry_mass,
+                    ));
+                }
+            } else {
+                let first_ignite = plan.iter().position(|st| {
+                    st.actions.iter().any(|a| {
+                        a.action_type == "ignite_engines"
+                            && a.parts
+                                .iter()
+                                .any(|uid| engines.iter().any(|(eu, _)| eu == uid))
+                    })
+                });
+                for (pos, st) in plan.iter().enumerate() {
+                    let mut action_uids: BTreeSet<u32> = BTreeSet::new();
+                    let mut ignite_uids: BTreeSet<u32> = BTreeSet::new();
+                    for a in &st.actions {
+                        for uid in &a.parts {
+                            action_uids.insert(*uid);
+                            if a.action_type == "ignite_engines" {
+                                ignite_uids.insert(*uid);
+                            }
+                        }
+                    }
+                    let is_first = first_ignite == Some(pos);
+                    let prop = if is_first {
+                        propellant_kg
+                    } else {
+                        0.0
+                    };
+                    let specs: Vec<&crate::domain::propulsion::EngineSpec> = if is_first {
+                        engines
+                            .iter()
+                            .filter(|(uid, _)| ignite_uids.contains(uid))
+                            .map(|(_, s)| s)
+                            .collect()
+                    } else {
+                        Vec::new()
+                    };
+                    let name = if st.name.trim().is_empty() {
+                        format!("Stage {}", st.index)
+                    } else {
+                        st.name.clone()
+                    };
+                    stages_json.push(stage_json(
+                        st.index,
+                        &name,
+                        action_uids.len(),
+                        &specs,
+                        prop,
+                        dry_mass,
+                    ));
+                }
+            }
+        } else if engine_count > 0 || propellant_capacity_kg > 0.0 {
+            let specs: Vec<&crate::domain::propulsion::EngineSpec> =
+                engines.iter().map(|(_, s)| s).collect();
+            stages_json.push(stage_json(
+                0,
+                "默认级",
+                part_count,
+                &specs,
+                propellant_kg,
+                dry_mass,
+            ));
+        }
+
         Ok(json!({
             "entity": entity,
             "part_count": part_count,
@@ -1013,9 +1396,18 @@ impl Simulation {
             "propellant_capacity_kg": propellant_capacity_kg,
             "engine_count": engine_count,
             "total_thrust_vac_n": total_thrust_vac_n,
+            "total_thrust_sl_n": total_thrust_sl_n,
             "isp_vac_s": isp_vac_s,
+            "isp_sl_s": isp_sl_s,
             "twr_sea_level": twr_sea_level,
             "delta_v_vac_m_s": delta_v_vac_m_s,
+            "parts": parts_json,
+            "stages": stages_json,
+            "environment": {
+                "body": self.world.environment_body_name(e),
+                "surface_gravity_m_s2": self.world.environment_surface_gravity(e),
+                "sea_level_pressure_pa": sea_pa,
+            },
         }))
     }
 

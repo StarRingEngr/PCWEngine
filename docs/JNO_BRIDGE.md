@@ -1,155 +1,212 @@
-# JNO XML 临时桥接层与 `pcw.craft/1` 原生载具格式（2026-12-28）
+# JNO XML 临时桥接层与 `pcw.craft/1` 原生载具格式（v2，2026-12-28）
 
-> 本文档描述 PCWEngine 的原生载具文档格式 `pcw.craft/1`、`tools/pcwformats/` 工具链，以及仅作为**临时导入桥接**的外部 SimpleRockets 2 / Juno（JNO）XML 适配器。
->
-> 原则：**自研优先**。`pcw.craft/1` 是 PCWEngine 自己的原生载具格式，面向未来的自研编辑器、自研载具库与运行时；JNO XML 兼容只是外围适配器，不能反向决定核心架构。`crates/pcw-core` 不包含任何 JNO 零件类型名或专用字段，JNO 知识全部限制在 `tools/pcwformats/jno/`、`fixtures/`、本文档与桥接报告中。
+> **自研优先原则**：`pcw.craft/1` 是 PCWEngine 自己的原生载具格式，面向自研编辑器、自研载具库与运行时；
+> 外部 SimpleRockets 2 / Juno（JNO）XML 兼容只是**临时导入桥接**，不能反向决定核心架构。
+> `crates/pcw-core` 不包含任何 JNO 零件类型名或专用字段；JNO 知识全部限制在 `tools/pcwformats/jno/`、
+> `fixtures/`、本文档与 `reports/core/`。本文档描述 v2 桥接语义，**取代** v1 的 JNO 质量/性能标定与 per-instance overrides 方案。
 
 ## 1. 定位、目录与退出策略
 
-- `pcw.craft/1`（建议扩展名 `.pcwcraft.json`）是原生载具包：`{"format":"pcw.craft/1","craft":{...},"scenario":{...}}`。`scenario` 是一份完整 PCW 场景 JSON，可直接交给 `pcw-headless serve` 或运行时加载。
-- 原生核心只认识以下原生概念：`PartDef`（`capsule_mk2` / `fuel_tank_medium` / `engine_chem_m2` / `parachute_canister` / `crew_member` 及原有内置件）、`PartPlacement.overrides`（通用 per-placement 参数覆盖）、`Query::CraftAnalysis`、`Derived.clearance_m`。
-- `source`（`kind: native | jno-xml | scenario`）仅作展示/来源标签；`source_ref` 与 `source_meta` 是可选的来源诊断/透传信息，核心逻辑不读取它们。
-- **退出策略**：当自研编辑器（VAB）能直接编辑/保存 `pcw.craft/1` 后，可移除 `tools/pcwformats/jno/` 适配器、`fixtures/jno/` 与相关桥接文档，而核心、原生包、场景加载与 UI 仍完整自洽。原生包内不会因移除适配器而失效（`source_meta.raw_xml` 仅是可选透传 blob）。
+- `pcw.craft/1` 原生包结构：`{"format":"pcw.craft/1","craft":{...},"scenario":{...}}`。`scenario` 是完整 PCW 场景 JSON，
+  可直接交给 `pcw-headless serve` 或运行时加载。
+- 原生核心只认识原生概念：`PartDef`（`capsule_mk2` / `fuel_tank_medium` / `engine_chem_m2` / `parachute_canister` /
+  `crew_member` 及原有内置件）、`PartDef.property_schema`（只读属性描述）、`PartPlacement`（`def/pos/fill/parent`；
+  旧 `overrides` 仅保留反序列化兼容）、`stage_plan`（数组 `[StageDef,...]`）、`Query::CraftAnalysis`、`Query::StagePlan`、
+  `Derived` v2 派生字段、`flight_control`/`atmosphere.aero_model="full"` 域配置。
+- `source`（`native | jno-xml | scenario`）、`source_ref`、`source_meta` 仅作来源标签/诊断透传；核心逻辑不读取。
+- **退出策略**：自研编辑器能直接编辑/保存 `pcw.craft/1` 后，可删除 `tools/pcwformats/jno/`、`fixtures/jno/` 与本文档，
+  核心、原生包、场景与 UI 仍完整自洽（`source_meta.raw_xml` 仅为可选透传 blob）。
 - 目录：
-  - `tools/pcwformats/__init__.py`、`schema.py`、`__main__.py`、`benchmark.py`：原生包 API、校验、CLI、30 s 无头基准。
-  - `tools/pcwformats/jno/`：`parser.py`（容错 XML 解析）、`mapping.py`（单位/映射/尺寸/质量标定表）、`compiler.py`（原始文档 → 原生包）、`exporter.py`（受限无损往返）、`coverage.py`（只读语料覆盖度）。
-  - `fixtures/jno/__new__.xml`：基准原文件只读副本；`fixtures/crafts/new.pcwcraft.json`：编译生成的原生包；`scenarios/new_benchmark.scenario.json`：包内 `scenario` 导出。
-  - `reports/core/benchmark.{md,json}`、`reports/core/coverage.{md,json}`：实测与覆盖度证据。
-  - `tools/pcwformats/tests/`：pytest 测试（schema、JNO 编译/旋转/边界、往返导出、API/CLI/coverage/benchmark）。
+  - `tools/pcwformats/`：`schema.py`（离线原生参考镜像 + 原生包校验/摘要）、`benchmark.py`（v2 基准与喷口表）、
+    `__main__.py`（CLI：compile/inspect/validate/export/coverage/scenario/benchmark）。
+  - `tools/pcwformats/jno/`：`parser.py`（容错 XML）、`mapping.py`（partType→原生 def、尺寸估计、燃料类型标签）、
+    `compiler.py`（XML → 原生包 + scenario + stage_plan + warnings）、`exporter.py`（未修改包受限无损往返）、
+    `coverage.py`（只读语料扫描）。
+  - `fixtures/jno/__new__.xml`（只读副本）、`fixtures/crafts/new.pcwcraft.json`（v2 编译原生包）、
+    `scenarios/new_benchmark.scenario.json`（包内 scenario 导出）。
+  - `reports/core/benchmark.{md,json}`、`engine_nozzle.md`、`flight_control.md`、`coverage.{md,json}`；
+    `reports/core/verify_core_engine/verification_report.{md,json}`。
+  - `tools/pcwformats/tests/`：pytest 覆盖 schema/编译/往返/CLI/coverage/benchmark。
 
-## 2. JNO XML 结构说明（只读观察）
+## 2. JNO XML 结构（只读观察）与解析降级
 
-根节点 `<Craft>` 常见属性：`name`、`xmlVersion`、`price`、`initialBoundsMin/Max`（`x,y,z`，米）、`activeCommandPod`、`localCenterOfMass`（`x,y,z`，米）、`parent` 等。主体：
+根 `<Craft>` 属性：`name/xmlVersion/price/initialBoundsMin/Max/activeCommandPod/localCenterOfMass/...`。
+主体：`<Assembly>/<Parts>/<Part id partType position rotation rootPart ...>`（`position` 米、`rotation` 度欧拉）、
+`<Connections>/<Connection partA partB ...>`、`<Bodies>/<Body id partIds mass ...>`、`<Collisions>`。
+`<Part>` 子节点如 `FuelTank(capacity,fuel,fuelType)`、`RocketEngine(mass,nozzleThroatSize,fuelType)`、
+`Fuselage(...)`、`ScalablePod(mass)`、`Parachute`、`Eva` 等被保留；`activationStage` 用于生成原生分级计划。
 
-- `<Assembly>/<Parts>/<Part id="..." partType="..." position="x,y,z" rotation="x,y,z" rootPart="true" ...>`：
-  - `position` 为 JNO 坐标（米）；`rotation` 为欧拉角（度）。
-  - `<Part>` 下可带任意配置子节点（`Drag`、`Config`、`CommandPod`、`Gyroscope`、`FuelTank`、`CrewCompartment`、`Parachute`、`Fuselage`、`RocketEngine`、`InputController`、`Eva` 等）；解析器保留首个同名子节点的全部属性以及原始 XML 文本。
-  - 关键量：`<FuelTank capacity="L" fuel="L" fuelType="...">`（容量/当前燃料，按升解释）；`<RocketEngine mass="..." nozzleThroatSize="..." fuelType="...">`（`mass` 为 JNO 质量单位 0.1 t = 100 kg）；`<Fuselage topScale="..." bottomScale="..." offset="..." version="...">`（储罐/机身外形）；`<ScalablePod mass="...">`（指令舱显式质量）；`activationStage`（分级数据）。
-- `<Assembly>/<Connections>/<Connection partA="..." partB="..." attachPointsA="..." attachPointsB="...">`：无向连接图；`Bodies` 不参与连接树，仅用于质量分组。
-- `<Assembly>/<Bodies>/<Body id="..." partIds="1,2,3" mass="..." position="..." rotation="..." centerOfMass="...">`：来源编辑器将零件划为多个刚体；`mass` 为该刚体湿质量（含燃料，JNO 质量单位）。
-- `<Assembly>/<Collisions ...>`：碰撞配置，解析但当前不用于编译（保留于 `doc.collisions`）。
+解析容错（全部写入 `warnings`，不崩溃）：非法数字/向量回退、缺 `rootPart`（`missing_root_part`）、多根
+（`multiple_root_parts`）、重复 id（`duplicate_part_id_ignored`）、无效/自连边、断连分量（`disconnected_component`）、
+环/冗余边（`connection_cycle_or_redundant_edge`）、Body 引用缺失/重复/无归属、空 `Craft@name` 回退文件 stem。
+XML 语法错误、根非 `<Craft>`、缺 `<Assembly>` 或无零件抛 `JnoParseError`/`PcwFormatError`。
 
-解析容错：非法数字/向量回退默认值并写 warning；缺 `rootPart`、重复 id、缺失 part 引用、重复子节点、多连通分量、环/冗余边、无 Body 归属等均降级并写入 `craft.warnings`。XML 语法错误或根节点不是 `<Craft>` 或缺少 `<Assembly>`/无零件时抛出 `JnoParseError`/`PcwFormatError`。
+## 3. v2 单位/坐标/参数来源（核心变更）
 
-## 3. 单位、坐标与旋转标定
+- **物理真值改变**：JNO 的 `Body.mass×100 kg`、`RocketEngine.mass`、`ScalablePod.mass`、`FuelTank capacity/fuel × 密度`
+  与推力/Isp 标定**不再作为 PCW 物理真值**。质量、干重、推进剂容量、发动机推力/Isp/喷嘴参数、伞面积/Cd 全部来自
+  核心原生 `PartDef` 标称值（`Query::PartCatalog`；Python 侧 `schema.OFFLINE_REFERENCE_DEFS` 为离线镜像，仅用于
+  编译时估算 COM/contact、JSON 摘要与校验，运行期真值在 Rust `PartCatalog`）。
+- XML 仅贡献：**拓扑/父子关系、零件位置（视觉布局）、视觉包围盒/尺寸估计、充填比例 `fill` 与 `activationStage`**。
+- `fill`：由 `<FuelTank fuel/capacity>` 比例钳制到 `[0,1]` 得到（无 FuelTank 或非法为 0），写入 `craft.parts[].fill`
+  与 `scenario.entities[0].parts[].fill`；核心按原生资源容量 × `fill` 初始化推进剂（仅对有质量推进剂的零件有意义）。
+  `__new__` 的 fills 为 `[1,0,1,0,0]`（uid 0..4）。
+- **无 per-instance overrides**：v2 编译产物 `scenario.entities[0].parts[]` 只含 `def/pos/fill/parent`，
+  **不含** `dry_mass/size/resources/engine overrides`。核心 `PartPlacement.overrides` 作为旧包/测试兼容保留，
+  新 JNO 桥接不再生成任何凑数覆盖；原生参数估算与来源见 `warnings.external_xml_bridge` 和 `source_meta.parameter_source`
+  （`"native PCW PartDef nominal values (...)"`、`xml_mass_ignored: true`）。
+- **坐标映射**：左手 Y-up JNO → PCW 机体 +Z-down：`(x,y,z)_jno → (x,z,-y)_pcw`（绕 X −90° 纯旋转，det=+1，不镜像）。
+  基准 5 件按 `initialBoundsMin.y` 底端连续堆叠：发动机 z=4.270462、储罐 z=1.070462、指令舱 z=-2.129538、
+  伞舱 z=-3.754538、Eva 与指令舱同中心（同 v1 位置布局）。
+- **旋转**：JNO `rotation="rx,ry,rz"` 按 Unity 欧拉 `qY(ry)·qX(rx)·qZ(rz)` 转 JNO 四元数，再共轭变换
+  `q_pcw=q_map·q_jno·q_map⁻¹` 得到 PCW `[w,x,y,z]`；`__new__` 全部单位四元数。核心 `PartPlacement` 仍是平移模型，
+  非单位 `rot` 保留在 `craft.parts[].rot` 并警告 `part_rotation_not_simulated`。
+- **地球帧自转率**：编译场景 `Earth_FRAME.rotation_rate = 0.0`（v2 修改，v1 为 0.000072921159）。原因：旧 `ground/atmosphere`
+  把状态速度当作地固零速，`aero_model="full"` 扣减 `ω×r` 会在发射台制造 ~464 m/s 假相对风与 ~381 m/s² 假横载。
+  全场景统一为无自转发射点简化；真实地球自转/共转帧统一列入 `12_OpenItems.md`。
 
-- **质量单位**：JNO `Body.mass`、`RocketEngine.mass`、`ScalablePod.mass` 等取 0.1 t = **100 kg**。`__new__.xml` 交叉验证：`Body1.mass=114.003891 → 11400.3891 kg`、发动机 `7.88880157 → 788.880157 kg`、降落伞 `4.46768761 → 446.768761 kg`、Eva `1.16126 → 116.126 kg`。
-- **燃料容量/密度**：JNO `FuelTank@capacity/@fuel` 按**升（L）**解释；默认无 `fuelType` 的液体推进剂密度取 **0.70 kg/L**（LOX/RP1 0.70、LOX/CH4 0.52、LOX/LH2 0.35、Methane 0.50、Jet 0.80、Monopropellant 0.85、Solid 1.10、H2O 1.00、PETN 1.20、Battery 0.0）。`__new__.xml`：燃料总容量 `13512.036 L × 0.70 = 9458.4253 kg`；`Body1` 湿重 `11400.3891 kg - 9458.4253 kg = 1941.9638 kg` 干重，与发动机 788.880 kg + 舱体/储罐壳体估算自洽。
-- **推力/Isp**：JNO 存档不提供权威推力；公开资料中 Mage Engine（RocketEngine1/Bravo）量级约 265 kN / 253 s。基准把原生 `engine_chem_m2` 标定为 **156000 N / 253 s**，使当前湿重 TWR 落在 1.2–1.5 目标内，所有相关警告与本文档标注为估算；未修改核心重力或任何物理模型。敏感性见第 6 节。
-- **坐标映射**（左手 Y-up JNO → 机体 +Z-down 的 PCW）：`(x, y, z)_jno → (x, z, -y)_pcw`。该映射是绕 X 轴 −90° 的纯旋转（det = +1），不镜像；JNO `+Y`（上）对应 PCW `-Z`（头部朝上），`+Z` 沿箭体向下。机体原点保持映射后的相对位置（`__new__` 的视觉中心布局见第 5 节）。
-- **旋转**：JNO `rotation="rx,ry,rz"`（度）按 Unity 风格欧拉 `q = qY(ry) · qX(rx) · qZ(rz)` 转 JNO 四元数，再以基变换共轭 `q_pcw = q_map · q_jno · q_map⁻¹`（`q_map` 为绕 X −90°）得到 PCW `[w,x,y,z]`；`__new__` 全部为单位四元数。非零旋转样本测试见 `tools/pcwformats/tests/test_jno_compile.py`（含 X/Y 轴 90°、任意欧拉往返、轴手性检查与警告）。
-- **旋转未参与物理**：核心 `PartPlacement` 目前是平移模型；`craft.parts[].rot` 保留完整四元数并给出 `part_rotation_not_simulated` 警告。
+## 4. 原生零件目录与 JNO 映射（v2）
 
-## 4. 原生零件目录与 JNO 映射表
+核心 `Query::PartCatalog` 中 5 个原生件的 v2 标称值（完整 `property_schema` 见 `06_AIAgent_Protocol.md` 与 benchmark 报告）：
 
-核心 `PartCatalog::builtin()` / `Query::PartCatalog` 新增 5 个原生 `PartDef`（无 JNO 名称）：
+| 原生 def | 展示名 | category/role | dry_mass (kg) | size (m) | resources / engine / parachute |
+|---|---|---|---:|---|---|
+| `capsule_mk2` | Capsule Mk2 | command/command | 950 | 2.0×2.0×2.9 | 仅 `power` 容量 3.6e6、密度 0（无质量）；无推进剂 |
+| `fuel_tank_medium` | Fuel Tank M | fuel/tank | 420 | 2.0×2.0×3.5 | `kerolox` 容量 6400 kg，密度 1.0，fill 1 |
+| `engine_chem_m2` | Liquid Engine M2 | engine/engine | 560 | 1.8×1.8×2.9 | `thrust_vac=130000 N`、`isp_vac=290 s`、`kerolox`、面积比 8、腔压 4.320826 MPa、`r_exit=0.17 m`、`design_altitude_m=2800 m`、γ=1.2、最小节流 0.4、摆管 ±8°、最大速率 20°/s |
+| `parachute_canister` | Parachute Canister | structure/parachute | 65 | 0.7×0.7×0.35 | 伞面积 60 m²、Cd 1.4（可展开，产生阻力） |
+| `crew_member` | Crew Member | command/crew | 80 | 0.4×0.4×0.9 | `metadata.render=false`（承载质量，不渲染，无 EVA 模拟） |
 
-| 原生 `def` | 展示名 | category | role | dry_mass (kg) | size `[dx,dy,dz]` (m) | resources | engine | metadata 要点 |
-|---|---|---|---|---:|---|---|---|---|
-| `capsule_mk2` | Capsule Mk2 | `command` | `command` | 600 | 2.0 × 2.0 × 2.9 | propellant cap 1000 (dens 1), power cap 3.6e6 (dens 0) | — | role=command |
-| `fuel_tank_medium` | Fuel Tank M | `fuel` | `tank` | 550 | 2.0 × 2.0 × 3.5 | propellant cap 6000 (dens 1) | — | role=tank |
-| `engine_chem_m2` | Liquid Engine M2 | `engine` | `engine` | 780 | 1.8 × 1.8 × 2.9 | — | chemical, thrust_vac 156000 N, isp_vac 253 s, thrust_dir_body (0,0,−1) | precision=calibrated |
-| `parachute_canister` | Parachute Canister | `structure` | `parachute` | 120 | 0.7 × 0.7 × 0.35 | — | — | passive=true |
-| `crew_member` | Crew Member | `command` | `crew` | 80 | 0.4 × 0.4 × 0.9 | — | — | render=false, role=crew |
+JNO partType 映射（仅 `tools/pcwformats/jno/mapping.py` 允许出现 JNO 名称）：
 
-JNO 适配器映射（`tools/pcwformats/jno/mapping.py`，唯一允许出现 JNO `partType` 的地方）：
-
-| JNO `partType` 族 | 原生 `def` | 处理 |
+| JNO partType 族 | 原生 def | 处理 |
 |---|---|---|
-| `CommandPod*` / `CommandDisc1` / `CommandChip1` / `Cockpit1` | `capsule_mk2` | 功能件；质量来自 Body 干重分配或 `ScalablePod.mass`；有 FuelTank 时按容量 override |
-| `Fuselage1` | `fuel_tank_medium` | 功能件；尺寸由 `volumeInner/volume/offset` 或基准高度估计；FuelTank 容量×密度 override |
-| `RocketEngine1` / `Engine1` / `Engine2` | `engine_chem_m2` | 功能件；`mass` 显式干重；推力/Isp 按标定与燃料类型 override |
-| `Parachute*` | `parachute_canister` | 被动质量+外观；`parachute_passive` 警告 |
-| `Eva` / `Eva-*` | `crew_member` | 被动乘员质量，`render=false`、`crew=1`；`crew_member_passive` 警告 |
-| 其他 54 种（`Strut1`、`Wing1`、`Fin1`、`HingeRotator1`、`CargoBay1`、`NoseCone1`、`Inlet1`、`Label1`、`RCSNozzle1`、`Rotator1`、`RoverWheel1`、`Detacher*`、`Generator*`、`SolarPanel*`、`Light*`、`JetEngine1`、`Piston1`、`Landing*`、`Shock1`、武器等） | `truss`（占位） | 被动质量+通用视觉盒；`supported=false`，带类别化原因；携带燃料时告警丢弃推进剂 |
+| `CommandPod*` / `CommandDisc1` / `CommandChip1` / `Cockpit1` | `capsule_mk2` | 功能件；参数用原生 950 kg，不再采用 XML 质量 |
+| `Fuselage1` | `fuel_tank_medium` | 功能件；参数用原生 420 kg / 6400 kg，`fill` 来自 XML fuel/capacity |
+| `RocketEngine1` / `Engine1` / `Engine2` | `engine_chem_m2` | 功能件；参数用原生 560 kg / 130 kN / 290 s / 喷嘴；不再标定推力/Isp |
+| `Parachute*` | `parachute_canister` | 功能件，可展开；参数用原生 65 kg / 60 m² / Cd 1.4 |
+| `Eva` / `Eva-*` | `crew_member` | 被动乘员质量 80 kg、`render=false`；写 `crew_member_passive` |
+| 其余 54 种（Strut/Wing/Fin/Hinge/CargoBay/NoseCone/Inlet/Label/RCS/Detacher/...） | `truss`（占位） | 被动质量+通用视觉盒，`supported=false`，带类别化原因；`unsupported_part_type`；携带燃料时告警丢弃 |
 
-`truss` 是目录既有占位原生件（`structure` / role `unknown`）。核心目录只提供 5 个新原生功能件，不包含任何 JNO 名称。覆盖度扫描显示 205 个文件中 15 种 partType 族映射到功能件、其余 54 种为占位（`reports/core/coverage.md`）。
+核心目录不出现任何 JNO 名称；`coverage` 的 205 文件语料显示 15 种 partType 族映射到功能件，其余 54 种为占位。
 
-## 5. 编译管线、质量预算与降级策略
+## 5. 编译管线与 Stage 计划（v2）
 
-`compiler.compile_document(doc)` 的流程：
+`compiler.compile_document(doc)`：
 
-1. **拓扑排序**：`rootPart="true"` 为根；缺失时取最小 id 并写 `missing_root_part`；按 Connections 建立父子树，BFS/小根堆拓扑排序得到 `uid`（0..N-1），保留 `source_ref.part_id`。断连分量各自成根（`disconnected_component`），环/冗余边取生成树并警告（`connection_cycle_or_redundant_edge`），无效/自连边忽略并警告。
-2. **燃料与刚体干重**：按 `<Bodies>` 分组。`target_dry = Body.mass × 100 − 该 Body 内燃料质量`；若 `Body.mass < 燃料质量` 则回退启发式并写 `body_mass_inconsistent`（212 个语料文件出现，多为旧/简化存档）。发动机用 `RocketEngine.mass×100` 显式干重；其余零件按权重分摊：`Fuselage1` 壳体估算 `2πrH × 25 kg/m²`，指令舱默认 600，伞舱 200，乘员 100。
-3. **视觉尺寸与位置**：`__new__` 精确 5 件构型（`CommandPod4, Parachute1, Fuselage1, RocketEngine1, Eva`）走基准布局：从 `initialBoundsMin.y=-5.720462` 底端起按尺寸连续堆叠，转换到 PCW `z=-y`：发动机 `z=4.270462`、储罐 `z=1.070462`、指令舱 `z=-2.129538`、伞舱 `z=-3.754538`（顶部）、Eva 与指令舱同中心。其余构型按 `(x, z, -y)` 映射 `Part.position`，尺寸走通用估计（`Fuselage` 体积/尺度、发动机喉径缩放、占位件按阻力面积估盒）。
-4. **包围盒/质心/接触半径**：`bounds_min/max` 为所有视觉盒并集；`com` 按当前湿质量（干重+当前燃料）加权；`contact_radius_m = max(part.pos.z + size.z/2) − com.z`（`__new__` = 5.72354427 m）。场景实体放在 `Earth` 帧 `pos.x = R_EARTH + contact_radius_m`，姿态 `(w=0.7071067811865476, x=0, y=-0.7071067811865476, z=0)`（与 `rocket_first_flight.json` 一致），`tags.contact_radius` 与 `craft.contact_radius_m` 匹配；待发射时核心 `clearance_m ≈ 0`（实测 `-2e-10 m`）。
-5. **per-placement 参数覆盖**：`scenario.entities[0].parts[i].overrides` 携带通用字段 `dry_mass`、`size{x,y,z}`、`resources.{propellant}.{capacity}`、`engine.{thrust_vac,isp_vac}`。核心 `PartPlacement.overrides` 全部 `#[serde(default)]`，旧场景缺省行为不变；对 `capsule_mk2`/`fuel_tank_medium` 即使源件无 `<FuelTank>` 也显式写 `capacity: 0`，避免继承目录默认推进剂。
-6. **场景要素**：Earth 帧（半径 6371000 m、μ 398600441800000 m³/s²、自转率 0.000072921159）、`domains` 五域、`dt_core=0.05`、`commands=[]`、实体名与 `scenario.name` 由文件名推导（`__new__.xml` → `new_benchmark`；空 craft 名回退文件 stem）。
-7. **warnings**：`multi_body_merged`、`part_rotation_not_simulated`、`unsupported_part_type`（按类型聚合计数）、`parachute_passive`、`crew_member_passive`、`engine_performance_estimated`、`staging_not_simulated`、`propellant_in_unsupported_part_dropped`、`body_mass_inconsistent`、`connection_cycle_or_redundant_edge`、`disconnected_component`、`part_without_body` 等。所有降级显式暴露，UI 可展示。
-8. **确定性指纹**：`source_meta.import_fingerprint = sha256(canonical JSON of craft excluding source/source_meta/warnings)`；不包含时间/随机字段，重复编译一致。`source_meta` 保存多刚体、连接摘要、根属性、`raw_xml` 原样文本（解析时统一行尾为 LF、去除 BOM，与仓库 `.gitattributes` 的 `* text=auto eol=lf` 一致，确保 Windows CRLF 与 Unix LF 签出得到相同包/指纹）等只读透传数据。
+1. **拓扑排序**：`rootPart=true` 为根（缺失取最小 id），按 Connections BFS/小根堆生成树；断连分量各自成根；
+   环/冗余边忽略并警告；按拓扑序分配 `uid`，保留 `source_ref.part_id/part_type` 与 `parent`。
+2. **原生参数直取**：按 `mapping.map_part` 得到原生 def；尺寸由视觉估计；**不做 Body 干重分摊/燃料密度换算为物理质量**
+   （旧 `_distribute_body_dry` 已从主管线移除，不参与产物）。`fill` 仍从 XML FuelTank 读比例，作为唯一导入控制标量。
+3. **视觉布局/COM/接触半径**：基准 5 件走堆叠布局，其余走坐标映射；`bounds_min/max` 为视觉盒并集；
+   `com` 用原生干重+填充推进剂质量加权（`__new__` COM z=0.855992973 m）；
+   `contact_radius_m = 最低点 z − com.z`（`__new__`=4.864469027 m）；场景实体置于 `Earth` 帧
+   `pos.x = R_EARTH + contact_radius`，姿态 `(w=0.70710678, x=0, y=-0.70710678, z=0)`，
+   `tags.contact_radius` 与 `craft.contact_radius_m` 匹配。
+4. **Stage 计划生成**：从原生 `engine_chem_m2`/`parachute_canister` 的 `activationStage` 归并：
+   同级发动机→`ignite_engines`，同级伞→`deploy_parachute`；后续级有伞时先对之前已点燃发动机补 `shutdown_engines`，
+   再点火本级/开伞。输出 `craft.stage_plan` 与 `scenario.entities[0].stage_plan`（**数组** `[{index,name,actions:[{type,parts,label}]}]`）。
+   旧 `craft.stages`（按 activationStage 的 uid 分组清单）仍保留作编辑元数据；
+   编译器不自动生成 `jettison` 动作（无分离器原生模型）。
+5. **场景要素**：Earth 帧（radius 6371000 m、μ 398600441800000 m³/s²、rotation_rate=0）、
+   `domains`：`atmosphere`（`aero_model="full"`, `cd=0`, `cl=0`, `sea_level_pressure_pa=101325`, `rho0=1.225`,
+   `scale_height=8500`, `top=200000`, `aero_damping_coeff=0.55`）、`flight_control`（启用，地面锁定 false，
+   `rcs_torque_nm {x:12000,y:12000,z:4000}`，含积分项 `integral_time_constant_s=2.0`/`integral_limit_rad_s=0.8`）、
+   `ground/orbit/propulsion/structure/thermal`；`dt_core=0.05`；`commands=[]`；实体名/场景名由文件名推导。
+   `__new__.xml` → 场景名 `new_benchmark`。
+6. **warnings（v2 码）**：`multi_body_merged`、`part_rotation_not_simulated`、`unsupported_part_type`、
+   `crew_member_passive`、`stage_plan_generated`（N 级由 activationStage 生成）、`external_xml_bridge`
+   （外部 XML 只提供拓扑/位置/包围盒/fill/activationStage；质量/推进/喷口/伞参数用原生标称值）、
+   `propellant_in_unsupported_part_dropped`、`stage_missing_default_0`、结构化解析警告等。
+   旧的 `engine_performance_estimated`/`staging_not_simulated`/`parachute_passive` 等 v1 警告码不再用于 v2 新编译产物。
+7. **确定性指纹**：`source_meta.import_fingerprint = sha256(canonical JSON of craft excluding source/source_meta/warnings)`；
+   不含时间/随机字段，重复编译一致；`source_meta` 保存原 XML（行尾统一 LF、去 BOM）与 bodies/connections 摘要等只读透传。
 
-### `__new__.xml` 质量预算（编译产物）
+### `__new__.xml` 质量预算（v2 编译产物，无 overrides）
 
-| uid | 原生 def | 来源 partType | 干重 (kg) | 推进剂容量/当前 (kg) | 湿重 (kg) | 备注 |
-|---:|---|---|---:|---:|---:|---|
-| 0 | `capsule_mk2` | CommandPod4 | 601.725 | 3410.859 | 4012.584 | FuelTank 4872.65625 L × 0.70 |
-| 1 | `parachute_canister` | Parachute1 | 446.769 | 0 | 446.769 | Body2 单独刚体，被动质量 |
-| 2 | `fuel_tank_medium` | Fuselage1 | 551.359 | 6047.566 | 6598.925 | FuelTank 8639.37988 L × 0.70 |
-| 3 | `engine_chem_m2` | RocketEngine1 | 788.880 | 0 | 788.880 | 显式 `mass=7.88880157` |
-| 4 | `crew_member` | Eva | 116.126 | 0 | 116.126 | `render=false`, `crew=1`, Body3 |
-| — | **合计** | — | **2504.859** | **9458.425** | **11963.284** | 湿重 ≥ 10 t；TWR 1.3297；Δv 3879.4 m/s |
+| uid | 原生 def | 来源 partType | 干重 (kg) | 推进剂容量 (kg) | 当前推进剂 (kg) | 湿重 (kg) | fill | 渲染 |
+|---:|---|---|---:|---:|---:|---:|---:|---|
+| 0 | `capsule_mk2` | CommandPod4 | 950 | 0 | 0 | 950 | 1.0 | 是 |
+| 1 | `parachute_canister` | Parachute1 | 65 | 0 | 0 | 65 | 0.0 | 是 |
+| 2 | `fuel_tank_medium` | Fuselage1 | 420 | 6400 | 6400 | 6820 | 1.0 | 是 |
+| 3 | `engine_chem_m2` | RocketEngine1 | 560 | 0 | 0 | 560 | 0.0 | 是 |
+| 4 | `crew_member` | Eva | 80 | 0 | 0 | 80 | 0.0 | 否（render=false） |
+| — | **合计** | — | **2075** | **6400** | **6400** | **8475** | — | — |
 
-燃料箱分配：`Body1` 干重 1941.964 kg = 发动机 788.880 + 指令舱 601.725 + 储罐 551.359；储罐壳体面积权重 `2π×1×3.5×25 ≈ 549.8` 与指令舱 600 权重分摊剩余干重。
+湿重约 8.475 t；海平面推力 120800.50 N；真空推力 130000 N；Isp 真空 290 s / 海平面 269.48 s；
+海平面 TWR **1.4535**（用 g0=9.80665）；真空 Δv **4001.86 m/s**；满推力燃烧 140.01 s。
+默认 COM z=0.855992973 m；接触半径 4.864469027 m。
 
-## 6. 基准实测摘要与假设敏感性
+## 6. v2 基准实测摘要（`reports/core/` 为权威）
 
-- 命令：`py -m pcwformats benchmark fixtures/crafts/new.pcwcraft.json --headless target/release/pcw-headless.exe -o reports/core/benchmark.json --markdown reports/core/benchmark.md`
-- 30 s（600 tick，`dt_core=0.05`）实测：点火 `EngineIgnition`/`Liftoff` 在 tick 6，`EngineCutoff` 在 tick 606；高度由 5.72 m 升至 **1801.76 m**（相对上升 **1796.03 m**，远高于 >300 m 目标）；垂直速度/总速度 **131.22 m/s**；质量 11963.28 → **10077.01 kg**；推进剂 9458.43 → **7572.15 kg**（消耗 1886.27 kg，与 `thrust/(Isp·g0)=62.8758 kg/s × 30 s = 1886.27 kg` 一致，质量/推进剂单调下降）；节流归零后 `thrust_n=0`、`engine_active=false`，1 s 后速度降至 121.41 m/s（不再加速）。
-- 事件序列：tick 1 `GroundContact`/`GroundImpact`/`Landed` → tick 6 `EngineIgnition`/`Liftoff` → tick 606 `EngineCutoff`。
-- 全部 19 项 benchmark 检查通过（含 `wet_mass_ge_10t`、`thrust_ge_105_3kn`、`twr_gt_1_1`、`engine_ignition_event`、`liftoff_event`、`landed_false_after`、`altitude_gain_gt_300m`/`>1000m`、`mass_monotonic_decrease`、`propellant_monotonic_decrease`、`propellant_consumption_matches_isp`、`throttle_zero_thrust_zero`、`cutoff_no_further_acceleration`）。
+- 命令：`py -m pcwformats benchmark fixtures/crafts/new.pcwcraft.json --headless target/release/pcw-headless.exe -o reports/core/benchmark.json --markdown reports/core/benchmark.md --nozzle-markdown reports/core/engine_nozzle.md`
+- 30 s（600 tick，`dt_core=0.05`）实测：Stage 0 点火后 tick 6 发 `EngineIgnition(uid=3)`、tick 7 `Liftoff`；
+  高度由 4.86 m 升至 **1833.30 m**（上升 1828.43 m）；末速 **108.45 m/s**；质量 8475 → **7108.08 kg**；
+  推进剂 6400 → 5033.08 kg（消耗 1366.92 kg，与 mdot 45.7114 kg/s 一致）。节流归零后 1 s `thrust=0`、垂直速度 94.18 m/s。
+- Stage 1：`shutdown_engines(uid3)` + `deploy_parachute(uid1)` 在 tick 625 触发，发 `EngineCutoff`/`ParachuteDeployed`/
+  `StageActivated`/`StagePlanCompleted`；开伞 1 s 后垂直速度 **52.52 m/s**（< 94.18 m/s）；再次 `activate_next_stage`
+  返回 `changed:false, completed:true` 且不重复发事件（幂等）；`Derived` 立即反映 `engine_active=false`、`thrust_n=0`、
+  `parachutes[uid1].deployed=true`。
+- 喷口状态表（满油门，指数大气；完整见 `reports/core/engine_nozzle.md`）：
+  `p_e=72887.81 Pa`、`A_e=0.090792 m²`、`mdot=45.7114 kg/s`、`v_e=2699.1587 m/s`、设计高度 2800 m（该处 p_e/p_a≈1）；
+  0 m: F=120800.50 N、p_e/p_a=0.7193；3 km: 123536.26 N、1.0238；10 km: 127163.19 N、2.3328；
+  30 km: 129730.25 N、24.5325；50 km: 129974.35 N、257.9953；真空: 130000 N。
+  `r_exit=0.17 m`（任务书建议 0.45–0.60 m 与 130 kN/290 s/TWR 1.45–1.55 物理不能同时成立，详见 `engine_nozzle.md`）。
+- 30 s 基准 **47 项检查全部 PASS**（含质量/推力/TWR/Δv/喷口/Stage/伞/飞控/事件检查）；
+  `reports/core/flight_control.md` 记录 5 km 转向 40 s（max_err=30° 为限幅初值，T+30s err 0.67°、T+40s 0.93°，
+  max gimbal 6.12°，g_sat 7 tick、r_sat 6 tick /800 tick）与多发动机/气动 CP/阻尼/键盘目标测试。
 
-**假设与敏感性**：
+**参数来源与假设**：
+- 所有原生参数为 v2 物理自洽标称值（见 §4 与 `06_AIAgent_Protocol.md`）；不是 JNO 权威数据。
+- `engine_chem_m2` 的 Pc=4320826 Pa、AR=8、γ=1.2 与 r_exit=0.17 m 是按标称 F_vac/Isp 反解的自洽组合；
+  `design_altitude_m=2800 m` 是 `p_a(h)=p_e` 在 `p0=101325, H=8500` 下的反解值。
+- `CraftAnalysis.twr_sea_level` 使用 `g0=9.80665`；`environment.surface_gravity_m_s2` 为 `μ/r²≈9.82025`，两者定义不同。
+- 多级 `CraftAnalysis.stages[]`：无多刚体分离，推进剂/推力/Δv 归最早点火级，后续级仅显示整箭干重/零件数（见 `12_OpenItems.md`）。
+- JNO 语义差异：JNO 有 3 刚体、分级分离与 EVA；PCW v2 是单刚体 vessel + stage 状态机（点火/关机/开伞），不物理分离。
 
-- 推力标定：湿重 11963.3 kg 对应海平面重量 117319.74 N。`130 kN → TWR 1.108`、`150 kN → 1.279`、`156 kN → 1.330`（采用）、`200 kN → 1.705`、`265 kN → 2.259`（公开量级，明显超出 1.2–1.5 目标）。因此选择 156 kN 作为基准标定，并在 `engine_chem_m2.metadata.precision=calibrated`、`warnings.engine_performance_estimated` 与报告中标注估算。
-- Isp 敏感性（推力 156 kN）：Isp 230 s → Δv 3526.8 m/s、mdot 69.163 kg/s、30 s 消耗 2074.9 kg；253 s → Δv 3879.4 m/s、62.876 kg/s、1886.3 kg（采用）；265 s → 4063.5 m/s、60.029 kg/s、1800.9 kg；300 s → 4600.1 m/s、53.025 kg/s、1590.8 kg；360 s → 5520.2 m/s、44.188 kg/s、1325.6 kg。
-- 干重分配/密度标定是多文件交叉验证后的工程估算，不保证与 JNO 运行时逐 kg 相同；但总湿重直接来自 JNO `Body.mass × 100`，因此 TWR/起飞能力对干重分摊方式不敏感。
-- 多刚体、被动件、分级、多引擎、旋转物理等限制见第 8 节；与 JNO 行为的差异也列在 `reports/core/benchmark.md` 第 8 节。
+## 7. 根目录工具层与校验
 
-## 7. 覆盖度调查（只读扫描）
+- `schema.py`：`OFFLINE_REFERENCE_DEFS` 同步 v2 五件参数；`validate_package` 校验 `pcw.craft/1` 字段、
+  原生 def 参数一致性、`stage_plan` 数组形状（`index/name/actions[{type∈ignite_engines|shutdown_engines|deploy_parachute|jettison, parts, label}]`）、
+  scenario 与 package 的 `stage_plan` 一致性、无 per-instance overrides、`warnings` 与摘要；`stage_plan_warnings` 对
+  `jettison` 给出显式降级警告。
+- `exporter.py`：仅对未修改的 `kind=="jno-xml"` 且带 `source_meta.raw_xml` 的包原样回写 LF 文本；修改/原生来源/无 blob/
+  目标路径含 `CraftDesigns` 时拒绝。
+- `benchmark.py`：`pcw.benchmark/2` 输出 30 s 基准与 checks，`--nozzle-markdown` 生成喷口状态表；
+  输入来自原生包内嵌 scenario（无 overrides）。
+- 覆盖度：205 / 205 XML 编译成功，失败 0；零件 13629（原生功能件 4995、占位 8634）；69 种 partType（15 功能族、54 占位）。
+  完整结果见 `reports/core/coverage.{md,json}`。
 
-命令：`py -m pcwformats coverage "<JNO CraftDesigns 目录>" -o reports/core/coverage.json --markdown reports/core/coverage.md`（目录严格只读，不写入/修改任何存档）。
+## 8. 已知限制与降级（v2 显式暴露）
 
-- 文件：**205 / 205 解析并编译成功，失败 0**；`xmlVersion` 分布：15（188 文件/12830 零件）、12（8/553）、14（4/61）、2（2/61）、4（1/138）、8（2/16）。
-- 零件总数 **13659**：映射到原生功能件 **5004**，占位 `truss` **8655**；共 69 种 `partType`（支持功能类 15 种，占位 54 种）。
-- Top 占位：`Strut1` 2775、`Wing1` 779、`Fin1` 567、`HingeRotator1` 420、`CargoBay1` 406、`NoseCone1` 349、`Inlet1` 279、`Label1` 241、`RCSNozzle1` 228、`Rotator1` 214、`RoverWheel1` 195 等；每个文件 warnings 明细与聚合见 `reports/core/coverage.md/json`。
-- 兼容性修复：空 `Craft@name`（`04b.xml`）回退文件 stem，确保所有文件可编译；此前仅此 1 例失败。
+- **多刚体合并**：`<Bodies>` 全部合并为一个 PCW vessel（`multi_body_merged`）；不模拟级间分离/并联多体动力学。
+- **分级状态机 vs 物理分离**：`stage_plan` 支持点火/关机/开伞，`jettison` 预留动作在运行时发 `StageActionSkipped`、
+  `skipped_actions+1`，不删除/不分离零件或实体（`12_OpenItems.md` 给出下一轮多刚体路线）。`source_meta.bodies` 已保留分组信息。
+- **降落伞/乘员**：降落伞可展开并产生质心阻力（伞面/伞绳/摆动不单独建模）；`crew_member` 为 80 kg 被动质量、`render=false`，
+  无 EVA/乘员活动。
+- **多发动机**：原生与核心已支持任意多台 `engine_chem_m2`（独立状态/摆角/推力/共享推进剂分摊/`Derived.engines[]`）；
+  JNO 基准文件只有 1 台发动机；`CraftAnalysis` 统计全部发动机总和；`stage_plan` 可逐台/分组点火。
+- **旋转/缩放/挂点不参与物理**：`rot` 保留并警告，视觉尺寸仅用于布局/估算；缩放件不模拟程序化变形。
+- **占位件被动**：气动/控制/电力/热防护/武器/起落架/太阳能/分离器等映射为 `truss`，不产生相应物理；其携带推进剂丢弃并警告。
+- **Earth 自转率置 0**：编译场景以 `rotation_rate=0` 运行（旧地面/气动共转语义未统一，见 `12_OpenItems.md`）。
+- **场景命令为空**：编译包不写 `scenario.commands`；交互飞行通过协议发送 `send_input`/`activate_next_stage`/`set_attitude_target`。
 
-## 8. 已知限制（均显式降级并写入 warnings）
+## 9. 未来原生编辑器边界（本期不实现）
 
-- **多刚体合并**：JNO `<Bodies>` 的多刚体全部合并为一个 PCW vessel（`multi_body_merged`）；`source_meta.bodies` 与 `connections` 保留分组/连接摘要供未来升级；当前不模拟级间分离、并联/多体动力学。
-- **分级未模拟**：`activationStage` 保留在 `craft.parts[].stage` 与 `craft.stages`（`staging_not_simulated`）；当前核心不执行分级/分离器。
-- **降落伞/乘员被动**：`Parachute1` 仅质量+外观，无开伞物理；`Eva` 为 `crew_member`（`render=false`，承载质量），无 EVA/乘员活动模拟。
-- **多引擎限制**：`Assembly::engine_mount_and_spec()` 只取首个发动机；`craft_analysis.engine_count` 诚实报告当前有效发动机数（当前仅支持 1），`total_thrust_vac_n` 是当前实际生效值而非所有发动机理论总和；多发动机列入后续路线。
-- **旋转/缩放/挂点不参与物理**：视觉尺寸由 `size`/override 决定，`rot` 仅保留数据；JNO 缩放件（`ScalablePod`、`Fuselage` 尺度）只影响估算尺寸/质量分配，不模拟可变形/程序化缩放。
-- **气动/控制/RCS/电力/热防护/武器/起落架/机械臂/太阳能等**：映射为被动 `truss` 占位，不产生气动力、控制力矩、电力、热防护或分离/旋转作用；其携带的推进剂被丢弃并写 `propellant_in_unsupported_part_dropped`。
-- **JNO 干重/尺寸/推力为估算**：见第 3、6 节；`RocketEngine1` 的 156 kN 为基准标定而非 JNO 权威数据。
-- **多连通分量/环/缺失引用**：降级为独立根/生成树并警告，不保证物理连接拓扑与原编辑器一致。
-- **场景命令为空**：编译包不写 `scenario.commands`，交互式飞行由操作者通过协议发送节流/步进控制；`pcw-headless run` 不会自动起飞。
-
-## 9. 未来原生编辑器需要的边界（本期不实现）
-
-- 原生 `pcw.craft/1` 已把编辑数据与运行时场景分离：未来 VAB 只需在文档层增删改 `craft.parts[]`（`def/pos/rot/size/stage/parent` 与 overrides）、重新生成 `scenario.entities[0].parts` 与 `bounds/com/contact_radius`，而不触碰核心或渲染细节。
-- 需要的下一步能力（仅定界，本期未做）：
-  - 挂点/连接图：把 JNO `attachPointsA/B` 或原生挂点定义建模为 `PartDef` 元数据 + `PartPlacement` 连接约束；引入局部旋转参与刚体惯量与气动，支持对称复制、吸附、撤销/重做。
-  - 分级/分离：在核心 `Builder`/`Structure` 域实现 decoupler/级间分离与多体分裂事件；`craft.stages` 数据结构已预留。
-  - 多发动机/多推进剂：解除 `Assembly::engine_mount_and_spec()` 单发动机限制，按连接图聚合多台发动机与资源流；`craft_analysis.engine_count/total_thrust` 语义届时同步扩展（需版本化协议）。
-  - 程序化零件参数化：扩展 `overrides` 支持缩放/形状/资源密度/推力方向等更完整参数，并由原生编辑器直接生成，不再依赖任何外部适配器。
-  - 原生素材/自定义网格与气动/热/姿控模型接入；轨道地图、相机脚本、录制回放等按 `12_OpenItems.md` 后续路线推进。
-- 适配器退役：新增第二种外部格式时只新增 `tools/pcwformats/<adapter>/`，不改 `schema.py` 与核心；JNO 适配器在原生编辑器可用后整体移除。
+- `pcw.craft/1` 已将编辑数据与运行时场景分离：未来 VAB 在文档层增删改 `craft.parts[]`（`uid/def/pos/rot/size/stage/parent/fill`）
+  并生成 `stage_plan`、`bounds/com/contact_radius` 与 `scenario.entities[0].parts`，不触碰核心/渲染细节。
+- 下一步需要：挂点/连接图与局部旋转参与惯量/气动；自研 decoupler 多级分离；多推进剂种类与更完整资源流；
+  原生编辑器参数化/材质/自定义网格；热/气动/姿控模型扩展；适配器退役。新外部格式只新增 `tools/pcwformats/<adapter>/`。
 
 ## 10. 工具 API、CLI 与复现
 
-纯 Python 3.12 标准库，不依赖 Qt/UI。仓库根下需要 `PYTHONPATH=tools`（与既有 `tools/pcwtools` 约定一致；PowerShell：`$env:PYTHONPATH="tools"`）。
+纯 Python 3.12 标准库，不依赖 Qt/UI；需 `PYTHONPATH=tools`（PowerShell：`$env:PYTHONPATH="tools"`）。
 
 **稳定 API**（`tools/pcwformats/__init__.py`）：
+- `load_craft(path)`、`compile_jno_xml(xml_path)`、`export_jno_xml(package_or_path, out_path)`、
+  `validate_package(package)` / `validate(package)`、`load_package`、`write_package`、`inspect_package`、`PcwFormatError`。
 
-- `load_craft(path) -> dict`：`.xml` 走 JNO 适配器编译；否则按 JSON 校验返回 `pcw.craft/1` 包。
-- `compile_jno_xml(xml_path) -> dict`：JNO XML → 原生包。
-- `export_jno_xml(package_or_path, out_path) -> None`：仅对**未修改**的 `kind=="jno-xml"` 且带 `source_meta.raw_xml` 的包原样回写未修改文本（行尾统一 LF）；修改过/原生来源/无原 XML 抛 `PcwFormatError`；目标路径任何一段为 `CraftDesigns` 时拒绝写入。
-- `validate_package(package) -> list[str]` / `validate(package)`（失败抛 `PcwFormatError`）；`load_package`、`write_package`、`inspect_package`；`PcwFormatError`。
-
-**CLI**：
-
+**CLI 复现**：
 ```powershell
 $env:PYTHONPATH = "tools"
 py -m pcwformats compile fixtures/jno/__new__.xml -o fixtures/crafts/new.pcwcraft.json
@@ -157,17 +214,50 @@ py -m pcwformats inspect fixtures/crafts/new.pcwcraft.json
 py -m pcwformats validate fixtures/crafts/new.pcwcraft.json
 py -m pcwformats scenario fixtures/crafts/new.pcwcraft.json -o scenarios/new_benchmark.scenario.json
 py -m pcwformats export fixtures/crafts/new.pcwcraft.json -o <临时路径>/roundtrip.xml
-py -m pcwformats coverage "C:\Users\Administrator\AppData\LocalLow\Jundroo\SimpleRockets 2\UserData\CraftDesigns" -o reports/core/coverage.json --markdown reports/core/coverage.md
-py -m pcwformats benchmark fixtures/crafts/new.pcwcraft.json --headless target/release/pcw-headless.exe -o reports/core/benchmark.json --markdown reports/core/benchmark.md
+py -m pcwformats coverage "<JNO CraftDesigns 目录只读>" -o reports/core/coverage.json --markdown reports/core/coverage.md
+py -m pcwformats benchmark fixtures/crafts/new.pcwcraft.json --headless target/release/pcw-headless.exe -o reports/core/benchmark.json --markdown reports/core/benchmark.md --nozzle-markdown reports/core/engine_nozzle.md
+py -m pytest tools/pcwformats/tests -q
+D:\dev\cargo\bin\cargo.exe test --workspace
+target\release\pcw-headless.exe verify --out reports\core\verify_core_engine
 ```
+- `tools/pcwformats/tests` 覆盖：schema/夹具摘要（v2 原生参数、无 overrides、stage_plan、warnings）、JNO 编译
+  （确定性、几何/COM/contact、无 overrides、fills、stage_plan 生成、jettison 校验警告、坐标无镜像、旋转四元数、
+  拓扑/坏输入/空名回退）、往返导出（LF 规范化、重导入等价、拒绝修改/原生/CraftDesigns）、CLI、coverage（可选 205 语料）、
+  benchmark 端到端。当前 35 项全过。
+- `source_meta.raw_xml` + `import_fingerprint` 是受限无损往返依据；任何原生编辑改变指纹即拒绝导出，不静默丢字段。
+---
 
-**测试**：
+## 10. v3 变更：刚体地面、原生节点连接与 `craft-serve`（2026-12-29）
+
+- **定位不变**：JNO XML 仍是临时导入桥接；v3 起原生 `pcw.craft/1` 增加 `attachment_nodes`、
+  `connections` 与可编辑 `fill`，编译器同步输出这些字段但外部 XML 仍不主导长期架构。
+- **JNO 编译器 v3**：
+  - `LAUNCH_DOMAINS["ground"]` 写入 `collision_model:"rigid_body"`、`static_friction_mu:0.3`、
+    `dynamic_friction_mu:0.24`、`contact_restitution:0.05`、`clamp_capture_m:0.01`（其余用核心默认）；
+  - 每个非根 part 填 `parent_node/attach_node`，craft 顶层生成 `connections[]`（`type stack|interior`）；
+    scenario placements 同步 `uid/parent_node/attach_node`；
+  - 节点推断优先精确位置残差 ≤0.05 m + accepts + 法向相反；外部 JNO 不兼容层级（如旋转/离散挂载）
+    回退最佳可用节点，仅用于桥接可编译（全部 JNO 语料 pytest 通过）。
+- **原生校验（`tools/pcwformats/schema.py`）**：part `uid` 改为非负整数且唯一（不再强制等于数组下标）；
+  parent 必须是非负整数、不能自引用、必须指向存在 uid、无环；stages/stage_plan 引用必须存在；若存在
+  `connections` 则校验字段类型、uid 引用及所有有父件 part 均有连接条目。`validate_package` 保持
+  `pcw.craft/1` 第一方格式校验。
+- **CLI 复现命令**：
 
 ```powershell
-py -m pytest tools/pcwformats/tests
-D:\dev\cargo\bin\cargo.exe test --workspace
-target\release\pcw-headless.exe verify
+$env:PYTHONPATH='D:\PCWEngine\tools'
+py -m pcwformats compile fixtures\jno\__new__.xml -o fixtures\crafts\new.pcwcraft.json
+py -m pcwformats scenario fixtures\crafts\new.pcwcraft.json -o scenarios\new_benchmark.scenario.json
+py -m pcwformats validate fixtures\crafts\new.pcwcraft.json
+py -m pcwformats inspect fixtures\crafts\new.pcwcraft.json
+py -m pcwformats coverage fixtures\jno -o reports\core\coverage.json --markdown reports\core\coverage.md
+py -m pcwformats benchmark fixtures\crafts\new.pcwcraft.json --headless target\release\pcw-headless.exe `
+  -o reports\core\benchmark.json --markdown reports\core\benchmark.md --nozzle-markdown reports\core\engine_nozzle.md
+target\release\pcw-headless.exe craft-serve --craft fixtures\crafts\new.pcwcraft.json --script script.jsonl
 ```
 
-- `tools/pcwformats/tests` 覆盖：schema/夹具/摘要、JNO 编译（基准确定性、几何/质量/警告、坐标无镜像、非零欧拉→四元数、无燃料舱置零、空名回退、拓扑/环/断连/缺引用/坏输入、单位密度表）、往返导出（文本一致且 LF 规范化、重导入 craft 与 scenario 完整等价、修改/原生/缺 blob/无效包拒绝、CraftDesigns 路径防护）、CLI 错误与成功路径、coverage（临时目录及可选本机 205 文件语料）、benchmark 端到端。
-- `source_meta.raw_xml` + `import_fingerprint` 是往返无损的依据；任何原生编辑会改变指纹导致导出拒绝，绝不静默丢失字段。
+- **实测（2026-12-29）**：pytest `tools/pcwformats/tests` 35 passed（含 JNO 205 语料兼容扫描、
+  fixture 编译确定性对比、schema/connection 校验）；重新编译 fixture 后基准 49/49 checks 通过，
+  基准 30 s 高度 1835.42 m / 垂速 108.48 m/s，JNO→native→serve 质量一致 8475 kg。
+- **已知限制**：v3 原生节点/连接取代了旧 `uid==index` 假设；旧 UI/工具若仍假设下标即 uid 需按
+  `connections`/`uid` 读取；`craft-serve` 与 `move_part` 限制见 `12_OpenItems.md`。

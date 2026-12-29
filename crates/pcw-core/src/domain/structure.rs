@@ -119,6 +119,10 @@ impl StructureModel {
             let Some(e) = world.state.get_mut(id) else {
                 continue;
             };
+            // The new flight-control domain owns attitude actuation (TVC + RCS + aero) when enabled.
+            if e.flight_control.is_some() {
+                continue;
+            }
             let p = clamp(e.control.pitch, -1.0, 1.0);
             let y = clamp(e.control.yaw, -1.0, 1.0);
             let r = clamp(e.control.roll, -1.0, 1.0);
@@ -272,6 +276,11 @@ impl StructureModel {
                 ent.engine_mount = mount;
                 ent.assembly = Some(new_asm);
                 ent.tags = orig.tags.clone();
+                // A broken-up vehicle loses control authority and launch clamping; every
+                // surviving component becomes an independent free rigid body.
+                ent.tags.insert("structure_failed".to_string(), "true".to_string());
+                ent.tags.insert("launch_clamp".to_string(), "false".to_string());
+                ent.tags.insert("in_ground_contact".to_string(), "false".to_string());
                 ent.proper_time = orig.proper_time;
                 ent.landed = false;
                 ent.alive = true;

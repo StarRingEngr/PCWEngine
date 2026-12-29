@@ -34,15 +34,54 @@
         "y": 0.0,
         "z": 0.0
       },
-      "rotation_rate": 7.2921159e-05
+      "rotation_rate": 0.0
     }
   ],
   "domains": {
+    "atmosphere": {
+      "body": "Earth",
+      "rho0": 1.225,
+      "scale_height": 8500.0,
+      "top_altitude": 200000.0,
+      "cd": 0.0,
+      "cl": 0.0,
+      "area": 1.0,
+      "sea_level_pressure_pa": 101325.0,
+      "aero_model": "full",
+      "aero_damping_coeff": 0.55
+    },
+    "flight_control": {
+      "enabled": true,
+      "allow_ground_rotation": false,
+      "natural_frequency_rad_s": 2.2,
+      "damping_ratio": 0.9,
+      "max_target_rate_deg_s": 15.0,
+      "attitude_error_limit_deg": 30.0,
+      "max_desired_angular_rate_deg_s": 45.0,
+      "tvc_max_gimbal_angle_deg": 8.0,
+      "tvc_max_gimbal_rate_deg_s": 20.0,
+      "tvc_actuator_time_constant_s": 0.08,
+      "tvc_min_thrust_fraction": 0.03,
+      "rcs_torque_nm": {
+        "x": 12000.0,
+        "y": 12000.0,
+        "z": 4000.0
+      },
+      "rcs_response_time_s": 0.08,
+      "integral_time_constant_s": 2.0,
+      "integral_limit_rad_s": 0.8,
+      "step_ticks": 1
+    },
     "ground": {
       "body": "Earth",
+      "collision_model": "rigid_body",
       "friction_mu": 0.3,
+      "static_friction_mu": 0.3,
+      "dynamic_friction_mu": 0.24,
       "landed_speed_threshold": 5.0,
       "restitution": 0.0,
+      "contact_restitution": 0.05,
+      "clamp_capture_m": 0.01,
       "step_ticks": 1
     },
     "orbit": {
@@ -67,7 +106,7 @@
       "kind": "vessel",
       "frame": "Earth",
       "pos": {
-        "x": 6371005.72354427,
+        "x": 6371004.864469027,
         "y": 0.0,
         "z": 0.0
       },
@@ -101,19 +140,9 @@
           },
           "fill": 1.0,
           "parent": null,
-          "overrides": {
-            "dry_mass": 601.724646114,
-            "size": {
-              "x": 2.0,
-              "y": 2.0,
-              "z": 2.9
-            },
-            "resources": {
-              "propellant": {
-                "capacity": 3410.859375
-              }
-            }
-          }
+          "uid": 0,
+          "parent_node": null,
+          "attach_node": null
         },
         {
           "def": "parachute_canister",
@@ -122,16 +151,11 @@
             "y": 0.0,
             "z": -3.754538
           },
-          "fill": 1.0,
+          "fill": 0.0,
           "parent": 0,
-          "overrides": {
-            "dry_mass": 446.768761,
-            "size": {
-              "x": 0.7,
-              "y": 0.7,
-              "z": 0.35
-            }
-          }
+          "uid": 1,
+          "parent_node": "top",
+          "attach_node": "bottom"
         },
         {
           "def": "fuel_tank_medium",
@@ -142,19 +166,9 @@
           },
           "fill": 1.0,
           "parent": 0,
-          "overrides": {
-            "dry_mass": 551.359003917,
-            "size": {
-              "x": 2.0,
-              "y": 2.0,
-              "z": 3.5
-            },
-            "resources": {
-              "propellant": {
-                "capacity": 6047.565917969
-              }
-            }
-          }
+          "uid": 2,
+          "parent_node": "bottom",
+          "attach_node": "top"
         },
         {
           "def": "engine_chem_m2",
@@ -163,20 +177,11 @@
             "y": 0.0,
             "z": 4.270462
           },
-          "fill": 1.0,
+          "fill": 0.0,
           "parent": 2,
-          "overrides": {
-            "dry_mass": 788.880157,
-            "size": {
-              "x": 1.8,
-              "y": 1.8,
-              "z": 2.9
-            },
-            "engine": {
-              "thrust_vac": 156000.0,
-              "isp_vac": 253.0
-            }
-          }
+          "uid": 3,
+          "parent_node": "bottom",
+          "attach_node": "top"
         },
         {
           "def": "crew_member",
@@ -185,24 +190,54 @@
             "y": 0.0,
             "z": -2.129538
           },
-          "fill": 1.0,
+          "fill": 0.0,
           "parent": 0,
-          "overrides": {
-            "dry_mass": 116.126,
-            "size": {
-              "x": 0.4,
-              "y": 0.4,
-              "z": 0.9
-            }
-          }
+          "uid": 4,
+          "parent_node": "interior",
+          "attach_node": "mount"
         }
       ],
       "engine": null,
       "throttle": 0.0,
       "tags": {
-        "contact_radius": "5.72354427"
+        "contact_radius": "4.864469027"
       },
-      "landed": false
+      "landed": false,
+      "stage_plan": [
+        {
+          "index": 0,
+          "name": "\u7b2c\u4e00\u7ea7",
+          "actions": [
+            {
+              "type": "ignite_engines",
+              "parts": [
+                3
+              ],
+              "label": "\u70b9\u706b \u4e3b\u53d1\u52a8\u673a"
+            }
+          ]
+        },
+        {
+          "index": 1,
+          "name": "\u7b2c\u4e8c\u7ea7",
+          "actions": [
+            {
+              "type": "shutdown_engines",
+              "parts": [
+                3
+              ],
+              "label": "\u5173\u673a \u4e3b\u53d1\u52a8\u673a"
+            },
+            {
+              "type": "deploy_parachute",
+              "parts": [
+                1
+              ],
+              "label": "\u5c55\u5f00\u964d\u843d\u4f1e"
+            }
+          ]
+        }
+      ]
     }
   ],
   "commands": []

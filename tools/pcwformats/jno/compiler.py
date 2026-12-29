@@ -23,7 +23,13 @@ from collections import deque
 from pathlib import Path
 from typing import Any
 
-from ..schema import PCW_CRAFT_FORMAT, PcwFormatError, validate_package
+from ..schema import (
+    OFFLINE_REFERENCE_DEFS,
+    PCW_CRAFT_FORMAT,
+    PcwFormatError,
+    infer_connection_nodes,
+    validate_package,
+)
 from . import mapping
 from .parser import JnoDocument, RawPart, parse_file
 
@@ -38,6 +44,12 @@ EARTH_ROTATION_RATE = 0.000072921159
 LAUNCH_ATTITUDE = {"w": 0.7071067811865476, "x": 0.0, "y": -0.7071067811865476, "z": 0.0}
 DT_CORE_S = 0.05
 
+# Earth launch-site frame. rotation_rate is set to 0 for the compiled pad scenarios: the
+# existing ground-contact domain treats entity velocity in Earth-frame coordinates (zero on
+# the pad) while atmosphere full-mode subtracts omega x r for rotating bodies; a non-rotating
+# Earth frame keeps rest-on-pad, ground contact and relative wind physically consistent without
+# regressing legacy pad scenarios. Earth rotation / co-rotating frame handling is tracked in
+# 12_OpenItems.md.
 Earth_FRAME = {
     "name": "Earth",
     "kind": "planet",
@@ -47,15 +59,51 @@ Earth_FRAME = {
     "soi_radius": EARTH_SOI_RADIUS_M,
     "pos": {"x": 0.0, "y": 0.0, "z": 0.0},
     "vel": {"x": 0.0, "y": 0.0, "z": 0.0},
-    "rotation_rate": EARTH_ROTATION_RATE,
+    "rotation_rate": 0.0,
 }
 
 LAUNCH_DOMAINS = {
+    "atmosphere": {
+        "body": "Earth",
+        "rho0": 1.225,
+        "scale_height": 8500.0,
+        "top_altitude": 200000.0,
+        "cd": 0.0,
+        "cl": 0.0,
+        "area": 1.0,
+        "sea_level_pressure_pa": 101325.0,
+        "aero_model": "full",
+        "aero_damping_coeff": 0.55,
+    },
+    "flight_control": {
+        "enabled": True,
+        "allow_ground_rotation": False,
+        "natural_frequency_rad_s": 2.2,
+        "damping_ratio": 0.9,
+        "max_target_rate_deg_s": 15.0,
+        "attitude_error_limit_deg": 30.0,
+        "max_desired_angular_rate_deg_s": 45.0,
+        "tvc_max_gimbal_angle_deg": 8.0,
+        "tvc_max_gimbal_rate_deg_s": 20.0,
+        "tvc_actuator_time_constant_s": 0.08,
+        "tvc_min_thrust_fraction": 0.03,
+        "rcs_torque_nm": {"x": 12000.0, "y": 12000.0, "z": 4000.0},
+        "rcs_response_time_s": 0.08,
+        "integral_time_constant_s": 2.0,
+        "integral_limit_rad_s": 0.8,
+        "step_ticks": 1,
+    },
     "ground": {
         "body": "Earth",
+        # v3: multi-point rigid-body contact model for all newly compiled launch scenarios.
+        "collision_model": "rigid_body",
         "friction_mu": 0.3,
+        "static_friction_mu": 0.3,
+        "dynamic_friction_mu": 0.24,
         "landed_speed_threshold": 5.0,
         "restitution": 0.0,
+        "contact_restitution": 0.05,
+        "clamp_capture_m": 0.01,
         "step_ticks": 1,
     },
     "orbit": {"include_perturbations": False, "integrator": "rk4", "step_ticks": 1},
@@ -273,12 +321,12 @@ def _order_parts(
 def _extract_fuel(part: RawPart, default_fuel_type: str | None) -> dict[str, Any]:
     ft = part.children.get("FuelTank")
     if not ft:
-        return {"capacity_l": 0.0, "fuel_l": 0.0, "fuel_type": None, "density": 0.0, "capacity_kg": 0.0, "fuel_kg": 0.0, "fill": 1.0}
+        return {"capacity_l": 0.0, "fuel_l": 0.0, "fuel_type": None, "density": 0.0, "capacity_kg": 0.0, "fuel_kg": 0.0, "fill": 0.0}
     cap_l = max(0.0, _float_or(ft.get("capacity"), 0.0))
     fuel_l = max(0.0, _float_or(ft.get("fuel"), 0.0))
     fuel_type = ft.get("fuelType") or default_fuel_type
     density = mapping.fuel_density(fuel_type)
-    fill = min(max(fuel_l / cap_l, 0.0), 1.0) if cap_l > 0 else 1.0
+    fill = min(max(fuel_l / cap_l, 0.0), 1.0) if cap_l > 0 else 0.0
     return {
         "capacity_l": cap_l,
         "fuel_l": fuel_l,
@@ -431,6 +479,71 @@ def _object_parts_override(def_id: str, dry: float, size: tuple[float, float, fl
     return ov
 
 
+# --------------------------------------------------------------------------- stage plan
+_ENGINE_DEFS = {"engine_chem_m2"}
+_PARACHUTE_DEFS = {"parachute_canister"}
+_STAGE_NAMES_CN = ["第一级", "第二级", "第三级", "第四级", "第五级", "第六级", "第七级", "第八级"]
+
+
+def _build_stage_plan(craft_parts: list[dict[str, Any]], warnings: list[str]) -> list[dict[str, Any]] | None:
+    """Build normalized stage_plan from activationStage values of native engines/parachutes."""
+    action_parts: list[tuple[int, dict[str, Any]]] = []
+    for cp in craft_parts:
+        if cp["def"] not in _ENGINE_DEFS and cp["def"] not in _PARACHUTE_DEFS:
+            continue
+        st = cp.get("stage")
+        if st is None:
+            st = 0
+            _add_warning(
+                warnings,
+                f"stage_missing_default_0: part uid {cp['uid']} ({cp['def']}) has no activationStage; using stage 0",
+            )
+        action_parts.append((int(st), cp))
+    if not action_parts:
+        return None
+    raw_stages = sorted({st for st, _ in action_parts})
+    stage_pos = {st: i for i, st in enumerate(raw_stages)}
+    buckets: dict[int, dict[str, list[int]]] = {i: {"ignite": [], "deploy": []} for i in range(len(raw_stages))}
+    for st, cp in action_parts:
+        bucket = buckets[stage_pos[st]]
+        if cp["def"] in _ENGINE_DEFS:
+            bucket["ignite"].append(cp["uid"])
+        else:
+            bucket["deploy"].append(cp["uid"])
+    plan: list[dict[str, Any]] = []
+    active_engines: list[int] = []
+    for i in range(len(raw_stages)):
+        bucket = buckets[i]
+        actions: list[dict[str, Any]] = []
+        previously_active = list(active_engines)
+        if bucket["deploy"] and previously_active:
+            # Non-engine action in a later stage: shut down engines ignited in earlier stages first.
+            actions.append(
+                {
+                    "type": "shutdown_engines",
+                    "parts": previously_active,
+                    "label": "关机 主发动机" if len(previously_active) == 1 else "关机 发动机",
+                }
+            )
+            active_engines = [e for e in active_engines if e not in previously_active]
+        if bucket["ignite"]:
+            actions.append(
+                {
+                    "type": "ignite_engines",
+                    "parts": bucket["ignite"],
+                    "label": "点火 主发动机" if len(bucket["ignite"]) == 1 else "点火 发动机",
+                }
+            )
+            active_engines.extend(bucket["ignite"])
+        if bucket["deploy"]:
+            actions.append({"type": "deploy_parachute", "parts": bucket["deploy"], "label": "展开降落伞"})
+        if not actions:
+            continue
+        name = _STAGE_NAMES_CN[i] if i < len(_STAGE_NAMES_CN) else f"第{i + 1}级"
+        plan.append({"index": i, "name": name, "actions": actions})
+    return plan or None
+
+
 def _craft_fingerprint(craft: dict[str, Any]) -> str:
     payload = {
         "name": craft.get("name"),
@@ -444,6 +557,7 @@ def _craft_fingerprint(craft: dict[str, Any]) -> str:
         "contact_radius_m": craft.get("contact_radius_m"),
         "parts": craft.get("parts"),
         "stages": craft.get("stages"),
+        "stage_plan": craft.get("stage_plan"),
     }
     blob = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
     return hashlib.sha256(blob).hexdigest()
@@ -498,31 +612,9 @@ def compile_document(doc: JnoDocument) -> dict[str, Any]:
                 f"propellant_in_unsupported_part_dropped: part {pid} ({part.part_type}) carries propellant but maps to a passive placeholder",
             )
 
-    # Dry masses by source rigid body.
-    dry_by_pid: dict[int, float] = {}
-    for body in doc.bodies:
-        pids = body_parts.get(body.id, [])
-        if not pids:
-            continue
-        dry_by_pid.update(
-            _distribute_body_dry(
-                pids,
-                by_id,
-                mappings,
-                sizes,
-                fuel_by_pid,
-                body.mass,
-                warnings,
-                f"Body {body.id}",
-            )
-        )
-    for pid in pid_order:
-        if pid not in dry_by_pid:
-            part = by_id[pid]
-            exp = mapping.explicit_dry_mass_kg(part)
-            dry_by_pid[pid] = exp if exp is not None else mapping.structural_weight_estimate(part, mappings[pid], sizes[pid])
-
-    # Visual bounding-box centres.
+    # v2: JNO Body/RocketEngine mass fields are intentionally NOT used as PCW mass truth.
+    # Mass, dry mass, propellant and propulsion performance come exclusively from native PartDefs;
+    # the XML contributes topology, positions, visual sizes, fill ratio and activationStage.
     benchmark_layout = _is_benchmark_layout(ordered)
     if benchmark_layout:
         visual_pos = _benchmark_stack_positions(ordered, sizes, doc.root_attrs)
@@ -541,13 +633,20 @@ def compile_document(doc: JnoDocument) -> dict[str, Any]:
     bounds_min = [_r9(v) for v in bounds_min]
     bounds_max = [_r9(v) for v in bounds_max]
 
-    # Mass properties: COM uses current wet (dry + fuel) masses.
-    part_mass: dict[int, float] = {}
+    # Mass properties for visual COM: native PartDef nominal dry + filled propellant mass.
+    def _native_part_wet_mass(def_id: str, fill: float) -> float:
+        ref = OFFLINE_REFERENCE_DEFS.get(def_id, {})
+        m = float(ref.get("dry_mass", 0.0))
+        for res in (ref.get("resources") or {}).values():
+            dens = float(res.get("density", 0.0))
+            if dens > 0.0:
+                m += float(res.get("capacity", 0.0)) * dens * fill
+        return m
+
     total_mass = 0.0
     weighted = [0.0, 0.0, 0.0]
     for pid in pid_order:
-        m = max(0.0, dry_by_pid[pid]) + fuel_by_pid[pid]["fuel_kg"]
-        part_mass[pid] = m
+        m = _native_part_wet_mass(mappings[pid].native_def, fuel_by_pid[pid]["fill"])
         total_mass += m
         p = visual_pos[pid]
         for axis in range(3):
@@ -587,27 +686,26 @@ def compile_document(doc: JnoDocument) -> dict[str, Any]:
         if not mp.supported:
             unsupported_counts[p.part_type] = unsupported_counts.get(p.part_type, 0) + 1
             unsupported_reason[p.part_type] = mp.reason or "unsupported"
-    for ptype in sorted(unsupported_counts):
-        _add_warning(
-            warnings,
-            f"unsupported_part_type: {ptype} x{unsupported_counts[ptype]} mapped to native placeholder "
-            f"'truss' (passive mass+visual only; {unsupported_reason[ptype]})",
-        )
-    if any(mp.native_def == "parachute_canister" for mp in mappings.values()):
-        _add_warning(
-            warnings,
-            "parachute_passive: parachute canister contributes mass and visual only; parachute deployment physics is not simulated",
-        )
+    if unsupported_counts:
+        for ptype in sorted(unsupported_counts):
+            _add_warning(
+                warnings,
+                f"unsupported_part_type: {ptype} x{unsupported_counts[ptype]} mapped to native placeholder "
+                f"'truss' (passive mass+visual only; {unsupported_reason[ptype]})",
+            )
     if any(mp.native_def == "crew_member" for mp in mappings.values()):
         _add_warning(
             warnings,
-            "crew_member_passive: crew members carry mass with render=false; no EVA/crew simulation",
+            "crew_member_passive: crew members carry native 80 kg mass with render=false; no EVA/crew simulation",
         )
-    if any(mp.native_def == "engine_chem_m2" for mp in mappings.values()):
+    has_engine = any(mp.native_def == "engine_chem_m2" for mp in mappings.values())
+    has_chute = any(mp.native_def == "parachute_canister" for mp in mappings.values())
+    if has_engine or has_chute:
         _add_warning(
             warnings,
-            f"engine_performance_estimated: native engine_chem_m2 calibrated at {mapping.ENGINE_THRUST_VAC_N:.0f} N / "
-            f"{mapping.ENGINE_ISP_VAC_S:.0f} s for benchmark TWR 1.2-1.5 (see docs/JNO_BRIDGE.md)",
+            "external_xml_bridge: external XML provides topology/positions/visual-bounds/fill/activationStage only; "
+            "mass, dry mass, propellant and propulsion/nozzle/parachute parameters use PCW native PartDef nominal values "
+            "(engine_chem_m2: 130 kN vacuum / 290 s kerolox / nozzle area ratio 8 / exit radius 0.17 m)",
         )
 
     # craft.parts in uid order.
@@ -637,39 +735,65 @@ def compile_document(doc: JnoDocument) -> dict[str, Any]:
             }
         )
 
-    # Stages grouped from activationStage values (uids after topological sorting).
+    # v3 attachment-node metadata and explicit connection list (stable contract with craft-serve).
+    by_uid = {p["uid"]: p for p in craft_parts}
+    for cp in craft_parts:
+        if cp.get("parent") is None:
+            cp["parent_node"] = None
+            cp["attach_node"] = None
+            continue
+        parent = by_uid[cp["parent"]]
+        pn, cn, _ctype = infer_connection_nodes(
+            parent["def"], parent["size"], parent["pos"], cp["def"], cp["size"], cp["pos"]
+        )
+        cp["parent_node"] = pn
+        cp["attach_node"] = cn
+    craft_connections: list[dict[str, Any]] = []
+    for cp in craft_parts:
+        if cp.get("parent") is None:
+            continue
+        pn = cp["parent_node"]
+        cn = cp["attach_node"]
+        craft_connections.append(
+            {
+                "parent_uid": cp["parent"],
+                "parent_node": pn,
+                "child_uid": cp["uid"],
+                "child_node": cn,
+                "type": "interior" if (pn == "interior" or cn == "mount") else "stack",
+            }
+        )
+
+    # Stages grouped from activationStage values (legacy manifest; uids after topological sorting).
     stage_groups: dict[int, list[int]] = {}
     for uid, cp in enumerate(craft_parts):
         if cp["stage"] is not None:
             stage_groups.setdefault(cp["stage"], []).append(uid)
     stages = [{"index": idx, "parts": stage_groups[idx]} for idx in sorted(stage_groups)]
-    if stages:
+    stage_plan = _build_stage_plan(craft_parts, warnings)
+    if stage_plan is not None:
         _add_warning(
             warnings,
-            "staging_not_simulated: activation stages preserved in craft.stages for data/future use; current core does not simulate staging/decoupling",
+            f"stage_plan_generated: {len(stage_plan)} stage(s) derived from activationStage; "
+            "ignite/shutdown/parachute deploy are simulated by the core stage state machine",
         )
 
-    # Scenario placements: same coordinates as visual manifest (COM matches), with overrides.
+    # Scenario placements: same positions as the visual manifest, NO per-instance mass /
+    # resource / engine overrides (all physical values come from native PartDefs; fill is the
+    # only import-controlled scalar).
     scenario_parts: list[dict[str, Any]] = []
     for uid, pid in enumerate(pid_order):
-        part = by_id[pid]
         mp = mappings[pid]
-        engine_fuel_type = _engine_fuel_type(part)
-        engine_isp = mapping.isp_for_fuel(engine_fuel_type, mapping.ENGINE_ISP_VAC_S) if mp.native_def == "engine_chem_m2" else None
-        ov = _object_parts_override(
-            mp.native_def,
-            dry_by_pid[pid],
-            sizes[pid],
-            fuel_by_pid[pid]["capacity_kg"],
-            engine_isp,
-        )
+        cp = craft_parts[uid]
         scenario_parts.append(
             {
                 "def": mp.native_def,
                 "pos": _vec3_json(visual_pos[pid]),
                 "fill": _r9(fuel_by_pid[pid]["fill"]),
                 "parent": parent_uid[pid],
-                "overrides": ov,
+                "uid": uid,
+                "parent_node": cp.get("parent_node"),
+                "attach_node": cp.get("attach_node"),
             }
         )
 
@@ -715,9 +839,12 @@ def compile_document(doc: JnoDocument) -> dict[str, Any]:
         ],
         "commands": [],
     }
+    if stage_plan is not None:
+        scenario["entities"][0]["stage_plan"] = copy.deepcopy(stage_plan)
 
     source_meta = {
         "adapter": ADAPTER_ID,
+        # v3: added after source_meta so stale copies are never persisted.
         "source_file": doc.file_name,
         "xml_version": doc.xml_version,
         "root_attributes": dict(doc.root_attrs),
@@ -744,6 +871,12 @@ def compile_document(doc: JnoDocument) -> dict[str, Any]:
             for c in doc.connections
         ],
         "benchmark_layout": benchmark_layout,
+        "parameter_source": (
+            "native PCW PartDef nominal values (pcw-core PartCatalog / offline reference mirror); "
+            "external XML provides topology, positions, visual bounds, fill and activationStage only"
+        ),
+        "xml_mass_ignored": True,
+        "stage_plan_generated": stage_plan is not None,
         "raw_xml": doc.raw_xml,
     }
 
@@ -764,10 +897,13 @@ def compile_document(doc: JnoDocument) -> dict[str, Any]:
         "com": com,
         "contact_radius_m": contact_radius,
         "parts": craft_parts,
+        "connections": craft_connections,
         "stages": stages,
         "warnings": warnings,
         "source_meta": source_meta,
     }
+    if stage_plan is not None:
+        craft["stage_plan"] = stage_plan
     source_meta["import_fingerprint"] = _craft_fingerprint(craft)
     package = {
         "format": PCW_CRAFT_FORMAT,

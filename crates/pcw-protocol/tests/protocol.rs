@@ -17,6 +17,11 @@ fn session() -> EngineSession {
     EngineSession::from_scenario_json(&scenario_json()).expect("scenario loads")
 }
 
+fn bench_session() -> EngineSession {
+    EngineSession::from_scenario_json(include_str!("../../../scenarios/new_benchmark.scenario.json"))
+        .expect("v2 benchmark scenario loads")
+}
+
 fn req(id: u64, source: &str, payload: Value) -> String {
     json!({"protocol": "pcw/1", "id": id, "source": source, "payload": payload}).to_string()
 }
@@ -293,6 +298,236 @@ fn core_commands_are_serde_roundtrip_compatible() {
 }
 
 #[test]
+fn v2_shared_contract_protocol_and_recording_replay() {
+    let mut s = bench_session();
+    let (hello, _) = parse_responses(&s.handle_line(&req(
+        1,
+        "ai:agent",
+        json!({"op": "hello", "protocol_version": 1, "client": "v2-test"}),
+    )));
+    assert_eq!(hello["ok"], true);
+    let caps: Vec<String> = hello["result"]["capabilities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|v| v.as_str().map(str::to_string))
+        .collect();
+    for c in [
+        "command:activate_next_stage",
+        "command:set_attitude_target",
+        "query:stage_plan",
+    ] {
+        assert!(caps.iter().any(|x| x == c), "missing capability {c}");
+    }
+    let (capq, _) = parse_responses(&s.handle_line(&req(
+        43,
+        "ai:agent",
+        json!({"op": "query", "query": {"query": "capabilities"}}),
+    )));
+    let features: Vec<String> = capq["result"]["features"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|v| v.as_str().map(str::to_string))
+        .collect();
+    for f in [
+        "native_craft_format",
+        "multi_engine",
+        "nozzle_model",
+        "stage_plan",
+        "flight_control",
+        "parachute_drag",
+    ] {
+        assert!(features.iter().any(|x| x == f), "missing feature {f}");
+    }
+    assert_eq!(capq["result"]["domain_order"][0], "flight_control");
+
+    // PartCatalog: five native parts expose property_schema + read-only schema fields.
+    let (cat, _) = parse_responses(&s.handle_line(&req(2, "ai:agent", json!({"op": "query", "query": {"query": "part_catalog"}}))));
+    assert_eq!(cat["ok"], true);
+    let parts = cat["result"]["parts"].as_array().unwrap();
+    for id in ["capsule_mk2", "crew_member", "parachute_canister", "fuel_tank_medium", "engine_chem_m2"] {
+        let p = parts.iter().find(|x| x["id"] == id).unwrap_or_else(|| panic!("missing part {id}"));
+        let schema = p["property_schema"].as_array().unwrap_or_else(|| panic!("{id} missing property_schema"));
+        assert!(!schema.is_empty());
+        for f in schema {
+            for k in ["key", "label", "group", "unit", "kind", "value", "editable", "advanced", "options"] {
+                assert!(f.get(k).is_some(), "{id} schema field missing {k}: {f}");
+            }
+            assert_eq!(f["editable"], f["key"] == "fill");
+            assert!(matches!(
+                f["kind"].as_str().unwrap(),
+                "number" | "integer" | "boolean" | "string" | "enum" | "resource"
+            ));
+        }
+    }
+    let eng = parts.iter().find(|x| x["id"] == "engine_chem_m2").unwrap();
+    assert_eq!(eng["nozzle_exit_radius_m"], 0.17);
+    let eng_schema = eng["property_schema"].as_array().unwrap();
+    for key in [
+        "dry_mass_kg", "thrust_vac_n", "isp_vac_s", "propellant_kind", "nozzle_area_ratio",
+        "chamber_pressure_pa", "nozzle_exit_radius_m", "design_altitude_m", "gamma",
+        "gimbal_max_deg", "gimbal_max_rate_deg_s", "throttle_response_time_s",
+        "gimbal_response_time_s",
+    ] {
+        assert!(eng_schema.iter().any(|f| f["key"] == key), "engine schema missing {key}");
+    }
+
+    // CraftAnalysis: additive old fields + new parts/stages/environment + sea-level thrust.
+    let (ca, _) = parse_responses(&s.handle_line(&req(3, "ai:agent", json!({"op": "query", "query": {"query": "craft_analysis", "entity": 1}}))));
+    assert_eq!(ca["ok"], true);
+    let r = &ca["result"];
+    assert!((r["wet_mass_kg"].as_f64().unwrap() - 8475.0).abs() < 1e-6);
+    assert_eq!(r["parts"].as_array().unwrap().len(), 5);
+    assert_eq!(r["stages"].as_array().unwrap().len(), 2);
+    assert_eq!(r["stages"][0]["engine_count"], 1);
+    assert!((r["total_thrust_sl_n"].as_f64().unwrap() - 120800.497794).abs() < 1e-2);
+    assert!((r["twr_sea_level"].as_f64().unwrap() - 1.453477595).abs() < 1e-4);
+    assert_eq!(r["environment"]["body"], "Earth");
+    assert!((r["environment"]["sea_level_pressure_pa"].as_f64().unwrap() - 101325.0).abs() < 1e-9);
+
+    // Query stage_plan + Derived v2 fields.
+    let (sp, _) = parse_responses(&s.handle_line(&req(4, "ai:agent", json!({"op": "query", "query": {"query": "stage_plan", "entity": 1}}))));
+    assert_eq!(sp["result"]["has_plan"], true);
+    assert_eq!(sp["result"]["current_stage"], -1);
+    assert_eq!(sp["result"]["next_stage"], 0);
+    assert_eq!(sp["result"]["stages"].as_array().unwrap().len(), 2);
+    let (d0, _) = parse_responses(&s.handle_line(&req(5, "ai:agent", json!({"op": "query", "query": {"query": "derived", "entity": 1}}))));
+    let d = &d0["result"];
+    assert_eq!(d["current_stage"], -1);
+    assert_eq!(d["next_stage"], 0);
+    for k in [
+        "ambient_pressure_pa", "attitude_target", "attitude_error_deg", "actuators",
+        "engines", "parachutes", "current_stage", "next_stage",
+    ] {
+        assert!(d.get(k).is_some(), "Derived missing {k}");
+    }
+    assert_eq!(d["engines"][0]["uid"], 3);
+    assert_eq!(d["engines"][0]["propellant_kind"], "kerolox");
+    assert!((d["engines"][0]["exit_velocity_m_s"].as_f64().unwrap() - 2699.1587119).abs() < 1e-2);
+    assert_eq!(d["parachutes"][0]["uid"], 1);
+    assert_eq!(d["parachutes"][0]["deployed"], false);
+
+    // Launch: SendInput throttle + ActivateNextStage command + event notifications.
+    let (_, _) = parse_responses(&s.handle_line(&req(6, "ai:agent", json!({"op": "command", "command": {"command": "send_input", "entity": 1, "throttle": 1.0}}))));
+    let (act0, notes0) = parse_responses(&s.handle_line(&req(7, "ai:agent", json!({"op": "command", "command": {"command": "activate_next_stage", "entity": 1}}))));
+    assert_eq!(act0["ok"], true, "{act0}");
+    assert_eq!(act0["result"]["changed"], true);
+    assert_eq!(act0["result"]["current_stage"], 0);
+    assert_eq!(act0["result"]["next_stage"], 1);
+    let _ = notes0;
+    let (st, notes1) = parse_responses(&s.handle_line(&req(8, "ai:agent", json!({"op": "command", "command": {"command": "step", "ticks": 40}}))));
+    assert_eq!(st["ok"], true);
+    let ev_kinds: Vec<String> = notes1
+        .iter()
+        .filter_map(|n| n["event"]["kind"].as_str().map(str::to_string))
+        .collect();
+    assert!(ev_kinds.iter().any(|k| k == "EngineIgnition"), "events: {ev_kinds:?}");
+    let ignition = notes1
+        .iter()
+        .find(|n| n["event"]["kind"] == "EngineIgnition")
+        .unwrap();
+    assert_eq!(ignition["event"]["data"]["uid"], 3);
+    let (d1, _) = parse_responses(&s.handle_line(&req(9, "ai:agent", json!({"op": "query", "query": {"query": "derived", "entity": 1}}))));
+    assert_eq!(d1["result"]["current_stage"], 0);
+    assert_eq!(d1["result"]["engines"][0]["active"], true);
+    assert!(d1["result"]["engines"][0]["thrust_n"].as_f64().unwrap() > 90_000.0);
+    assert_eq!(d1["result"]["parachutes"][0]["deployed"], false);
+
+    // Set attitude target while flying; target fields are echoed in Derived.
+    let (tgt, _) = parse_responses(&s.handle_line(&req(10, "ai:agent", json!({"op": "command", "command": {"command": "set_attitude_target", "entity": 1, "azimuth_deg": 90.0, "elevation_deg": 60.0, "roll_deg": 0.0}}))));
+    assert_eq!(tgt["ok"], true, "{tgt}");
+    assert_eq!(tgt["result"]["target"]["frame"], "local_enu");
+    let (st2, _) = parse_responses(&s.handle_line(&req(11, "ai:agent", json!({"op": "command", "command": {"command": "step", "ticks": 40}}))));
+    assert_eq!(st2["ok"], true);
+    let (d2, _) = parse_responses(&s.handle_line(&req(12, "ai:agent", json!({"op": "query", "query": {"query": "derived", "entity": 1}}))));
+    assert_eq!(d2["result"]["attitude_target"]["azimuth_deg"], 90.0);
+    assert_eq!(d2["result"]["attitude_target"]["elevation_deg"], 60.0);
+    assert!(d2["result"]["attitude_error_deg"].is_number());
+    for k in ["gimbal_pitch_deg", "gimbal_yaw_deg", "gimbal_saturated", "rcs_saturated"] {
+        assert!(d2["result"]["actuators"].get(k).is_some(), "actuators missing {k}");
+    }
+
+    // Stage 1: shutdown + parachute, completion events, immediate Derived update.
+    let (act1, notes2) = parse_responses(&s.handle_line(&req(13, "ai:agent", json!({"op": "command", "command": {"command": "activate_next_stage", "entity": 1}}))));
+    assert_eq!(act1["ok"], true, "{act1}");
+    assert_eq!(act1["result"]["current_stage"], 1);
+    assert_eq!(act1["result"]["completed"], true);
+    assert!(act1["result"]["next_stage"].is_null());
+    let _ = notes2;
+    let (d3, _) = parse_responses(&s.handle_line(&req(14, "ai:agent", json!({"op": "query", "query": {"query": "derived", "entity": 1}}))));
+    assert_eq!(d3["result"]["engines"][0]["active"], false);
+    assert_eq!(d3["result"]["thrust_n"], 0.0);
+    assert_eq!(d3["result"]["parachutes"][0]["deployed"], true);
+    let (evq, _) = parse_responses(&s.handle_line(&req(15, "ai:agent", json!({"op": "query", "query": {"query": "events"}}))));
+    let evs = evq["result"]["events"].as_array().unwrap();
+    for kind in ["StageActivated", "StagePlanCompleted", "ParachuteDeployed", "EngineCutoff"] {
+        assert!(evs.iter().any(|e| e["kind"] == kind), "missing event {kind}");
+    }
+    let n_before = evs.len();
+    let (again, _) = parse_responses(&s.handle_line(&req(16, "ai:agent", json!({"op": "command", "command": {"command": "activate_next_stage", "entity": 1}}))));
+    assert_eq!(again["ok"], true);
+    assert_eq!(again["result"]["changed"], false);
+    assert_eq!(again["result"]["completed"], true);
+    let (evq2, _) = parse_responses(&s.handle_line(&req(17, "ai:agent", json!({"op": "query", "query": {"query": "events"}}))));
+    assert_eq!(evq2["result"]["events"].as_array().unwrap().len(), n_before);
+
+    // Legacy session: set_attitude_target returns a clear error, stage query has no plan.
+    let mut legacy = session();
+    let (leg_err, _) = parse_responses(&legacy.handle_line(&req(20, "ai:agent", json!({"op": "command", "command": {"command": "set_attitude_target", "entity": 1, "azimuth_deg": 10.0, "elevation_deg": 80.0}}))));
+    assert_eq!(leg_err["ok"], false);
+    let msg = leg_err["error"]["message"].as_str().unwrap_or("");
+    assert!(msg.contains("not enabled"), "legacy error: {leg_err}");
+    let (leg_sp, _) = parse_responses(&legacy.handle_line(&req(21, "ai:agent", json!({"op": "query", "query": {"query": "stage_plan", "entity": 1}}))));
+    assert_eq!(leg_sp["result"]["has_plan"], false);
+    let (dleg, _) = parse_responses(&legacy.handle_line(&req(22, "ai:agent", json!({"op": "query", "query": {"query": "derived", "entity": 1}}))));
+    assert!(dleg["result"]["attitude_target"].is_null());
+    assert!(dleg["result"]["actuators"].is_null());
+    assert!(dleg["result"]["engines"].is_array());
+    assert!(dleg["result"]["parachutes"].is_array());
+
+    // Deterministic recording/replay covering new commands, events and state hashes.
+    let mut r = bench_session();
+    let (rs, _) = parse_responses(&r.handle_line(&req(30, "ai:agent", json!({"op": "command", "command": {"command": "record_start", "label": "v2", "checkpoint_interval": 5}}))));
+    assert_eq!(rs["ok"], true);
+    for (id, cmd) in [
+        (31, json!({"command": "send_input", "entity": 1, "throttle": 1.0})),
+        (32, json!({"command": "activate_next_stage", "entity": 1})),
+        (33, json!({"command": "step", "ticks": 12})),
+        (34, json!({"command": "set_attitude_target", "entity": 1, "azimuth_deg": 90.0, "elevation_deg": 60.0, "roll_deg": 0.0})),
+        (35, json!({"command": "step", "ticks": 20})),
+        (36, json!({"command": "activate_next_stage", "entity": 1})),
+        (37, json!({"command": "step", "ticks": 8})),
+    ] {
+        let (resp, _) = parse_responses(&r.handle_line(&req(id, "ai:agent", json!({"op": "command", "command": cmd}))));
+        assert_eq!(resp["ok"], true, "record command {id}: {resp}");
+    }
+    let (snap_a, _) = parse_responses(&r.handle_line(&req(38, "ai:agent", json!({"op": "query", "query": {"query": "snapshot", "kind": "full"}}))));
+    let hash_a = snap_a["result"]["state_hash"].clone();
+    let (stop, _) = parse_responses(&r.handle_line(&req(39, "ai:agent", json!({"op": "command", "command": {"command": "record_stop"}}))));
+    assert_eq!(stop["ok"], true);
+    let rec = r.sim.as_ref().unwrap().last_recording.clone().expect("recording stored");
+    let rec_cmds: Vec<String> = rec
+        .commands
+        .iter()
+        .filter_map(|c| serde_json::to_value(&c.command).ok()?.get("command")?.as_str().map(str::to_string))
+        .collect();
+    assert!(rec.commands.len() >= 4, "recorded commands: {rec_cmds:?}");
+    assert!(rec_cmds.iter().any(|c| c == "activate_next_stage"));
+    assert!(rec_cmds.iter().any(|c| c == "set_attitude_target"));
+    assert!(rec.checkpoints.len() >= 3);
+    let (grant, _) = parse_responses(&r.handle_line(&req(40, "human:operator", json!({"op": "command", "command": {"command": "grant_permission", "permission": "state_modify", "grant": true}}))));
+    assert_eq!(grant["ok"], true);
+    let (rep, _) = parse_responses(&r.handle_line(&req(41, "ai:agent", json!({"op": "command", "command": {"command": "replay", "recording": rec}}))));
+    assert_eq!(rep["ok"], true, "replay: {rep}");
+    assert_eq!(rep["result"]["ok"], true);
+    assert_eq!(rep["result"]["mismatches"].as_array().unwrap().len(), 0, "replay mismatches: {rep}");
+    assert!(rep["result"]["checkpoints_compared"].as_u64().unwrap() >= 3);
+    let (snap_b, _) = parse_responses(&r.handle_line(&req(42, "ai:agent", json!({"op": "query", "query": {"query": "snapshot", "kind": "full"}}))));
+    assert_eq!(snap_b["result"]["state_hash"], hash_a, "replay must reproduce the v2 state hash");
+}
+
+#[test]
 fn c_abi_roundtrip() {
     assert_eq!(pcw_protocol_version(), 1);
     let name = unsafe { std::ffi::CStr::from_ptr(pcw_protocol_name()) };
@@ -476,13 +711,32 @@ fn native_catalog_entries_and_craft_analysis() {
     }
     let eng = parts.iter().find(|p| p["id"] == "engine_chem_m2").unwrap();
     assert_eq!(eng["engine"]["kind"], "chemical");
-    assert_eq!(eng["engine"]["thrust_vac"], 156000.0);
-    assert_eq!(eng["engine"]["isp_vac"], 253.0);
+    assert_eq!(eng["engine"]["thrust_vac"], 130000.0);
+    assert_eq!(eng["engine"]["isp_vac"], 290.0);
     assert_eq!(eng["engine"]["thrust_dir_body"], json!({"x": 0.0, "y": 0.0, "z": -1.0}));
+    assert_eq!(eng["engine"]["propellant_kind"], "kerolox");
+    assert_eq!(eng["engine"]["nozzle_area_ratio"], 8.0);
+    assert_eq!(eng["engine"]["nozzle_exit_radius_m"], 0.17);
+    assert_eq!(eng["nozzle_exit_radius_m"], 0.17);
     assert_eq!(eng["category"], "engine");
     let crew = parts.iter().find(|p| p["id"] == "crew_member").unwrap();
     assert_eq!(crew["metadata"]["render"], "false");
     assert_eq!(crew["metadata"]["role"], "crew");
+    // All five native v2 parts expose a populated read-only property schema.
+    for id in ["capsule_mk2", "fuel_tank_medium", "engine_chem_m2", "parachute_canister", "crew_member"] {
+        let p = parts.iter().find(|p| p["id"] == id).unwrap();
+        let schema = p["property_schema"].as_array().unwrap_or_else(|| panic!("{id} schema"));
+        assert!(!schema.is_empty(), "{id} schema empty");
+        for field in schema {
+            for key in ["key", "label", "group", "unit", "kind", "value", "editable", "advanced", "options"] {
+                assert!(field.get(key).is_some(), "{id} schema field missing {key}: {field}");
+            }
+            assert_eq!(field["editable"], field["key"] == "fill");
+            assert!(field["min"].is_null() || field["min"].is_number());
+            assert!(field["max"].is_null() || field["max"].is_number());
+            assert!(field["step"].is_null() || field["step"].is_number());
+        }
+    }
     // No JNO-specific names leak into the native catalog.
     let serialized = serde_json::to_string(&resp).unwrap();
     for forbidden in ["CommandPod4", "Fuselage1", "RocketEngine1", "Parachute1"] {
@@ -507,14 +761,17 @@ fn native_catalog_entries_and_craft_analysis() {
     let dv_expected = 345.0 * g0 * (3060.0_f64 / 1920.0).ln();
     assert!((a["delta_v_vac_m_s"].as_f64().unwrap() - dv_expected).abs() < 1e-6);
 
-    // After burning a few ticks: full-load wet_mass stays design value, propellant_kg decreases.
+    // After burning a tick: v3 wet_mass = dry + actual propellant (decreases with burn).
     let (resp, _) = parse_responses(&s.handle_line(&req(4, "human:pcw_ui", json!({"op": "command", "command": {"command": "send_input", "entity": 1, "throttle": 1.0}}))));
     assert_eq!(resp["ok"], true);
     let (resp, _) = parse_responses(&s.handle_line(&req(5, "human:pcw_ui", json!({"op": "command", "command": {"command": "step", "ticks": 1}}))));
     assert_eq!(resp["ok"], true);
     let (resp, _) = parse_responses(&s.handle_line(&req(6, "human:pcw_ui", json!({"op": "query", "query": {"query": "craft_analysis", "entity": 1}}))));
-    assert_eq!(resp["result"]["wet_mass_kg"], 3060.0);
-    assert!(resp["result"]["propellant_kg"].as_f64().unwrap() < 1140.0);
+    let wet = resp["result"]["wet_mass_kg"].as_f64().unwrap();
+    let prop = resp["result"]["propellant_kg"].as_f64().unwrap();
+    assert!(prop < 1140.0, "prop={prop}");
+    assert!(wet < 3060.0, "wet={wet}");
+    assert!((wet - (1920.0 + prop)).abs() < 1e-6, "wet={wet} prop={prop}");
 
     // Unknown entity and non-vessel entity return structured errors.
     let (resp, _) = parse_responses(&s.handle_line(&req(7, "human:pcw_ui", json!({"op": "query", "query": {"query": "craft_analysis", "entity": 99}}))));

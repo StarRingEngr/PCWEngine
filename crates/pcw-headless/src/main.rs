@@ -21,6 +21,7 @@ USAGE:
   pcw-headless record --scenario <file.json> --ticks <N> --out <recording.json> [--quiet]
   pcw-headless replay <recording.json>
   pcw-headless serve [--scenario <file.json>] [--tcp <addr>] [--script <file.jsonl>]
+  pcw-headless craft-serve [--craft <package.json>] [--script <file.jsonl>]
   pcw-headless verify [--out <dir>] [--no-files]
   pcw-headless export-scenarios [--out <dir>] [--list]
   pcw-headless models [--scenario <file.json>]
@@ -32,6 +33,11 @@ USAGE:
   replay   Re-run a PCWRecording/1 file and report checkpoint hash comparison.
   serve    JSON-lines engine protocol (pcw/1) over stdio, or TCP with --tcp; --script replays
            request lines from a file against a session and prints responses (useful for demos/tests).
+  craft-serve  Standalone JSON-lines craft editor (pcw.craft/1): one request JSON per line, one
+           response JSON per line on stdout (no logs mixed in). --craft pre-opens a package;
+           --script processes request lines sequentially and exits. Ops: open, get_state,
+           add_part, move_part, remove_part, set_property, set_stage_plan, undo, redo,
+           save, save_as, close, quit.
   verify   Run the 8 executable benchmarks and write reports/verification_report.{md,json}.
            Thresholds are DRAFT and pending human sign-off (10_Verification.md).
   export-scenarios  Write the 10 built-in sample scenarios as JSON files.
@@ -73,6 +79,7 @@ fn run(args: Vec<String>) -> Result<u8, String> {
         "record" => cmd_record(rest),
         "replay" => cmd_replay(rest),
         "serve" => cmd_serve(rest),
+        "craft-serve" => cmd_craft_serve(rest),
         "verify" => cmd_verify(rest),
         "export-scenarios" => cmd_export_scenarios(rest),
         "models" => cmd_models(rest),
@@ -291,6 +298,68 @@ fn cmd_serve(args: &[String]) -> Result<u8, String> {
         EngineSession::from_scenario(&sc)?
     };
     serve_stdio(&mut session)?;
+    Ok(0)
+}
+
+fn cmd_craft_serve(args: &[String]) -> Result<u8, String> {
+    use pcw_core::craft_edit::CraftEditor;
+    use std::io::{BufRead, Write};
+    let mut editor = CraftEditor::new();
+    if let Some(craft_path) = flag_value(args, "--craft") {
+        editor.preopen(&resolve_path(&craft_path).to_string_lossy())?;
+    }
+    let mut out = std::io::stdout();
+    let emit = |out: &mut std::io::Stdout, line: &str| -> Result<(), String> {
+        writeln!(out, "{line}").map_err(|e| format!("stdout: {e}"))?;
+        out.flush().map_err(|e| format!("stdout flush: {e}"))
+    };
+    if let Some(script) = flag_value(args, "--script") {
+        let path = resolve_path(&script);
+        let text = std::fs::read_to_string(&path).map_err(|e| format!("read script '{}': {e}", path.display()))?;
+        for line in text.lines() {
+            let line = line.trim();
+            if line.is_empty() {
+                continue;
+            }
+            let resp = match serde_json::from_str::<serde_json::Value>(line) {
+                Ok(req) => editor.handle_request(req),
+                Err(e) => pcw_core::craft_edit::error_json(
+                    serde_json::Value::Null,
+                    "invalid_json",
+                    &format!("invalid request JSON: {e}"),
+                    0,
+                ),
+            };
+            let s = serde_json::to_string(&resp).map_err(|e| e.to_string())?;
+            emit(&mut out, &s)?;
+            if editor.is_closing() {
+                break;
+            }
+        }
+        return Ok(0);
+    }
+    let stdin = std::io::stdin();
+    for line in stdin.lock().lines() {
+        let line = line.map_err(|e| format!("stdin: {e}"))?;
+        let line = line.trim();
+        if line.is_empty() {
+            continue;
+        }
+        let resp = match serde_json::from_str::<serde_json::Value>(line) {
+            Ok(req) => editor.handle_request(req),
+            Err(e) => pcw_core::craft_edit::error_json(
+                serde_json::Value::Null,
+                "invalid_json",
+                &format!("invalid request JSON: {e}"),
+                0,
+            ),
+        };
+        let s = serde_json::to_string(&resp).map_err(|e| e.to_string())?;
+        emit(&mut out, &s)?;
+        if editor.is_closing() {
+            break;
+        }
+    }
     Ok(0)
 }
 

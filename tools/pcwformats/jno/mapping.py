@@ -85,16 +85,15 @@ FUEL_DENSITY_KG_PER_L: dict[str, float] = {
     "PETN": 1.20,
     "Battery": 0.0,
 }
-# Native engine_chem_m2 reference calibration (must match PartCatalog builtin).
-ENGINE_THRUST_VAC_N = 156_000.0
-ENGINE_ISP_VAC_S = 253.0
-ENGINE_ISP_BY_FUEL: dict[str, float] = {
-    "Solid": 240.0,
-    "Monopropellant": 230.0,
-    "LOX/RP1": 253.0,
-    "LOX/CH4": 300.0,
-    "LOX/LH2": 360.0,
-}
+# Native engine_chem_m2 reference calibration (must match PartCatalog builtin v2 nominal values).
+ENGINE_THRUST_VAC_N = 130_000.0
+ENGINE_ISP_VAC_S = 290.0
+ENGINE_PROPELANT = "kerolox"
+# Deprecated compatibility helper: v2 native propulsion parameters are fixed by the native
+# PartDef, independent of any JNO fuel type. Kept only for callers of the old helper; the
+# compiler never writes engine overrides.
+def isp_for_fuel(fuel_type: str | None, default: float = ENGINE_ISP_VAC_S) -> float:
+    return default
 # Shell areal density used to split a rigid body's dry mass between fuselage and other parts.
 FUSELAGE_SHELL_KG_PER_M2 = 25.0
 
@@ -187,12 +186,6 @@ def fuel_density(fuel_type: str | None) -> float:
     if not fuel_type:
         return DEFAULT_FUEL_DENSITY_KG_PER_L
     return FUEL_DENSITY_KG_PER_L.get(fuel_type, DEFAULT_FUEL_DENSITY_KG_PER_L)
-
-
-def isp_for_fuel(fuel_type: str | None, default: float = ENGINE_ISP_VAC_S) -> float:
-    if not fuel_type:
-        return default
-    return ENGINE_ISP_BY_FUEL.get(fuel_type, default)
 
 
 def _drag_area(part: RawPart) -> float:

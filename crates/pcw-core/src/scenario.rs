@@ -6,7 +6,10 @@ use crate::domain::propulsion::EngineSpec;
 use crate::frames::FrameGraph;
 use crate::math::{Mat3, Quat, Vec3};
 use crate::scheduler::TimeMode;
-use crate::state::{Entity, HistoryConfig, ResourceState, RigidBody};
+use crate::stage::{validate_stage_plan, StageDef, StageRuntimeState};
+use crate::state::{
+    EngineRuntimeState, Entity, HistoryConfig, ResourceState, RigidBody,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -92,6 +95,9 @@ pub struct EntityDef {
     pub parts: Option<Vec<PartPlacement>>,
     #[serde(default)]
     pub engine: Option<EngineSpec>,
+    /// Optional normative staged activation plan (same schema as craft.stage_plan[]).
+    #[serde(default)]
+    pub stage_plan: Option<Vec<StageDef>>,
     #[serde(default)]
     pub throttle: f64,
     #[serde(default)]
@@ -235,8 +241,15 @@ impl Scenario {
         }
         let mut entity;
         if let Some(parts) = &def.parts {
-            let asm = build_assembly(parts, catalog)
+            let mut asm = build_assembly(parts, catalog)
                 .map_err(|e| format!("entity '{}': {e}", def.name))?;
+            // Scenario-level engine override (legacy single-engine scenarios / tests): apply it
+            // to the first engine part so the assembly remains the single source of truth.
+            if let Some(eng) = &def.engine {
+                if let Some(part) = asm.parts.iter_mut().find(|p| p.engine.is_some()) {
+                    part.engine = Some(eng.clone());
+                }
+            }
             if asm.total_mass <= 0.0 {
                 return Err(format!("entity '{}' assembly has zero mass", def.name));
             }
@@ -249,7 +262,12 @@ impl Scenario {
             entity.resources = asm.total_resources.clone();
             if let Some(eng) = &def.engine {
                 entity.engine = Some(eng.clone());
-                entity.engine_mount = Vec3::ZERO;
+                entity.engine_mount = asm
+                    .parts
+                    .iter()
+                    .find(|p| p.engine.is_some())
+                    .map(|p| p.pos_local)
+                    .unwrap_or(Vec3::ZERO);
             } else if let Some((spec, mount)) = asm.engine_mount_and_spec() {
                 entity.engine = Some(spec);
                 entity.engine_mount = mount;
@@ -302,8 +320,51 @@ impl Scenario {
         entity.local_anchor = Vec3::ZERO;
         entity.control.throttle = def.throttle.clamp(0.0, 1.0);
         entity.tags = def.tags.clone();
+        let ground_rigid = self
+            .domains
+            .get("ground")
+            .and_then(|g| g.get("collision_model"))
+            .and_then(|v| v.as_str())
+            == Some("rigid_body");
+        if ground_rigid {
+            entity
+                .tags
+                .insert("ground_collision_model".to_string(), "rigid_body".to_string());
+        }
         entity.landed = def.landed;
         entity.alive = true;
+
+        // Runtime stage / engine / parachute state initialization.
+        if let Some(plan) = &def.stage_plan {
+            validate_stage_plan(&entity, plan)
+                .map_err(|e| format!("entity '{}': {e}", def.name))?;
+            entity.stage_runtime = StageRuntimeState::for_plan(Some(plan));
+            entity.stage_plan = Some(plan.clone());
+        } else {
+            entity.stage_runtime = StageRuntimeState::default();
+            entity.stage_plan = None;
+        }
+        let has_plan = entity.stage_plan.is_some();
+        if let Some(asm) = &entity.assembly {
+            for p in &asm.parts {
+                if p.engine.is_some() {
+                    let mut st = EngineRuntimeState::default();
+                    st.active = !has_plan;
+                    entity.engine_states.insert(p.uid, st);
+                }
+                if p.parachute.is_some() {
+                    entity.parachute_states.insert(p.uid, false);
+                }
+            }
+        }
+        if let Some(eng) = &entity.engine {
+            if entity.engine_states.is_empty() {
+                let mut st = EngineRuntimeState::default();
+                st.active = !has_plan;
+                let _ = eng;
+                entity.engine_states.insert(0, st);
+            }
+        }
         Ok(entity)
     }
 }

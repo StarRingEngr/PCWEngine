@@ -78,29 +78,47 @@ def test_fixture_geometry_stack_contact_radius_and_mass_budget(fixture_jno_xml: 
     # Y bounds: radius 1.0 boxes.
     assert craft["bounds_min"][0] == pytest.approx(-1.0)
     assert craft["bounds_max"][0] == pytest.approx(1.0)
-    # Scenario overrides carry calibrated per-part dry mass, size and engine performance.
+    # v2: external XML supplies topology / positions / visual boxes / fill only. Native PartDef
+    # parameters own mass, thrust, Isp, nozzle and parachute specs; scenario parts carry no overrides.
     sp = pkg["scenario"]["entities"][0]["parts"]
-    dry_total = sum(x["overrides"]["dry_mass"] for x in sp)
-    prop_total = sum(
-        x.get("overrides", {}).get("resources", {}).get("propellant", {}).get("capacity", 0.0) for x in sp
-    )
-    assert dry_total == pytest.approx(2504.858568, abs=1e-3)
-    assert prop_total == pytest.approx(9458.425293, abs=1e-3)
-    eng = next(x for x in sp if x["def"] == "engine_chem_m2")
-    assert eng["overrides"]["engine"] == {"thrust_vac": 156000.0, "isp_vac": 253.0}
-    pod = next(x for x in sp if x["def"] == "capsule_mk2")
-    tank = next(x for x in sp if x["def"] == "fuel_tank_medium")
-    assert pod["overrides"]["resources"]["propellant"]["capacity"] > 0
-    assert tank["overrides"]["resources"]["propellant"]["capacity"] > 0
-    # Warnings cover every known degradation.
+    assert all("overrides" not in x for x in sp)
+    assert craft["stage_plan"] == [
+        {
+            "index": 0,
+            "name": "第一级",
+            "actions": [
+                {"type": "ignite_engines", "parts": [3], "label": "点火 主发动机"},
+            ],
+        },
+        {
+            "index": 1,
+            "name": "第二级",
+            "actions": [
+                {"type": "shutdown_engines", "parts": [3], "label": "关机 主发动机"},
+                {"type": "deploy_parachute", "parts": [1], "label": "展开降落伞"},
+            ],
+        },
+    ]
+    assert pkg["scenario"]["entities"][0]["stage_plan"] == craft["stage_plan"]
+    assert [x["fill"] for x in sp] == [1.0, 0.0, 1.0, 0.0, 0.0]
+    # Warnings cover every known degradation (v2 set).
     codes = {w.split(":", 1)[0] for w in craft["warnings"]}
     assert {
         "multi_body_merged",
-        "parachute_passive",
         "crew_member_passive",
-        "engine_performance_estimated",
-        "staging_not_simulated",
+        "external_xml_bridge",
+        "stage_plan_generated",
     } <= codes
+    assert "staging_not_simulated" not in codes
+    assert "engine_performance_estimated" not in codes
+    meta = craft["source_meta"]
+    assert "native PCW PartDef" in meta["parameter_source"]
+    assert meta["xml_mass_ignored"] is True
+    assert meta["stage_plan_generated"] is True
+    # Native dry mass (950+420+560+65+80 = 2075 kg) lives in pcw-core PartCatalog; the bridge keeps
+    # geometry/COM self-consistent with native masses (2075 kg dry).
+    assert craft["contact_radius_m"] == pytest.approx(4.864469027, abs=1e-6)
+    assert craft["com"][2] == pytest.approx(0.855992973, abs=1e-6)
 
 
 def test_coordinate_map_is_proper_rotation_without_mirror() -> None:
@@ -176,29 +194,27 @@ def test_synthetic_non_benchmark_craft_preserves_rotation_and_position() -> None
     assert craft["parts"][2]["role"] == "unknown"
     assert any(w.startswith("unsupported_part_type: AlienGizmo") for w in craft["warnings"])
     assert any(w.startswith("part_rotation_not_simulated:") for w in craft["warnings"])
-    # Fuel tank: volume 1000 L * 0.35 kg/L = 350 kg capacity, 500 L -> 175 kg fill=0.5.
+    # Native defs own mass/capacity/engine parameters; XML bridge emits no per-part overrides.
     sp = pkg["scenario"]["entities"][0]["parts"]
-    tank_ov = sp[1]["overrides"]
-    assert tank_ov["resources"]["propellant"]["capacity"] == pytest.approx(350.0, abs=1e-6)
+    assert all("overrides" not in x for x in sp)
     assert sp[1]["fill"] == pytest.approx(0.5, abs=1e-9)
     assert craft["parts"][1]["fill"] == pytest.approx(0.5, abs=1e-9)
-    # Explicit pod ScalablePod mass: 5 * 100 kg = 500 kg.
-    assert sp[0]["overrides"]["dry_mass"] == pytest.approx(500.0, abs=1e-6)
-    # Non-engine craft has no engine override.
-    assert "engine" not in tank_ov
+    # Non-engine craft has no engine overrides and no generated stage plan.
+    assert "engine" not in sp[1]
+    assert "stage_plan" not in craft or craft.get("stage_plan") is None
 
 
-def test_synthetic_capsule_without_fuel_tank_gets_zero_propellant_capacity() -> None:
+def test_synthetic_capsule_without_fuel_tank_gets_native_zero_capacity() -> None:
     xml = _synthetic_xml(
         parts="""      <Part id="0" partType="CommandPod4" position="0,0,0" rootPart="true" />""",
         bodies="""      <Body id="1" partIds="0" mass="10" />""",
     )
     pkg = compile_jno_xml_text(xml, path="pod_only.xml")
-    ov = pkg["scenario"]["entities"][0]["parts"][0]["overrides"]
-    assert ov["resources"]["propellant"]["capacity"] == 0.0
-    # Dry mass from Body mass 10 * 100 = 1000 kg (no fuel).
-    assert ov["dry_mass"] == pytest.approx(1000.0, abs=1e-6)
-    assert pkg["scenario"]["entities"][0]["parts"][0]["fill"] == 1.0
+    part = pkg["scenario"]["entities"][0]["parts"][0]
+    # External XML mass and capacity are ignored: native capsule has power only, no propellant.
+    assert "overrides" not in part
+    assert part["fill"] == 0.0
+    assert pkg["craft"]["source_meta"]["xml_mass_ignored"] is True
 
 
 def test_empty_craft_name_falls_back_to_file_stem() -> None:
@@ -275,9 +291,9 @@ def test_unit_and_fuel_density_mapping() -> None:
     assert mapping.fuel_density("LOX/CH4") == 0.52
     assert mapping.fuel_density("Solid") == 1.10
     assert mapping.fuel_density("Battery") == 0.0
-    assert mapping.isp_for_fuel("Solid") == 240.0
-    assert mapping.isp_for_fuel("LOX/LH2") == 360.0
-    assert mapping.isp_for_fuel(None) == 253.0
+    assert mapping.isp_for_fuel("Solid") == 290.0
+    assert mapping.isp_for_fuel("LOX/LH2") == 290.0
+    assert mapping.isp_for_fuel(None) == 290.0
     assert mapping.JNO_MASS_UNIT_KG == 100.0
     # Part mapping table for all supported families.
     for ptype, expected in [
@@ -306,3 +322,33 @@ def compile_jno_xml_text(xml: str, path: str = "<memory>") -> dict:
 
     doc = parse_xml_text(xml, path)
     return compile_document(doc)
+
+
+def test_stage_plan_schema_validation_and_jettison_warning(fixture_jno_xml: Path) -> None:
+    import copy
+
+    from pcwformats.schema import stage_plan_warnings
+
+    pkg = compile_jno_xml(fixture_jno_xml)
+    assert stage_plan_warnings(pkg) == []
+    # A jettison action is schema-valid but runtime-unsupported: emits a non-fatal warning.
+    with_jet = copy.deepcopy(pkg)
+    with_jet["craft"]["stage_plan"][1]["actions"].append(
+        {"type": "jettison", "parts": [3], "label": "抛离 发动机"}
+    )
+    with_jet["scenario"]["entities"][0]["stage_plan"] = with_jet["craft"]["stage_plan"]
+    assert validate_package(with_jet) == []
+    warns = stage_plan_warnings(with_jet)
+    assert any(w.startswith("jettison_not_simulated:") for w in warns)
+    # Igniting a non-engine part and non-contiguous stage indices are rejected.
+    bad = copy.deepcopy(pkg)
+    bad["craft"]["stage_plan"][0]["actions"][0]["parts"] = [0]
+    bad["craft"]["stage_plan"][1]["index"] = 3
+    bad["scenario"]["entities"][0]["stage_plan"] = bad["craft"]["stage_plan"]
+    errors = validate_package(bad)
+    assert any("not an engine part" in e for e in errors)
+    assert any("index must equal" in e for e in errors)
+    # Scenario stage_plan must stay aligned with craft.stage_plan.
+    mismatch = copy.deepcopy(pkg)
+    mismatch["scenario"]["entities"][0]["stage_plan"][0]["name"] = "X"
+    assert any("stage_plan" in e for e in validate_package(mismatch))

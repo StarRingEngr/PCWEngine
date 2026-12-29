@@ -4,6 +4,7 @@ use crate::builder::Assembly;
 use crate::domain::propulsion::EngineSpec;
 use crate::frames::{FrameGraph, FrameId};
 use crate::math::{fnv1a64, Mat3, Quat, Vec3};
+use crate::stage::{StageDef, StageRuntimeState};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::{BTreeMap, VecDeque};
@@ -117,6 +118,122 @@ impl RigidBody {
     }
 }
 
+/// Per-engine runtime state (gating, spool, gimbal, last diagnostics).
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct EngineRuntimeState {
+    /// Stage gate: when a stage_plan exists, engines start inactive and only ignite via actions.
+    #[serde(default)]
+    pub active: bool,
+    /// Current effective chamber-pressure / throttle fraction in [0,1].
+    #[serde(default)]
+    pub throttle_effective: f64,
+    /// Actual TVC gimbal deflection about body +X (deg).
+    #[serde(default)]
+    pub gimbal_pitch_deg: f64,
+    /// Actual TVC gimbal deflection about body +Y (deg).
+    #[serde(default)]
+    pub gimbal_yaw_deg: f64,
+    #[serde(default)]
+    pub gimbal_saturated: bool,
+    /// Whether this engine produced positive thrust in the last propulsion step.
+    #[serde(default)]
+    pub producing_thrust: bool,
+    #[serde(default)]
+    pub last_throttle: f64,
+    #[serde(default)]
+    pub last_thrust_n: f64,
+    #[serde(default)]
+    pub last_mdot_kg_s: f64,
+    #[serde(default)]
+    pub last_chamber_pressure_pa: f64,
+    #[serde(default)]
+    pub last_exit_pressure_pa: f64,
+    #[serde(default)]
+    pub last_exit_velocity_m_s: f64,
+    #[serde(default)]
+    pub last_ambient_pressure_pa: f64,
+}
+
+/// Commanded attitude target expressed in the entity-local ENU frame.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct AttitudeTargetState {
+    pub frame: String,
+    pub azimuth_deg: f64,
+    pub elevation_deg: f64,
+    pub roll_deg: f64,
+    /// Target body->local_enu quaternion [w, x, y, z].
+    pub quat_body_to_frame: [f64; 4],
+}
+
+impl Default for AttitudeTargetState {
+    fn default() -> Self {
+        // az=0, el=90 (zenith), roll=0: body -Z -> Up, body +X -> North, body +Y -> East.
+        let s = std::f64::consts::FRAC_1_SQRT_2;
+        Self {
+            frame: "local_enu".to_string(),
+            azimuth_deg: 0.0,
+            elevation_deg: 90.0,
+            roll_deg: 0.0,
+            quat_body_to_frame: [0.0, s, s, 0.0],
+        }
+    }
+}
+
+/// Flight-control domain runtime state for an entity (presence means the new flight controller
+/// is enabled for that entity; legacy scenarios leave this None and keep legacy behaviour).
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct FlightControlRuntimeState {
+    pub target: AttitudeTargetState,
+    #[serde(default)]
+    pub attitude_error_deg: f64,
+    #[serde(default)]
+    pub gimbal_pitch_deg: f64,
+    #[serde(default)]
+    pub gimbal_yaw_deg: f64,
+    #[serde(default)]
+    pub gimbal_saturated: bool,
+    #[serde(default)]
+    pub rcs_saturated: bool,
+    /// Actual RCS / reaction-wheel torque applied in body axes (N·m).
+    #[serde(default)]
+    pub rcs_torque_nm: Vec3,
+    /// Integral of the limited body-frame attitude error (rad·s), for steady disturbance rejection.
+    #[serde(default)]
+    pub integral_error_rad_s: Vec3,
+    /// Last estimated / applied TVC torque in body axes (N·m), diagnostics only.
+    #[serde(default)]
+    pub tvc_torque_nm: Vec3,
+    /// Last aero force diagnostics (N) and CP offset (m) for reports.
+    #[serde(default)]
+    pub aero_torque_nm: Vec3,
+    #[serde(default)]
+    pub angle_of_attack_deg: f64,
+    #[serde(default)]
+    pub sideslip_deg: f64,
+    #[serde(default)]
+    pub center_of_pressure_z_m: f64,
+}
+
+impl Default for FlightControlRuntimeState {
+    fn default() -> Self {
+        Self {
+            target: AttitudeTargetState::default(),
+            attitude_error_deg: 90.0,
+            gimbal_pitch_deg: 0.0,
+            gimbal_yaw_deg: 0.0,
+            gimbal_saturated: false,
+            rcs_saturated: false,
+            rcs_torque_nm: Vec3::ZERO,
+            tvc_torque_nm: Vec3::ZERO,
+            integral_error_rad_s: Vec3::ZERO,
+            aero_torque_nm: Vec3::ZERO,
+            angle_of_attack_deg: 0.0,
+            sideslip_deg: 0.0,
+            center_of_pressure_z_m: 0.0,
+        }
+    }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Entity {
     pub id: EntityId,
@@ -145,6 +262,20 @@ pub struct Entity {
     pub proper_time: f64,
     #[serde(default)]
     pub tags: BTreeMap<String, String>,
+    /// Normative staged activation plan, when present (old packages/scenarios leave this None).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stage_plan: Option<Vec<StageDef>>,
+    #[serde(default)]
+    pub stage_runtime: StageRuntimeState,
+    /// Per-engine runtime states keyed by part uid (uid 0 for legacy non-part engines).
+    #[serde(default)]
+    pub engine_states: BTreeMap<u32, EngineRuntimeState>,
+    /// Parachute deployment flags keyed by part uid.
+    #[serde(default)]
+    pub parachute_states: BTreeMap<u32, bool>,
+    /// Flight-control runtime state; Some only when the new flight_control domain is enabled.
+    #[serde(default)]
+    pub flight_control: Option<FlightControlRuntimeState>,
 }
 
 impl Entity {
@@ -166,6 +297,11 @@ impl Entity {
             spawn_tick: 0,
             proper_time: 0.0,
             tags: BTreeMap::new(),
+            stage_plan: None,
+            stage_runtime: StageRuntimeState::default(),
+            engine_states: BTreeMap::new(),
+            parachute_states: BTreeMap::new(),
+            flight_control: None,
         }
     }
 
@@ -199,42 +335,123 @@ impl Entity {
     }
 
     pub fn recompute_mass_from_resources(&mut self) -> f64 {
+        if self.assembly.is_some() {
+            self.refresh_assembly_mass_properties();
+            return self.body.mass;
+        }
         let m = self.body.dry_mass + self.resource_mass();
         self.body.set_total_mass(m);
         m
     }
 
-    /// Consume up to `requested` units of resource `kind`; returns the amount actually consumed.
-    /// Mirrors the consumption into per-part runtime state so structural splitting stays consistent.
-    pub fn consume_resource(&mut self, kind: &str, requested: f64) -> f64 {
-        if requested <= 0.0 {
+    /// Refresh total/part mass, COM-relative part positions and the full inertia tensor after
+    /// resource amounts changed in an assembly. No-op for point-like non-assembly entities.
+    pub fn refresh_assembly_mass_properties(&mut self) {
+        let Some(asm) = self.assembly.as_mut() else {
+            return;
+        };
+        asm.refresh_mass_properties();
+        let total_mass = asm.total_mass;
+        let dry_mass = asm.dry_mass;
+        let inertia = asm.inertia;
+        let total_resources = asm.total_resources.clone();
+        let engine_mount = asm
+            .parts
+            .iter()
+            .find(|p| p.engine.is_some())
+            .map(|p| p.pos_local);
+        self.body.mass = total_mass.max(1e-9);
+        self.body.dry_mass = dry_mass;
+        self.body.inertia = inertia;
+        self.body.inv_inertia = inertia
+            .inverse()
+            .unwrap_or_else(|| Mat3::from_diag(Vec3::splat(1.0)));
+        self.resources = total_resources;
+        if let Some(m) = engine_mount {
+            self.engine_mount = m;
+        }
+    }
+
+    /// Total amount of a resource across assembly parts (or entity resource for legacy entities).
+    pub fn available_resource(&self, kind: &str) -> f64 {
+        if let Some(asm) = &self.assembly {
+            asm.parts
+                .iter()
+                .filter_map(|p| p.resources.get(kind))
+                .map(|r| r.amount.max(0.0))
+                .sum()
+        } else {
+            self.resources
+                .get(kind)
+                .map(|r| r.amount.max(0.0))
+                .unwrap_or(0.0)
+        }
+    }
+
+    /// Consume up to `requested` units of a resource from assembly parts (deterministic uid order,
+    /// with an optional preferred part first). Only mutates part/total amounts; callers that need
+    /// updated mass properties should call `refresh_assembly_mass_properties` afterwards.
+    pub fn consume_resource_limited(
+        &mut self,
+        kind: &str,
+        requested: f64,
+        preferred_uid: Option<u32>,
+    ) -> f64 {
+        if requested <= 0.0 || !requested.is_finite() {
             return 0.0;
         }
-        let taken = match self.resources.get_mut(kind) {
-            Some(res) => {
-                let t = requested.min(res.amount.max(0.0));
-                res.amount -= t;
-                t
-            }
-            None => 0.0,
-        };
-        if taken > 0.0 {
-            if let Some(asm) = self.assembly.as_mut() {
-                let mut remaining = taken;
-                for part in asm.parts.iter_mut() {
-                    if remaining <= 0.0 {
-                        break;
-                    }
-                    if let Some(pr) = part.resources.get_mut(kind) {
-                        let t = remaining.min(pr.amount.max(0.0));
-                        pr.amount -= t;
-                        remaining -= t;
-                    }
+        let mut taken = 0.0;
+        if let Some(asm) = self.assembly.as_mut() {
+            let mut order: Vec<usize> = (0..asm.parts.len()).collect();
+            if let Some(pref) = preferred_uid {
+                if let Some(pos) = order.iter().position(|&i| asm.parts[i].uid == pref) {
+                    order.remove(pos);
+                    order.insert(0, pos);
                 }
             }
-            self.recompute_mass_from_resources();
+            let mut remaining = requested;
+            for idx in order {
+                if remaining <= 0.0 {
+                    break;
+                }
+                if let Some(r) = asm.parts[idx].resources.get_mut(kind) {
+                    let t = remaining.min(r.amount.max(0.0));
+                    r.amount -= t;
+                    remaining -= t;
+                    taken += t;
+                }
+            }
+            if taken > 0.0 {
+                if let Some(r) = self.resources.get_mut(kind) {
+                    r.amount = (r.amount - taken).max(0.0);
+                }
+            }
+        } else {
+            if let Some(r) = self.resources.get_mut(kind) {
+                let t = requested.min(r.amount.max(0.0));
+                r.amount -= t;
+                taken = t;
+            }
         }
         taken
+    }
+
+    /// Consume up to `requested` units of resource `kind`; returns the amount actually consumed.
+    /// Assembly consumption reduces per-part resources and refreshes mass distribution properties.
+    pub fn consume_resource(&mut self, kind: &str, requested: f64) -> f64 {
+        let taken = self.consume_resource_limited(kind, requested, None);
+        if taken > 0.0 {
+            if self.assembly.is_some() {
+                self.refresh_assembly_mass_properties();
+            } else {
+                self.recompute_mass_from_resources();
+            }
+        }
+        taken
+    }
+
+    pub fn parachute_deployed(&self, uid: u32) -> bool {
+        *self.parachute_states.get(&uid).unwrap_or(&false)
     }
 }
 

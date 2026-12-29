@@ -52,6 +52,7 @@ pub fn point_entity(name: &str, frame: &str, pos: Vec3, vel: Vec3, mass: f64) ->
         throttle: 0.0,
         tags: BTreeMap::new(),
         landed: false,
+        stage_plan: None,
     }
 }
 
@@ -187,6 +188,7 @@ pub fn chem_engine(thrust: f64, isp: f64) -> EngineSpec {
         power_resource: "power".to_string(),
         thrust_dir_body: Vec3::X,
         metadata: BTreeMap::new(),
+        ..EngineSpec::default()
     }
 }
 
@@ -346,6 +348,7 @@ pub fn rocket_assembly_scenario() -> Scenario {
         throttle: 0.0,
         tags: BTreeMap::new(),
         landed: false,
+        stage_plan: None,
     };
     ent.tags.insert("contact_radius".to_string(), "2.0".to_string());
     Scenario {
@@ -472,6 +475,7 @@ pub fn memory_budget_scenario(n_entities: usize) -> Scenario {
             throttle: 0.0,
             tags: BTreeMap::new(),
             landed: false,
+            stage_plan: None,
         };
         e.tags.insert("area".to_string(), "0.5".to_string());
         entities.push(e);

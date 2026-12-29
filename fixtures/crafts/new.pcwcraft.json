@@ -25,9 +25,9 @@
     "com": [
       0.0,
       0.0,
-      -0.00308227
+      0.855992973
     ],
-    "contact_radius_m": 5.72354427,
+    "contact_radius_m": 4.864469027,
     "parts": [
       {
         "uid": 0,
@@ -59,7 +59,9 @@
         "source_ref": {
           "part_id": "0",
           "part_type": "CommandPod4"
-        }
+        },
+        "parent_node": null,
+        "attach_node": null
       },
       {
         "uid": 1,
@@ -84,14 +86,16 @@
           0.7,
           0.35
         ],
-        "fill": 1.0,
+        "fill": 0.0,
         "render": true,
         "crew": 0,
         "parent": 0,
         "source_ref": {
           "part_id": "1",
           "part_type": "Parachute1"
-        }
+        },
+        "parent_node": "top",
+        "attach_node": "bottom"
       },
       {
         "uid": 2,
@@ -123,7 +127,9 @@
         "source_ref": {
           "part_id": "2",
           "part_type": "Fuselage1"
-        }
+        },
+        "parent_node": "bottom",
+        "attach_node": "top"
       },
       {
         "uid": 3,
@@ -148,14 +154,16 @@
           1.8,
           2.9
         ],
-        "fill": 1.0,
+        "fill": 0.0,
         "render": true,
         "crew": 0,
         "parent": 2,
         "source_ref": {
           "part_id": "3",
           "part_type": "RocketEngine1"
-        }
+        },
+        "parent_node": "bottom",
+        "attach_node": "top"
       },
       {
         "uid": 4,
@@ -180,14 +188,46 @@
           0.4,
           0.9
         ],
-        "fill": 1.0,
+        "fill": 0.0,
         "render": false,
         "crew": 1,
         "parent": 0,
         "source_ref": {
           "part_id": "4",
           "part_type": "Eva"
-        }
+        },
+        "parent_node": "interior",
+        "attach_node": "mount"
+      }
+    ],
+    "connections": [
+      {
+        "parent_uid": 0,
+        "parent_node": "top",
+        "child_uid": 1,
+        "child_node": "bottom",
+        "type": "stack"
+      },
+      {
+        "parent_uid": 0,
+        "parent_node": "bottom",
+        "child_uid": 2,
+        "child_node": "top",
+        "type": "stack"
+      },
+      {
+        "parent_uid": 2,
+        "parent_node": "bottom",
+        "child_uid": 3,
+        "child_node": "top",
+        "type": "stack"
+      },
+      {
+        "parent_uid": 0,
+        "parent_node": "interior",
+        "child_uid": 4,
+        "child_node": "mount",
+        "type": "interior"
       }
     ],
     "stages": [
@@ -206,10 +246,9 @@
     ],
     "warnings": [
       "multi_body_merged: 3 source rigid bodies merged into one PCW vessel (bodies: 1, 2, 3)",
-      "parachute_passive: parachute canister contributes mass and visual only; parachute deployment physics is not simulated",
-      "crew_member_passive: crew members carry mass with render=false; no EVA/crew simulation",
-      "engine_performance_estimated: native engine_chem_m2 calibrated at 156000 N / 253 s for benchmark TWR 1.2-1.5 (see docs/JNO_BRIDGE.md)",
-      "staging_not_simulated: activation stages preserved in craft.stages for data/future use; current core does not simulate staging/decoupling"
+      "crew_member_passive: crew members carry native 80 kg mass with render=false; no EVA/crew simulation",
+      "external_xml_bridge: external XML provides topology/positions/visual-bounds/fill/activationStage only; mass, dry mass, propellant and propulsion/nozzle/parachute parameters use PCW native PartDef nominal values (engine_chem_m2: 130 kN vacuum / 290 s kerolox / nozzle area ratio 8 / exit radius 0.17 m)",
+      "stage_plan_generated: 2 stage(s) derived from activationStage; ignite/shutdown/parachute deploy are simulated by the core stage state machine"
     ],
     "source_meta": {
       "adapter": "jno-xml@1",
@@ -312,9 +351,47 @@
         }
       ],
       "benchmark_layout": true,
+      "parameter_source": "native PCW PartDef nominal values (pcw-core PartCatalog / offline reference mirror); external XML provides topology, positions, visual bounds, fill and activationStage only",
+      "xml_mass_ignored": true,
+      "stage_plan_generated": true,
       "raw_xml": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<Craft name=\"New\" parent=\"\" initialBoundsMin=\"-1.003338,-5.720462,-1.003338\" initialBoundsMax=\"1.003338,4.251756,1.003338\" price=\"2024638\" xmlVersion=\"14\" suppressCraftConfigWarnings=\"false\" activeCommandPod=\"0\" localCenterOfMass=\"0,-2.969288,0\">\n   <Assembly>\n      <Parts>\n         <Part id=\"0\" partType=\"CommandPod4\" position=\"0,2.969288,0\" rotation=\"0,0,0\" rootPart=\"true\" commandPodId=\"0\" materials=\"0,1,19,3,4\">\n            <Drag drag=\"1.77297,1.767421,0.7725416,0,1.807221,1.80743\" area=\"2.393059,2.393059,2.340088,0,2.429595,2.429595\" />\n            <Config centerOfMass=\"0,-0.125,0\" collisionDisconnectImpulse=\"2500\" collisionExplodeImpulse=\"3000\" heatShieldScale=\"0\" />\n            <CommandPod activationGroupNames=\",,,,,,,CommandPod.ActivationGroups.LandingGear,CommandPod.ActivationGroups.SolarPanels,CommandPod.ActivationGroups.RCS\" activationGroupStates=\"false,false,false,false,false,false,false,true,false,true\" pidPitch=\"10,0,25\" pidRoll=\"10,0,25\" pilotSeatRotation=\"270,0,0\" powerConsumption=\"60\" stageCalculationVersion=\"2\">\n               <Controls />\n            </CommandPod>\n            <Gyroscope power=\"97.65625\" maxAcceleration=\"1\" />\n            <FuelTank capacity=\"4872.65625\" fuel=\"4872.65625\" subPriority=\"27\" />\n            <CrewCompartment capacity=\"1\" />\n            <ScalablePod />\n         </Part>\n         <Part id=\"1\" partType=\"Parachute1\" position=\"0,3.759288,0\" rotation=\"0,0,0\" activationStage=\"1\" commandPodId=\"0\" materials=\"15,16,16,18,15\" parachuteStyle=\"ParachuteStripedVertical\">\n            <Drag drag=\"0.1948304,0.2011942,0.5207454,0,0.2011762,0.1948423\" area=\"0.3135942,0.3135942,0.765625,0,0.3135942,0.3135942\" />\n            <Config heatShieldScale=\"0\" />\n            <Parachute autocutASL=\"-0\" deploymentASL=\"5881.106\" inflationASL=\"1893.29309\" referenceDensity=\"1.2\" />\n         </Part>\n         <Part id=\"2\" partType=\"Fuselage1\" position=\"0,-0.3207068,0\" rotation=\"0,0,0\" commandPodId=\"0\" materials=\"0,4,4,0,0\">\n            <Drag drag=\"7.745168,7.745168,0,1.855347,7.746694,7.746694\" area=\"10.13149,10.13149,0,1.855347,10.13149,10.13149\" />\n            <Config heatShieldScale=\"0\" />\n            <Fuselage bottomScale=\"1,1\" clampDistances=\"-1,1,-1,1,-1,1,-1,1\" deadWeightPercentage=\"0\" deformations=\"0,0,0\" depthCurve=\"0\" offset=\"0,2.5,0\" topScale=\"1,1\" version=\"3\" />\n            <FuelTank capacity=\"8639.3798828125\" fuel=\"8639.3798828125\" subPriority=\"-5\" />\n         </Part>\n         <Part id=\"3\" partType=\"RocketEngine1\" position=\"0,-2.820701,0\" rotation=\"0,0,0\" name=\"Mage Engine\" activationStage=\"0\" commandPodId=\"0\" materials=\"0,1,2,3,4\" engineTypeTexture=\"RocketEngine_Type\" subTypeTexture=\"RocketEngine_SubType\" nozzleTexture=\"RocketEngine_Nozzle\">\n            <Drag drag=\"1.691763,1.718295,0,0.6000068,1.959215,1.974469\" area=\"2.332167,2.332167,0,1.250366,2.673163,2.673163\" />\n            <Config heatShieldScale=\"0\" supportsTransparency=\"false\" />\n            <RocketEngine version=\"2\" wattsPerFuelFlowOverride=\"-1\" heatTransferOverride=\"1\" smokeSpeedOverride=\"1\" smokeColor=\"Default\" mass=\"7.88880157\" nozzleThroatSize=\"0.85\" nozzleTypeId=\"Bravo\" price=\"1324556\" />\n            <InputController inputId=\"Throttle\" />\n         </Part>\n         <Part id=\"4\" partType=\"Eva\" position=\"0,2.969288,0\" rotation=\"0,0,0\" name=\"Drood\" commandPodId=\"0\" materials=\"15,16,17,18,19\">\n            <Drag drag=\"0,0,0,0,0,0\" area=\"0,0,0,0,0,0\" />\n            <Config heatShieldScale=\"0\" />\n            <CommandPod activationGroupNames=\",,,,,,,CommandPod.ActivationGroups.LandingGear,CommandPod.ActivationGroups.SolarPanels,CommandPod.ActivationGroups.RCS\" activationGroupStates=\"false,false,false,false,false,false,false,true,false,true\" pidPitch=\"10,0,0\" pidRoll=\"0.6,0,0\" pilotSeatRotation=\"0,0,0\" stageCalculationVersion=\"2\">\n               <Controls />\n            </CommandPod>\n            <Eva crewName=\"Unassigned\" />\n            <CameraVantage hideBase=\"false\" />\n            <FuelTank subPriority=\"-6\" />\n         </Part>\n      </Parts>\n      <Connections>\n         <Connection partA=\"1\" partB=\"0\" attachPointsA=\"0\" attachPointsB=\"1\">\n            <BodyJoint body=\"1\" connectedBody=\"2\" breakTorque=\"1E+07\" breakForce=\"0\" jointType=\"Normal\" position=\"0,3.948867,2.384186E-07\" connectedPosition=\"0,0,0\" axis=\"0,0,1\" secondaryAxis=\"0,1,0\" />\n         </Connection>\n         <Connection partA=\"2\" partB=\"0\" attachPointsA=\"2,4\" attachPointsB=\"0,2\" />\n         <Connection partA=\"3\" partB=\"2\" attachPointsA=\"0\" attachPointsB=\"1\" />\n         <Connection partA=\"4\" partB=\"0\" attachPointsA=\"0\" attachPointsB=\"3\">\n            <BodyJoint body=\"3\" connectedBody=\"1\" breakTorque=\"1E+07\" breakForce=\"0\" jointType=\"Normal\" position=\"0,0,0\" connectedPosition=\"0,3.158867,0\" axis=\"0,0,-1\" secondaryAxis=\"0,1,0\" />\n         </Connection>\n      </Connections>\n      <Collisions>\n         <Collision partA=\"0\" partB=\"1\" />\n      </Collisions>\n      <Bodies>\n         <Body id=\"1\" partIds=\"0,2,3\" mass=\"114.003891\" position=\"0,-0.1895791,0\" rotation=\"0,0,0\" centerOfMass=\"0,0,0\" />\n         <Body id=\"2\" partIds=\"1\" mass=\"4.46768761\" position=\"0,3.759288,2.384186E-07\" rotation=\"0,0,0\" centerOfMass=\"0,0,0\" />\n         <Body id=\"3\" partIds=\"4\" mass=\"1.16126\" position=\"-4.768372E-07,2.969288,2.384186E-07\" rotation=\"0,0,0\" centerOfMass=\"0,0,0\" />\n      </Bodies>\n   </Assembly>\n   <DesignerSettings />\n   <Themes />\n   <Symmetry />\n</Craft>",
-      "import_fingerprint": "d7c7785db9ff29efe1ecd72f7ff47c67faff93e96be44d17ab2e37c8477b379c"
-    }
+      "import_fingerprint": "d311af152295f879917c1ac980e6ae20ce29237bc2398d96b43523dde4d1ee4f"
+    },
+    "stage_plan": [
+      {
+        "index": 0,
+        "name": "第一级",
+        "actions": [
+          {
+            "type": "ignite_engines",
+            "parts": [
+              3
+            ],
+            "label": "点火 主发动机"
+          }
+        ]
+      },
+      {
+        "index": 1,
+        "name": "第二级",
+        "actions": [
+          {
+            "type": "shutdown_engines",
+            "parts": [
+              3
+            ],
+            "label": "关机 主发动机"
+          },
+          {
+            "type": "deploy_parachute",
+            "parts": [
+              1
+            ],
+            "label": "展开降落伞"
+          }
+        ]
+      }
+    ]
   },
   "scenario": {
     "name": "new_benchmark",
@@ -352,15 +429,54 @@
           "y": 0.0,
           "z": 0.0
         },
-        "rotation_rate": 7.2921159e-05
+        "rotation_rate": 0.0
       }
     ],
     "domains": {
+      "atmosphere": {
+        "body": "Earth",
+        "rho0": 1.225,
+        "scale_height": 8500.0,
+        "top_altitude": 200000.0,
+        "cd": 0.0,
+        "cl": 0.0,
+        "area": 1.0,
+        "sea_level_pressure_pa": 101325.0,
+        "aero_model": "full",
+        "aero_damping_coeff": 0.55
+      },
+      "flight_control": {
+        "enabled": true,
+        "allow_ground_rotation": false,
+        "natural_frequency_rad_s": 2.2,
+        "damping_ratio": 0.9,
+        "max_target_rate_deg_s": 15.0,
+        "attitude_error_limit_deg": 30.0,
+        "max_desired_angular_rate_deg_s": 45.0,
+        "tvc_max_gimbal_angle_deg": 8.0,
+        "tvc_max_gimbal_rate_deg_s": 20.0,
+        "tvc_actuator_time_constant_s": 0.08,
+        "tvc_min_thrust_fraction": 0.03,
+        "rcs_torque_nm": {
+          "x": 12000.0,
+          "y": 12000.0,
+          "z": 4000.0
+        },
+        "rcs_response_time_s": 0.08,
+        "integral_time_constant_s": 2.0,
+        "integral_limit_rad_s": 0.8,
+        "step_ticks": 1
+      },
       "ground": {
         "body": "Earth",
+        "collision_model": "rigid_body",
         "friction_mu": 0.3,
+        "static_friction_mu": 0.3,
+        "dynamic_friction_mu": 0.24,
         "landed_speed_threshold": 5.0,
         "restitution": 0.0,
+        "contact_restitution": 0.05,
+        "clamp_capture_m": 0.01,
         "step_ticks": 1
       },
       "orbit": {
@@ -385,7 +501,7 @@
         "kind": "vessel",
         "frame": "Earth",
         "pos": {
-          "x": 6371005.72354427,
+          "x": 6371004.864469027,
           "y": 0.0,
           "z": 0.0
         },
@@ -419,19 +535,9 @@
             },
             "fill": 1.0,
             "parent": null,
-            "overrides": {
-              "dry_mass": 601.724646114,
-              "size": {
-                "x": 2.0,
-                "y": 2.0,
-                "z": 2.9
-              },
-              "resources": {
-                "propellant": {
-                  "capacity": 3410.859375
-                }
-              }
-            }
+            "uid": 0,
+            "parent_node": null,
+            "attach_node": null
           },
           {
             "def": "parachute_canister",
@@ -440,16 +546,11 @@
               "y": 0.0,
               "z": -3.754538
             },
-            "fill": 1.0,
+            "fill": 0.0,
             "parent": 0,
-            "overrides": {
-              "dry_mass": 446.768761,
-              "size": {
-                "x": 0.7,
-                "y": 0.7,
-                "z": 0.35
-              }
-            }
+            "uid": 1,
+            "parent_node": "top",
+            "attach_node": "bottom"
           },
           {
             "def": "fuel_tank_medium",
@@ -460,19 +561,9 @@
             },
             "fill": 1.0,
             "parent": 0,
-            "overrides": {
-              "dry_mass": 551.359003917,
-              "size": {
-                "x": 2.0,
-                "y": 2.0,
-                "z": 3.5
-              },
-              "resources": {
-                "propellant": {
-                  "capacity": 6047.565917969
-                }
-              }
-            }
+            "uid": 2,
+            "parent_node": "bottom",
+            "attach_node": "top"
           },
           {
             "def": "engine_chem_m2",
@@ -481,20 +572,11 @@
               "y": 0.0,
               "z": 4.270462
             },
-            "fill": 1.0,
+            "fill": 0.0,
             "parent": 2,
-            "overrides": {
-              "dry_mass": 788.880157,
-              "size": {
-                "x": 1.8,
-                "y": 1.8,
-                "z": 2.9
-              },
-              "engine": {
-                "thrust_vac": 156000.0,
-                "isp_vac": 253.0
-              }
-            }
+            "uid": 3,
+            "parent_node": "bottom",
+            "attach_node": "top"
           },
           {
             "def": "crew_member",
@@ -503,24 +585,54 @@
               "y": 0.0,
               "z": -2.129538
             },
-            "fill": 1.0,
+            "fill": 0.0,
             "parent": 0,
-            "overrides": {
-              "dry_mass": 116.126,
-              "size": {
-                "x": 0.4,
-                "y": 0.4,
-                "z": 0.9
-              }
-            }
+            "uid": 4,
+            "parent_node": "interior",
+            "attach_node": "mount"
           }
         ],
         "engine": null,
         "throttle": 0.0,
         "tags": {
-          "contact_radius": "5.72354427"
+          "contact_radius": "4.864469027"
         },
-        "landed": false
+        "landed": false,
+        "stage_plan": [
+          {
+            "index": 0,
+            "name": "第一级",
+            "actions": [
+              {
+                "type": "ignite_engines",
+                "parts": [
+                  3
+                ],
+                "label": "点火 主发动机"
+              }
+            ]
+          },
+          {
+            "index": 1,
+            "name": "第二级",
+            "actions": [
+              {
+                "type": "shutdown_engines",
+                "parts": [
+                  3
+                ],
+                "label": "关机 主发动机"
+              },
+              {
+                "type": "deploy_parachute",
+                "parts": [
+                  1
+                ],
+                "label": "展开降落伞"
+              }
+            ]
+          }
+        ]
       }
     ],
     "commands": []

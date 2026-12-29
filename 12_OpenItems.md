@@ -10,10 +10,11 @@
 - 协议向后兼容策略细节。
 - 插件进程隔离级别。
 - 开源/许可证/mod 需求。
-- 多发动机聚合语义与 `craft_analysis` 扩展（当前核心只驱动首台发动机）。
-- 分级/分离与多刚体/连接图进入物理域的接口与数据模型。
-- 零件旋转/挂点/程序化缩放进入刚体惯量与气动的边界。
-- `Eva`/`Parachute` 主动物理与乘员/伞降模型。
+- ~~多发动机聚合语义与 `craft_analysis` 扩展~~（v2 已实现：多发动机独立状态/推力求和/共享资源分摊/`Derived.engines[]`/逐级 `CraftAnalysis.stages[]`；多级独立质量分配仍待多刚体分离）。
+- 分级/分离与多刚体/连接图进入物理域的接口与数据模型（v2 已有 `stage_plan` 状态机与 `jettison` 显式降级；多刚体物理分离仍是下一轮最高优先项）。
+- 零件旋转/挂点/程序化缩放进入刚体惯量与气动的边界（v2 仅平移模型，旋转保留数据并行告警）。
+- `Eva`/`Parachute` 主动物理与乘员/伞降模型（v2 已实现伞阻力作用于质心与 deployed 状态；乘员活动/伞绳摆动/多体归属未做）。
+- RCS 推进剂消耗与反作用轮独立建模（v2 为无消耗等效力矩源）；地球自转/共转参考系统一（v2 编译场景 `rotation_rate=0` 简化）。
 
 ## 决策记录
 （AI 或人工偏离文档时在此记录：日期、决策、影响、替代方案）
@@ -58,4 +59,63 @@
 - **相机脚本**：在 `pcw_ui/render/camera.py` 上扩展脚本/时间线控制（关键帧、模式切换），脚本只驱动相机姿态，不接触物理与遥测。
 - **录制回放**：复用核心现有 `RecordStart/RecordStop/Replay` 协议命令与 `PCWRecording/1`；UI 仅提供录制/回放控制面板与状态展示，不实现独立物理回放。
 
+| 2026-12-28 | **v2 原生五件物理自洽参数（取代 v1 标定）**：`capsule_mk2` 干重 950 kg（仅 power 3.6 MJ 无质量资源、无推进剂）、`crew_member` 80 kg `render=false`、`parachute_canister` 65 kg + 60 m²/Cd 1.4、`fuel_tank_medium` 420 kg + 6400 kg `kerolox`、`engine_chem_m2` 560 kg / 130 kN / 290 s / `kerolox` / γ=1.2 / 面积比 8 / Pc=4.320826 MPa / `nozzle_exit_radius_m=0.17` / `design_altitude_m=2800` / 最小节流 0.4 / 摆管 ±8°；`__new__` 重编译为无 per-instance overrides（fills [1,0,1,0,0]，湿重 8475 kg、干重 2075 kg、推进剂 6400 kg），海平面推力 120800.50 N、海平面 Isp 269.48 s、TWR 1.4535（g0=9.80665）、真空 Δv 4001.86 m/s、满推力燃烧 140.01 s；`r_exit=0.17 m` 是唯一与 130 kN/290 s/TWR 1.45–1.55 同时自洽的连续近似（任务书建议 0.45–0.60 m 会导致海平面仅剩约 34 kN，无法起飞），在目录/协议/向 UI 真实暴露且不写死 0.55 | 满足物理自洽且不改核心 g0/验证阈值；基准 30 s 高度 1833.30 m、速度 108.45 m/s、质量 7108.08 kg、47 项检查全 PASS；`reports/core/benchmark.md` 与 `engine_nozzle.md` 可追溯；`CraftAnalysis`/`Derived` 共用 `domain/propulsion.rs` 同一喷口函数 | 使用 r=0.45–0.60 m 并接受 TWR≈0.4 无法起飞（违反验收）；放大推力/改重力/关闭喷口损失（伪造物理，禁止） |
+| 2026-12-28 | **v2 多发动机 + Stage 状态机 + 降落伞**：一个载具任意多 `engine` 独立 state/active/摆角/thrust/mdot，共享资源按各 mdot 分摊扣减；有 `stage_plan` 时发动机初始 inactive 且需 `activate_next_stage` 顺序执行 ignite/shutdown/deploy，`jettison` 预留为 `StageActionSkipped`（`skipped_actions+1`，绝不伪造分离）；计划完成后重复调用 `changed:false,completed:true` 不发事件；无计划旧场景 `activate_next_stage` 为 legacy no-op；伞 `F_d=0.5ρv²CdA` 作用于 COM（本轮不建模伞绳/摆动/多刚体归属），落地保持 deployed，重置恢复；`StageActivated/EngineIgnition/EngineCutoff/ParachuteDeployed/StagePlanCompleted/StageActionSkipped` 全部纳入录制/回放/事件哈希 | 满足 §5/§7 与 Stage 0/1 验收；实测 Stage0 点火离台、Stage1 关机+开伞 1 s 垂速由 94.18 降至 52.52 m/s；Stage 执行后在命令返回前刷新 `Derived`/诊断，UI 无需额外 tick | 立即实现多刚体分离（超出 v2 范围且需结构/连接图重构，列入下轮）；将 jettison no-op 伪装为成功分离（禁止） |
+| 2026-12-28 | **v2 飞控与气动（新模型仅对 `flight_control`/`aero_model="full"` 场景启用）**：PD+I（`Kp=I·ωn²`、`Kd=2ζωnI`、τ_des=Kp·e+Ki∫e−Kd·ω，误差先限幅 30°、地面锁定/饱和/误差超限不积分）由 TVC（逐发 max ±8°/20°/s/0.08 s、按推力权限分配、归零推力无权限）+ RCS（`{12000,12000,4000} N·m`、0.08 s、三轴饱和标志）执行；刚体 `Iω̇+ω×(Iω)=τ`，惯量按当前质量/资源分布更新；气动按逐件几何 CP/参考面积/法向力/轴向阻力在 CP 施加力矩并加随动压阻尼，真空趋零；`Earth_FRAME.rotation_rate` 在编译场景置 0 以兼容旧地面/大气状态速度语义，避免 `aero_model=full` 发射台假相对风（~464 m/s 与 ~381 m/s² 假横载） | 5 km 目标 az90/el60 40 s 实测误差 30°限幅初值→T+30s 0.67°→T+40s 0.93°，max gimbal 6.12°，gimbal sat 7/800 tick、rcs sat 6/800 tick，攻角 -14°→+9°，CP z 0.907→1.039 m，气动力矩由 TVC 对消；无积分 PD 曾漂移到 +14° 所以加入两组 config 字段（`integral_time_constant_s=2.0`、`integral_limit_rad_s=0.8`，serde 默认、可省略，已在 06 记录）；双发对称测试推力求和/共享资源/反对称摆管 yaw 力偶均通过 | 改物理常数/关闭气动力矩/硬编码配平（禁止）；用完整旋转地球共转帧统一（需同时重构 ground/atmosphere/状态速度，超出本轮，列入下轮） |
+| 2026-12-28 | **v2 多级分析规则与喷口可观察量约定**：无多刚体分离时，`CraftAnalysis.stages[]` 全部推进剂/推力/Isp/TWR/Δv/burn_time 归最早点火级，后续级 propellant=0/engine_count=0/性能 0、质量用整箭干重/湿重；`twr_sea_level` 用 g0=9.80665，`environment.surface_gravity_m_s2=μ/r²≈9.82025` 分别标注；`Derived.engines[].exit_velocity_m_s` 对喷嘴引擎是 `v_e=(F_vac−p_eAe)/mdot=2699.1587`，旧无喷嘴引擎退化为 `isp_vac·g0`；`thrust_n` 一律为环境压力下推力；`ambient_pressure_pa` 为 COM 处压力（发射台≈101267 Pa，超顶层=0.0 非 null）；`PartCatalog` 仅 5 原生件带只读 `property_schema`，`PartDef.nozzle_exit_radius_m` 顶层暴露 | UI 只需读取 `Derived`/`PartCatalog`/`CraftAnalysis` 即可区分过膨胀/设计/欠膨胀、渲染尾焰/摆角/伞，无需自行推导公式；避免旧 `isp*g0` 误导 UI 与报告 | 在不同模块各写一套喷嘴/环境公式（会分叉，禁止）；把 `exit_velocity` 定义成有效排气速度造成名称歧义（已在 06 明确区分） |
+
+### v2 已知限制与下一轮路线（明确未完成项）
+- **多刚体物理分离（最高优先）**：`jettison` 仅发 `StageActionSkipped` 并计数，不删除/不分离零件与实体；下一轮需在核心 `Assembly`/`Structure` 引入部件连接/分离器与
+  `Entity` 分裂（mass/inertia/resource/engine/parachute/stage_plan 随子装配迁移）、新事件（如 `StageSeparated`）、`source_meta.bodies` 映射、
+  分离冲量/碰撞/伞只跟随所属实体；须版本化扩展协议并保持当前单刚体行为兼容。
+- **多级质量/Δv 分配**：当前后续级不独立计算干重/推进剂/Δv；待物理分离落地后按级推进剂存量/耗尽顺序与结构质量重新定义（需明确同级多发动机/交叉供油规则）。
+- **RCS 推进剂与反作用轮**：当前 RCS/反作用轮为无推进剂消耗的等效力矩源（`rcs_torque_nm`），未区分冷气推进剂/飞轮饱和/充放电；后续增加 RCS 资源消耗、
+  最小脉冲宽度、飞轮角动量状态与饱和恢复。TVC 已按发动机推力权限与饱和工作。
+- **地球自转/共转参考系**：v2 编译场景 `rotation_rate=0.0` 为兼容旧 `ground/atmosphere` 把状态速度当地固零速的简化；下轮需统一
+  `v_atm = v_state − ω×r` 与地面共转语义，恢复真实地球自转且不引入发射台假风/假横载，并评估对轨道/再入/科氏项的影响与确定性哈希。
+- **气动近似**：逐件 CP/法向力/阻尼为线性/保守工程模型，未做跨声速/激波/分离/失速/尾翼遮挡/多体干扰；逐件 `PartDef` 气动字段仅原生五件与默认保守值，
+  其他零件按尺寸/role 估计；CP 随质量/姿态变化但未做燃料晃动。气动/飞控调参基于默认五件验证，极端构型可能权限不足，需后续自动裕度检查。
+- **降落伞细节**：一体质心阻力，未建伞绳/充气时间/摆动/伞舱局部力系；未来多刚体分离后伞归属子实体并可在伞舱位置施力。
+- **原生编辑器/参数化**：`PartPlacement` 旋转仅保留数据不参与惯量/气动；`overrides` 仅旧兼容；挂点/连接约束/程序化缩放/自定义网格/多推进剂种类/热-结构耦合仍在路线图。
+- **UI 对接说明**：UI 只读消费 `PartCatalog`（含 `property_schema`/`nozzle_exit_radius_m`）、`CraftAnalysis`、`Derived`（v2 字段）、`StagePlan` 与事件；
+  发送 `SetAttitudeTarget`/`SendInput`/`ActivateNextStage` 等合法命令；不得自行推导喷口压比/摆角/伞力/分级状态。`scenarios/new_benchmark.scenario.json`
+  已带 `flight_control` 与 `stage_plan`，旧三段式 `rocket_first_flight.json` 未启用新飞控/阶段计划保持旧行为。`pcw_ui/**` 与 UI 文档/报告本轮未修改。
+
 > 仍未决的开放项见上方“待定义”列表；其中协议兼容策略细节、精度阈值数值已有实现草案，但签核与最终数值仍待人工确认。
+> v1 决策记录（多发动机限制、JNO 质量/推力标定、旧五件参数）已被上方 v2 决策取代，保留作历史审计。
+---
+
+## v3 已知限制、取舍与下一轮路线（2026-12-29）
+
+### 实现取舍（已实测并记录）
+- **采样碰撞几何**：采用每零件 27 点采样接触而非解析凸体/连续碰撞检测（CCD）；20 Hz、dt=0.05 s 下
+  60 m/s 撞击穿透约 1.4–3 m 后才被位置修正拉回（首 tick 接触事件仍真实记录最大穿透/法向冲量，
+  随后残骸落稳 clearance=-0.002 m）。极高速度（>100 m/s）或极薄零件可能穿过采样点，下一轮可加
+  子步/连续碰撞或凸包 GJK。
+- **位置修正与 slop**：`position_correction_fraction=1.0`、`contact_slop_m=0.002` 为 20 Hz 重力步进下
+  避免穿透累计的选择（0.8/0.005 会稳态残留约 8 mm）；稳态实测 -0.002 m。`ground_clearance_m` 是采样点
+  真实最小间隙，旧 `clearance_m` 保留兼容公式在倾斜/残骸会显著为负，不用于接触判定。
+- **稳定支撑判定**：要求 ≥3 个同时接触采样点（`stable_min_contacts=3`）+ 线/角速度阈值持续 20 tick；
+  物理上两点支撑的细杆/双着陆腿可能无法报 `Landed`，后续可按支撑多边形/接触法向锥改进。
+- **结构载荷平滑窗口**：`structural_load_duration_s=0.03` 将接触 Δv 折算为载荷加速度
+  `Δv/max(dt,0.03)`；是数值冲量到关节载荷的显式工程假设（dt=0.05 有效 0.05 s），未改任何物理常数/
+  关节强度；更高时间分辨率或真实接触柔度模型留待后续。断裂阈值仍为 v2 关节 `break_force`。
+- **发射台压紧**：初始 tick 仅按 clearance≤0.01 m（≥-0.1 m）低速捕捉；偏置/倾斜超过阈值的场景走自由
+  接触。压紧释放按 `thrust_n > weight*1.02`，无推力上升斜率/夹具弹性。
+- **摆管几何**：`gimbal_pivot_local_m` 使用当前装配 COM 相对位置（燃料消耗会微移，实测1 tick 5.9e-5 m），
+  `Derived` 在零推力时返回静态几何（保留指令角字段但不体现偏转）；摆角限幅/速率仍由飞控实现。
+- **craft-serve**：`move_part` 子树位置按 identity 子旋转平移（非单位 rot 尚未支持）；`save` 在 Windows
+  为 `.tmp+remove_file+rename` 非严格原子替换；undo 深度 100；`open` 不保留未保存原文件的备份；
+  多根离散包新增 root 需显式 `replace_root:true`；`validation.errors` 目前始终空数组（错误通过 `ok:false`
+  与 error.code 返回）。
+- **JNO 桥接**：外部 JNO 层级常有非原生节点配对（如 truss 父件挂 crew）；`infer_connection_nodes` 精确
+  匹配失败后回退最佳可用节点，仅保证桥接可编译/可运行，不代表原生节点语义；长期仍以 `pcw.craft/1`
+  原生编辑器与目录节点为准。
+- **旧场景**：默认 legacy 地面/旧飞控语义保持不变；rigid 基准 30 s 高度 1835.42 m（v2 1833.30 m），
+  差异来自压紧释放 1 tick 离散延迟，未调物理常数。
+
+### 下一轮路线
+- 解析凸体/GJK 或连续碰撞检测；支撑多边形静稳定判定；接触柔度/真实结构载荷时长；
+  多天体/地形高度场与非球形天体；飞控 RCS 推进剂消耗与反作用轮独立建模；
+  `craft-serve` 非单位旋转移动、对称镜像/批量编辑、文件级原子保存与并发会话；
+  UI 端对接仅通过 `Derived`/`CraftAnalysis`/craft-serve JSON 契约验证。

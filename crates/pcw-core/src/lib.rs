@@ -10,9 +10,11 @@
 //! - `command`: Command Interface Layer, permissions, audit log
 //! - `sync`: multiplayer server-authoritative synchronisation
 //! - `simulation`: facade tying everything together
+#![recursion_limit = "512"]
 
 pub mod builder;
 pub mod command;
+pub mod craft_edit;
 pub mod derived;
 pub mod domain;
 pub mod event;
@@ -24,6 +26,7 @@ pub mod recorder;
 pub mod scenario;
 pub mod scheduler;
 pub mod simulation;
+pub mod stage;
 pub mod state;
 pub mod sync;
 pub mod world;

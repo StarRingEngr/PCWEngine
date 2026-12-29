@@ -389,6 +389,7 @@ mod tests {
                 throttle: 0.0,
                 tags: BTreeMap::new(),
                 landed: false,
+                stage_plan: None,
             }],
             ..Default::default()
         }

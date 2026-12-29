@@ -16,6 +16,11 @@ pub mod kinds {
     pub const ENGINE_CUTOFF: &str = "EngineCutoff";
     pub const PROPELLANT_DEPLETED: &str = "PropellantDepleted";
     pub const PROPULSION_NOT_DEFINED: &str = "PropulsionNotDefined";
+    pub const STAGE_ACTIVATED: &str = "StageActivated";
+    pub const STAGE_PLAN_COMPLETED: &str = "StagePlanCompleted";
+    pub const STAGE_ACTION_SKIPPED: &str = "StageActionSkipped";
+    pub const PARACHUTE_DEPLOYED: &str = "ParachuteDeployed";
+    pub const ATTITUDE_TARGET_REACHED: &str = "AttitudeTargetReached";
     pub const ATMOSPHERIC_HEATING: &str = "AtmosphericHeating";
     pub const OCEAN_ENTRY: &str = "OceanEntry";
     pub const OCEAN_EXIT: &str = "OceanExit";

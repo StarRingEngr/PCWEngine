@@ -396,6 +396,7 @@ fn ffre_engine_is_reserved_and_emits_single_warning() {
         power_resource: "power".to_string(),
         thrust_dir_body: Vec3::X,
         metadata: Default::default(),
+        ..EngineSpec::default()
     });
     sc.entities[0].throttle = 1.0;
     let mut sim = Simulation::new(&sc).unwrap();

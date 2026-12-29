@@ -73,7 +73,7 @@ def _cmd_scenario(args: argparse.Namespace) -> int:
 
 
 def _cmd_benchmark(args: argparse.Namespace) -> int:
-    from .benchmark import render_benchmark_markdown, run_benchmark
+    from .benchmark import render_benchmark_markdown, render_nozzle_markdown, run_benchmark
 
     result = run_benchmark(args.package, args.headless)
     out = Path(args.output)
@@ -83,6 +83,10 @@ def _cmd_benchmark(args: argparse.Namespace) -> int:
         md = Path(args.markdown)
         md.parent.mkdir(parents=True, exist_ok=True)
         md.write_text(render_benchmark_markdown(result), encoding="utf-8")
+    if getattr(args, "nozzle_markdown", None):
+        nz = Path(args.nozzle_markdown)
+        nz.parent.mkdir(parents=True, exist_ok=True)
+        nz.write_text(render_nozzle_markdown(result), encoding="utf-8")
     checks = result["checks"]
     failed = [k for k, v in checks.items() if not v]
     print(f"benchmark: 30s altitude={result['summary']['altitude_30s_m']:.1f} m, checks={'PASS' if not failed else 'FAIL ' + ','.join(failed)}")
@@ -127,6 +131,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--headless", default="target/release/pcw-headless.exe", help="pcw-headless executable path")
     p.add_argument("-o", "--output", required=True, help="benchmark JSON output path")
     p.add_argument("--markdown", default=None, help="optional benchmark Markdown output path")
+    p.add_argument("--nozzle-markdown", default=None, help="optional engine nozzle table Markdown output path")
     p.set_defaults(func=_cmd_benchmark)
     return parser
 

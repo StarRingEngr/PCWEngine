@@ -48,7 +48,10 @@ def test_cli_compile_validate_inspect_export_scenario_roundtrip(
     assert main(["inspect", str(pkg_path)]) == 0
     inspected = json.loads(capsys.readouterr().out)
     assert inspected["part_count"] == 5
-    assert inspected["wet_mass_kg"] == pytest.approx(11963.283861, abs=1e-3)
+    assert inspected["wet_mass_kg"] == pytest.approx(8475.0, abs=1e-6)
+    assert inspected["dry_mass_kg"] == pytest.approx(2075.0, abs=1e-6)
+    assert inspected["total_thrust_vac_n"] == pytest.approx(130000.0, abs=1e-6)
+    assert inspected["total_thrust_sl_n"] == pytest.approx(120800.497794, abs=1e-3)
     assert inspected["validation_errors"] == []
 
     xml_out = tmp_path / "roundtrip.xml"
@@ -179,13 +182,17 @@ def test_benchmark_end_to_end_when_release_headless_exists(
     failed = [name for name, ok in result["checks"].items() if not ok]
     assert failed == [], f"failed benchmark checks: {failed}"
     summary = result["summary"]
-    assert summary["wet_mass_kg"] >= 10000.0
-    assert summary["total_thrust_vac_n"] >= 105300.0
-    assert 1.2 <= summary["twr_sea_level"] <= 1.5
+    assert summary["wet_mass_kg"] >= 8400.0
+    assert summary["total_thrust_vac_n"] >= 120000.0
+    assert 1.4 <= summary["twr_sea_level"] <= 1.6
     assert summary["altitude_gain_m"] > 300.0
     assert summary["altitude_gain_m"] > 100.0
     assert summary["propellant_consumed_kg"] == pytest.approx(summary["expected_consumed_kg"], rel=0.02)
     assert summary["cutoff_vertical_speed_after_1s_m_s"] < summary["vertical_speed_30s_m_s"]
+    assert summary["stage1_vertical_speed_after_1s_m_s"] < 0.9 * summary["cutoff_vertical_speed_after_1s_m_s"]
+    assert len(result["nozzle_table"]) == 6
+    assert result["nozzle_table"][0]["thrust_n"] == pytest.approx(120800.497794, abs=1e-3)
+    assert result["nozzle_table"][-1]["thrust_n"] == pytest.approx(130000.0, abs=1e-6)
     md = render_benchmark_markdown(result)
     assert "基准实测报告" in md
     assert "1801" in md or "altitude" in md.lower() or "高度" in md

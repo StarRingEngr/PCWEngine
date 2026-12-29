@@ -148,6 +148,20 @@ pub enum Command {
         #[serde(default)]
         roll: Option<f64>,
     },
+    /// Activate the next stage of the vessel's normalized stage_plan (idempotent when complete).
+    ActivateNextStage {
+        entity: EntityId,
+    },
+    /// Set an attitude target in the entity-local ENU frame (only when flight_control is enabled).
+    SetAttitudeTarget {
+        entity: EntityId,
+        #[serde(default)]
+        frame: Option<String>,
+        azimuth_deg: f64,
+        elevation_deg: f64,
+        #[serde(default)]
+        roll_deg: Option<f64>,
+    },
     /// Direct physical state modification (requires StateModify, audited).
     SetState {
         entity: EntityId,
@@ -206,7 +220,9 @@ impl Command {
             | Command::SendInput { .. }
             | Command::RecordStart { .. }
             | Command::RecordStop
-            | Command::ScheduleEvent { .. } => Permission::Control,
+            | Command::ScheduleEvent { .. }
+            | Command::ActivateNextStage { .. }
+            | Command::SetAttitudeTarget { .. } => Permission::Control,
             Command::SetState { .. } | Command::Replay { .. } => Permission::StateModify,
             Command::LoadScenario { .. } | Command::Configure { .. } => Permission::Config,
             Command::GrantPermission { .. } => Permission::Config,
@@ -228,6 +244,8 @@ impl Command {
             Command::Replay { .. } => "replay",
             Command::GrantPermission { .. } => "grant_permission",
             Command::ScheduleEvent { .. } => "schedule_event",
+            Command::ActivateNextStage { .. } => "activate_next_stage",
+            Command::SetAttitudeTarget { .. } => "set_attitude_target",
         }
     }
 
@@ -299,6 +317,8 @@ pub enum Query {
     PartCatalog,
     /// Read-only vessel design analysis (mass budget, thrust, TWR, ideal delta-v).
     CraftAnalysis { entity: EntityId },
+    /// Read-only staged activation plan state for a vessel.
+    StagePlan { entity: EntityId },
 }
 
 impl Query {
@@ -318,6 +338,7 @@ impl Query {
             Query::Models => "models",
             Query::PartCatalog => "part_catalog",
             Query::CraftAnalysis { .. } => "craft_analysis",
+            Query::StagePlan { .. } => "stage_plan",
         }
     }
 }

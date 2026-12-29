@@ -123,6 +123,176 @@ pub fn derived_for(world: &World, id: EntityId) -> Result<Value, String> {
     let thrust_n = world.diag.thrust_n.get(&id).copied().unwrap_or(0.0);
     let mass_flow_kg_s = world.diag.mass_flow_kg_s.get(&id).copied().unwrap_or(0.0);
     let engine_active = world.diag.engine_active.get(&id).copied().unwrap_or(false);
+    let ambient_pressure_pa = world.ambient_pressure(e);
+
+    // Per-engine derived diagnostics (runtime values written by the propulsion step).
+    let mut engines_json: Vec<Value> = Vec::new();
+    let mut engine_list: Vec<(u32, Option<crate::domain::propulsion::EngineSpec>, Vec3, f64)> = Vec::new();
+    if let Some(asm) = &e.assembly {
+        for pe in &asm.parts {
+            if let Some(spec) = &pe.engine {
+                // Engine part center is the gimbal pivot (v2 physical convention); the nozzle
+                // exit sits half a part length along +Z from that pivot.
+                engine_list.push((pe.uid, Some(spec.clone()), pe.pos_local, pe.size.z.max(0.0) * 0.5));
+            }
+        }
+    }
+    if engine_list.is_empty() {
+        engine_list.push((
+            0,
+            e.engine.clone(),
+            e.engine_mount,
+            0.0,
+        ));
+    }
+    for (uid, spec, pivot_local, half_z) in &engine_list {
+        let rt = e.engine_states.get(uid);
+        let g0 = crate::domain::propulsion::STANDARD_GRAVITY;
+        let (active, throttle, thrust, mdot, pc, pe, ve, gp, gy, gs) = match rt {
+            Some(r) => {
+                let active = if e.stage_plan.is_some() {
+                    r.active
+                } else {
+                    r.producing_thrust
+                };
+                (
+                    active,
+                    r.last_throttle,
+                    r.last_thrust_n,
+                    r.last_mdot_kg_s,
+                    r.last_chamber_pressure_pa,
+                    r.last_exit_pressure_pa,
+                    if r.last_exit_velocity_m_s > 0.0 {
+                        r.last_exit_velocity_m_s
+                    } else {
+                        spec.as_ref()
+                            .map(|s| {
+                                if s.has_nozzle_model() {
+                                    s.full_throttle_exit_velocity_m_s(g0)
+                                } else {
+                                    s.isp_vac * g0
+                                }
+                            })
+                            .unwrap_or(0.0)
+                    },
+                    r.gimbal_pitch_deg,
+                    r.gimbal_yaw_deg,
+                    r.gimbal_saturated,
+                )
+            }
+            None => {
+                let ve = match spec {
+                    Some(s) => {
+                        if s.has_nozzle_model() {
+                            s.full_throttle_exit_velocity_m_s(g0)
+                        } else {
+                            s.isp_vac * g0
+                        }
+                    }
+                    None => 0.0,
+                };
+                (false, 0.0, 0.0, 0.0, 0.0, 0.0, ve, 0.0, 0.0, false)
+            }
+        };
+        let (area_ratio, exit_radius, design_alt, propellant_kind) = match spec {
+            Some(s) => (
+                s.nozzle_area_ratio,
+                s.nozzle_exit_radius_m,
+                s.design_altitude_m,
+                s.propellant_kind_label(),
+            ),
+            None => (0.0, 0.0, 0.0, "other".to_string()),
+        };
+        // Geometry fields report the zero-gimbal static pose whenever the engine is not
+        // producing thrust (unignited / cutoff), matching UI rest-pose expectations.
+        let geometry_gimbal = active && thrust > 0.0;
+        let (geom_p, geom_y) = if geometry_gimbal { (gp, gy) } else { (0.0, 0.0) };
+        let (thrust_dir_body, exhaust_dir_body, nozzle_exit_local_m) = match spec {
+            Some(s) => {
+                let d = crate::domain::propulsion::gimbal_dir(
+                    s,
+                    geom_p.to_radians(),
+                    geom_y.to_radians(),
+                );
+                let exit = *pivot_local
+                    + crate::domain::propulsion::gimbal_rotate_vec(
+                        geom_p.to_radians(),
+                        geom_y.to_radians(),
+                        Vec3::new(0.0, 0.0, *half_z),
+                    );
+                (d, d * -1.0, exit)
+            }
+            None => {
+                let d = crate::domain::propulsion::gimbal_rotate_vec(
+                    geom_p.to_radians(),
+                    geom_y.to_radians(),
+                    Vec3::new(0.0, 0.0, -1.0),
+                );
+                let exit = *pivot_local
+                    + crate::domain::propulsion::gimbal_rotate_vec(
+                        geom_p.to_radians(),
+                        geom_y.to_radians(),
+                        Vec3::new(0.0, 0.0, *half_z),
+                    );
+                (d, d * -1.0, exit)
+            }
+        };
+        engines_json.push(json!({
+            "uid": uid,
+            "active": active,
+            "throttle": throttle,
+            "thrust_n": thrust,
+            "mass_flow_kg_s": mdot,
+            "chamber_pressure_pa": pc,
+            "exit_pressure_pa": pe,
+            "ambient_pressure_pa": ambient_pressure_pa,
+            "area_ratio": area_ratio,
+            "exit_radius_m": exit_radius,
+            "exit_velocity_m_s": ve,
+            "design_altitude_m": design_alt,
+            "propellant_kind": propellant_kind,
+            "gimbal_pitch_deg": gp,
+            "gimbal_yaw_deg": gy,
+            "gimbal_saturated": gs,
+            "gimbal_pivot_local_m": pivot_local.to_array(),
+            "nozzle_exit_local_m": nozzle_exit_local_m.to_array(),
+            "exhaust_dir_body": exhaust_dir_body.to_array(),
+            "thrust_dir_body": thrust_dir_body.to_array(),
+        }));
+    }
+
+    let mut parachutes_json: Vec<Value> = Vec::new();
+    if let Some(asm) = &e.assembly {
+        for pe in &asm.parts {
+            if let Some(chute) = &pe.parachute {
+                let deployed = e.parachute_deployed(pe.uid);
+                let grounded = e.landed
+                    || e.tag_bool("in_ground_contact", false)
+                    || e.tag_bool("launch_clamp", false);
+                parachutes_json.push(json!({
+                    "uid": pe.uid,
+                    "deployed": deployed,
+                    "loaded": deployed && !grounded,
+                    "canopy_area_m2": chute.canopy_area_m2,
+                    "drag_coefficient": chute.drag_coefficient,
+                }));
+            }
+        }
+    }
+
+    let (attitude_target, attitude_error_deg, actuators) = match &e.flight_control {
+        Some(fc) => (
+            serde_json::to_value(&fc.target).unwrap_or(Value::Null),
+            json!(fc.attitude_error_deg),
+            json!({
+                "gimbal_pitch_deg": fc.gimbal_pitch_deg,
+                "gimbal_yaw_deg": fc.gimbal_yaw_deg,
+                "gimbal_saturated": fc.gimbal_saturated,
+                "rcs_saturated": fc.rcs_saturated,
+            }),
+        ),
+        None => (Value::Null, Value::Null, Value::Null),
+    };
     let thrust_to_weight = if e.body.mass > 0.0 && e.body.mass.is_finite() {
         thrust_n / (e.body.mass * crate::domain::propulsion::STANDARD_GRAVITY)
     } else {
@@ -146,12 +316,28 @@ pub fn derived_for(world: &World, id: EntityId) -> Result<Value, String> {
         "vertical_speed_m_s": vertical_speed,
         "horizontal_speed_m_s": horizontal_speed,
         "landed": e.landed,
+        "crashed": e.tag_bool("crashed", false),
+        "structure_failed": e.tag_bool("structure_failed", false),
+        "control_authority": !e.tag_bool("crashed", false) && !e.tag_bool("structure_failed", false),
+        "ground_contact": world.diag.ground_contact_count.get(&id).copied().unwrap_or(0) > 0
+            || e.tag_bool("in_ground_contact", false),
+        "ground_contact_count": world.diag.ground_contact_count.get(&id).copied().unwrap_or(0),
+        "ground_clearance_m": world.diag.ground_clearance_m.get(&id).copied(),
+        "launch_clamp": e.tag_bool("launch_clamp", false),
         "heat_flux_w_m2": world.diag.heat_flux.get(&id).copied().unwrap_or(0.0),
         "dynamic_pressure_pa": world.diag.dynamic_pressure.get(&id).copied().unwrap_or(0.0),
         "engine_active": engine_active,
         "thrust_n": thrust_n,
         "mass_flow_kg_s": mass_flow_kg_s,
         "thrust_to_weight": thrust_to_weight,
+        "current_stage": e.stage_runtime.current_stage,
+        "next_stage": e.stage_runtime.next_stage,
+        "ambient_pressure_pa": ambient_pressure_pa,
+        "attitude_target": attitude_target,
+        "attitude_error_deg": attitude_error_deg,
+        "actuators": actuators,
+        "engines": engines_json,
+        "parachutes": parachutes_json,
         "coordinate_time_s": coord,
         "proper_time_s": e.proper_time,
         "proper_time_rate": ratio,

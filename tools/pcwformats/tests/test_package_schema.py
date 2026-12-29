@@ -96,9 +96,17 @@ def test_fixture_scenario_alignment(fixture_craft_path: Path, fixture_scenario_p
         assert sp["parent"] == cp["parent"]
         assert sp["fill"] == pytest.approx(cp["fill"])
         assert set(sp["pos"]) == {"x", "y", "z"}
-        assert sp["overrides"]["dry_mass"] > 0
-        assert sp["overrides"]["size"] == {"x": cp["size"][0], "y": cp["size"][1], "z": cp["size"][2]}
+        assert "overrides" not in sp  # v2: native PartDef owns all physical parameters
         assert sp["pos"] == {"x": cp["pos"][0], "y": cp["pos"][1], "z": cp["pos"][2]}
+    assert ent["stage_plan"] == craft["stage_plan"]
+    assert [a["type"] for a in ent["stage_plan"][0]["actions"]] == ["ignite_engines"]
+    assert [a["type"] for a in ent["stage_plan"][1]["actions"]] == [
+        "shutdown_engines",
+        "deploy_parachute",
+    ]
+    assert "native PCW PartDef" in craft["source_meta"]["parameter_source"]
+    assert craft["source_meta"]["xml_mass_ignored"] is True
+    assert earth["rotation_rate"] == 0.0
 
 
 def test_fixture_mass_and_performance_summary(fixture_craft_path: Path) -> None:
@@ -106,19 +114,24 @@ def test_fixture_mass_and_performance_summary(fixture_craft_path: Path) -> None:
     s = inspect_package(pkg)
     assert s["validation_errors"] == []
     assert s["part_count"] == 5
-    assert s["wet_mass_kg"] == pytest.approx(11963.283861, abs=1e-3)
-    assert s["dry_mass_kg"] == pytest.approx(2504.858568, abs=1e-3)
-    assert s["propellant_kg"] == pytest.approx(9458.425293, abs=1e-3)
-    assert s["propellant_capacity_kg"] == pytest.approx(9458.425293, abs=1e-3)
+    assert s["wet_mass_kg"] == pytest.approx(8475.0, abs=1e-6)
+    assert s["dry_mass_kg"] == pytest.approx(2075.0, abs=1e-6)
+    assert s["propellant_kg"] == pytest.approx(6400.0, abs=1e-6)
+    assert s["propellant_capacity_kg"] == pytest.approx(6400.0, abs=1e-6)
     assert s["engine_count"] == 1
-    assert s["total_thrust_vac_n"] == pytest.approx(156000.0, abs=1e-6)
-    assert s["isp_vac_s"] == pytest.approx(253.0, abs=1e-6)
-    assert s["delta_v_vac_m_s"] == pytest.approx(3879.44535, abs=1e-2)
-    # Acceptance targets: wet >= 10 t, thrust >= 105.3 kN, TWR in 1.2-1.5.
-    assert s["wet_mass_kg"] >= 10000.0
-    assert s["total_thrust_vac_n"] >= 105300.0
-    assert 1.2 <= s["twr_sea_level"] <= 1.5
-    assert s["contact_radius_m"] == pytest.approx(5.72354427, abs=1e-6)
+    assert s["total_thrust_vac_n"] == pytest.approx(130000.0, abs=1e-6)
+    assert s["total_thrust_sl_n"] == pytest.approx(120800.497794, abs=1e-3)
+    assert s["isp_vac_s"] == pytest.approx(290.0, abs=1e-6)
+    assert s["isp_sl_s"] == pytest.approx(269.4780335, abs=1e-4)
+    assert s["twr_sea_level"] == pytest.approx(1.45347759, abs=1e-4)
+    assert s["delta_v_vac_m_s"] == pytest.approx(4001.861005, abs=1e-2)
+    # v2 acceptance targets: wet ~8.5 t, vac thrust ~130 kN, sea-level TWR in 1.4-1.6.
+    assert s["wet_mass_kg"] >= 8400.0
+    assert s["total_thrust_vac_n"] >= 120000.0
+    assert 1.4 <= s["twr_sea_level"] <= 1.6
+    assert s["contact_radius_m"] == pytest.approx(4.864469027, abs=1e-6)
+    assert s["stage_plan"][0]["actions"][0]["type"] == "ignite_engines"
+    assert s["stage_plan_warnings"] == []
 
 
 def test_offline_summary_matches_manifest(fixture_craft_path: Path) -> None:
@@ -148,15 +161,15 @@ def test_write_package_and_validate_errors(fixture_craft_path: Path, tmp_path: P
 
     bad = copy.deepcopy(pkg)
     bad["format"] = "pcw.craft/2"
-    bad["craft"]["parts"][1]["uid"] = 99
-    bad["craft"]["parts"][1]["parent"] = 3  # parent > uid
+    bad["craft"]["parts"][1]["uid"] = 0  # duplicate uid (v3 allows non-index uids, not duplicates)
+    bad["craft"]["parts"][1]["parent"] = -1
     bad["craft"]["parts"][0]["rot"] = [2.0, 0.0, 0.0, 0.0]
     bad["scenario"]["entities"][0]["tags"]["contact_radius"] = "99"
     errors = validate_package(bad)
     joined = "\n".join(errors)
     assert "format must be" in joined
-    assert "uid must equal its array index" in joined
-    assert "parent must be null or an integer" in joined
+    assert "duplicate" in joined
+    assert "parent must be null or a non-negative part uid" in joined
     assert "quaternion must be normalized" in joined
     assert "contact_radius must match" in joined
     with pytest.raises(PcwFormatError):
