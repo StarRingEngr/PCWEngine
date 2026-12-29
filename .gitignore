@@ -14,3 +14,13 @@ __pycache__/
 
 # Generated runtime caches / previews
 /pcw_ui/assets/cache/
+
+# Report images: local evidence only, never tracked (other report files stay tracked)
+/reports/**/*.png
+/reports/**/*.jpg
+/reports/**/*.jpeg
+/reports/**/*.webp
+/reports/**/*.bmp
+/reports/**/*.gif
+/reports/**/*.tif
+/reports/**/*.tiff
