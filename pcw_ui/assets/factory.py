@@ -1,4 +1,12 @@
-"""PCWEngine procedural asset factory: generated meshes / textures and their manifest."""
+"""PCWEngine procedural asset factory (v2): versioned mesh cache + textures.
+
+Runtime rendering no longer loads GLB files (the Qt Quick 3D runtime only reads its built-in
+primitives for us), but versioned GLB snapshots are still produced from the *same*
+interface-first primitive specs (``part_geometry.py``) for external tooling and for
+geometry review.  Cache keys embed :data:`part_geometry.GEOMETRY_VERSION` plus the exact
+manifest bounding size, so a geometry revision or a changed manifest sizing automatically
+invalidates stale cached meshes.
+"""
 
 from __future__ import annotations
 
@@ -7,83 +15,91 @@ import tempfile
 from pathlib import Path
 from typing import Any, Dict, Optional, Tuple
 
+from . import part_geometry as pg
+
 ASSET_DIR = Path(__file__).resolve().parent
 MESH_DIR = ASSET_DIR / "meshes"
 CACHE_DIR = ASSET_DIR / "cache"
 TEX_DIR = ASSET_DIR / "textures"
 
-# Canonical (wx, wz, h) sizes used for the committed meshes.  At runtime the real manifest
-# size is compared against these; a mismatching size is generated on demand into cache/.
+# Canonical manifest sizes (sx, sy, size_z) for the default fixture set.
 CANONICAL: Dict[str, Tuple[float, float, float]] = {
     "capsule_mk2": (2.0, 2.0, 2.9),
-    "fuel_tank_medium": (2.0, 2.0, 3.4),
-    "engine_chem_m2": (1.8, 1.8, 3.4),
-    "parachute_canister": (0.7, 0.7, 0.36),
-    "capsule_mk1": (2.5, 2.5, 3.0),
+    "fuel_tank_medium": (2.0, 2.0, 3.5),
+    "engine_chem_m2": (1.8, 1.8, 2.9),
+    "parachute_canister": (0.7, 0.7, 0.35),
+    "capsule_mk1": (1.2, 1.2, 1.9),
     "fuel_tank_small": (1.2, 1.2, 1.6),
     "engine_chem_m": (1.0, 1.0, 1.4),
 }
-
-SITE_ASSETS = ("launch_pad", "launch_tower", "terrain", "horizon_hills", "flame_core", "flame_outer")
+SITE_ASSETS: Tuple[str, ...] = ()
+REQUIRED_TEXTURES = ("day_sky.hdr", "grass.png", "concrete.png", "glow.png", "smoke_puff.png")
 
 
 def file_url(path: Path) -> str:
     return Path(path).resolve().as_uri()
 
 
-def _close(a: float, b: float, tol: float = 0.031) -> bool:
-    return abs(float(a) - float(b)) <= tol
+def cache_key(kind: str, size: Tuple[float, float, float], exit_radius_m: Optional[float] = None, role: str = "") -> str:
+    sx, sy, sz = (float(size[0]), float(size[1]), float(size[2]))
+    key = f"{kind}__{pg.GEOMETRY_VERSION}__{sx:.3f}x{sy:.3f}x{sz:.3f}"
+    if kind.startswith("engine") and exit_radius_m:
+        key += f"__re{float(exit_radius_m):.3f}"
+    if kind.startswith("generic") and role:
+        key += f"__{role}"
+    return "".join(ch if (ch.isalnum() or ch in "_-.") else "_" for ch in key)
 
 
-def canonical_mesh_path(kind: str, wx: float, wz: float, h: float) -> Optional[Path]:
-    canon = CANONICAL.get(kind)
-    if canon is None:
-        return None
-    if _close(canon[0], wx) and _close(canon[1], wz) and _close(canon[2], h):
-        p = MESH_DIR / f"{kind}.glb"
-        if p.is_file():
-            return p
-    return None
+def part_asset_path(kind: str, size: Tuple[float, float, float], exit_radius_m: Optional[float] = None, role: str = "", accent: str = "#8A97A8") -> Optional[Path]:
+    """GLB for the part: authored model when declared & valid, else the versioned procedural cache.
 
-
-def _safe_key(text: str) -> str:
-    return "".join(ch if (ch.isalnum() or ch in "_-.") else "_" for ch in text)
-
-
-def part_asset_path(kind: str, wx: float, wz: float, h: float, accent: str = "#7B8BA0") -> Optional[Path]:
-    """Return a GLB path matching the requested bounding box, generating it if needed."""
+    Authored models live in ``assets/models`` with a manifest and are validated on every
+    resolve (bbox / origin / axial planes / nozzle exit radius); an invalid authored model is
+    warned about once and the call falls back to the procedural geometry.  ``assets/cache`` is
+    derived and always regenerated from ``part_geometry`` when the geometry version or size
+    changes — never edit cache GLBs by hand.
+    """
     if not kind:
         return None
-    p = canonical_mesh_path(kind, wx, wz, h)
-    if p is not None:
-        return p
-    key = _safe_key(f"{kind}__{wx:.2f}x{wz:.2f}x{h:.2f}" + (f"__{accent.lstrip('#')}" if kind.startswith("generic_") else ""))
-    for folder in (CACHE_DIR, MESH_DIR):
+    try:
+        from . import authored  # local import: optional trimesh dependency
+
+        ap = authored.resolve(kind, size)
+        if ap is not None:
+            return ap
+    except Exception:
+        pass
+    key = cache_key(kind, size, exit_radius_m, role)
+    for folder in (CACHE_DIR, Path(tempfile.gettempdir()) / "pcw_ui_mesh_cache"):
         cand = folder / f"{key}.glb"
         if cand.is_file():
             return cand
-    # generate on demand
-    from . import builders
-    from .meshkit import write_glb
+    prims = pg.part_primitives(kind, size, role=role, accent=accent, exit_radius_m=exit_radius_m)
+    verts, faces = pg.tessellate(prims)
+    try:
+        import trimesh  # type: ignore
 
-    b, mats = builders.build_part(kind, wx, wz, h, accent)
-    for folder in (CACHE_DIR, Path(tempfile.gettempdir()) / "pcw_ui_mesh_cache"):
-        try:
-            folder.mkdir(parents=True, exist_ok=True)
-            out = write_glb(folder / f"{key}.glb", b, mats, name=key)
-            if folder == CACHE_DIR or True:
+        mesh = trimesh.Trimesh(vertices=verts, faces=faces, process=False)
+        for folder in (CACHE_DIR, Path(tempfile.gettempdir()) / "pcw_ui_mesh_cache"):
+            try:
+                folder.mkdir(parents=True, exist_ok=True)
+                out = folder / f"{key}.glb"
+                mesh.export(str(out))
                 return out
-        except OSError:
-            continue
-    # last resort: canonical asset (slightly wrong size but never blank)
-    canon = MESH_DIR / f"{kind}.glb"
-    if kind.startswith("generic_"):
-        canon = MESH_DIR / "generic_box.glb"
-    return canon if canon.is_file() else None
+            except OSError:
+                continue
+    except Exception:
+        pass
+    return None
 
 
-def adapter_asset_path(wx: float, wz: float, h: float) -> Optional[Path]:
-    return part_asset_path("adapter_ring", wx, wz, h)
+def adapter_asset_path(width: float, depth: float, height: float) -> Optional[Path]:
+    """Decorative filler mesh for legacy documents whose stacked parts leave a visible gap.
+
+    v2 native craft interfaces are exact (zero gap), so this path is only reachable for
+    legacy/imported documents; ``width/depth/height`` are the ring's outer extents in metres.
+    """
+    return part_asset_path("adapter_ring", (width, depth, height), role="structure")
 
 
 def site_asset_path(name: str) -> Path:
@@ -95,26 +111,23 @@ def texture_path(name: str) -> Path:
 
 
 def assets_ready() -> bool:
-    if not (TEX_DIR / "day_sky.hdr").is_file():
-        return False
-    for n in SITE_ASSETS:
-        if not site_asset_path(n).is_file():
-            return False
-    for kind in CANONICAL:
-        if not (MESH_DIR / f"{kind}.glb").is_file():
-            return False
-    return True
+    return all((TEX_DIR / n).is_file() for n in REQUIRED_TEXTURES)
 
 
 def ensure_assets() -> Dict[str, Any]:
-    """Generate missing assets (first run / fresh checkout).  Returns the manifest."""
-    if assets_ready():
-        manifest_path = ASSET_DIR / "manifest.json"
-        if manifest_path.is_file():
-            try:
-                return json.loads(manifest_path.read_text(encoding="utf-8"))
-            except Exception:
-                pass
+    """Make sure procedural textures exist; returns the manifest dict."""
+    manifest_path = ASSET_DIR / "manifest.json"
+    if not assets_ready():
+        from .generate_assets import generate_all
+
+        return generate_all(force=False)
+    if manifest_path.is_file():
+        try:
+            m = json.loads(manifest_path.read_text(encoding="utf-8"))
+            if int(m.get("geometry_version", 0)) == 2 or str(m.get("geometry_version")) == pg.GEOMETRY_VERSION:
+                return m
+        except Exception:
+            pass
     from .generate_assets import generate_all
 
     return generate_all(force=False)

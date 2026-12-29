@@ -1,420 +1,422 @@
-# PCWEngine 3D 界面与交互设计规范（UI Design Language & Architecture）
+# PCWEngine 界面与交互设计规范 v3（UI Design Language & Architecture）
 
-> 状态：v1.1（2026-12-28，已实现并验收）· 负责人：UI / 3D 表现与交互 · 范围：`pcw_ui/**`、`docs/UI_DESIGN.md`、`reports/ui_redesign/**`
->
-> 本文档是 `pcw_ui` 的设计依据；v1.0 的设计语言与 tokens 保持不变。运行时 3D 几何、后处理与尾焰/烟尘的最终实现形态见 **§9 实现落地与设计对照**（凡与 §4 描述有差异处以 §9 为准）。验收证据：`reports/ui_redesign/**`。
+> 适用范围：`pcw_ui/**` 与 `docs/UI_DESIGN.md`。本规范对应任务书
+> `agent_docs/04_ui_layer_v3.md`；与 v2 文档冲突处以 v3 实现与本文为准。
+> 只读参考核心协议：`agent_docs/03_core_engine_v3.md` §3–§4。本文不修改核心/格式/夹具/场景。
 
----
+## 1. v3 目标与 v2 → v3 变更
 
-## 1. 设计目标与原则
-
-**一句话定位**：白天的混凝土地面发射场，一枚可信材质的运载火箭，被一层洁净、克制、会呼吸的玻璃仪表层托住——这是 PCWEngine 自己的产品视觉，而不是任何现成游戏或调试工具的影子。
-
-设计原则：
-
-1. **产品感优先于“信息堆叠”**：主界面只回答三个问题——我在看什么（载具/零件）、现在发生了什么（飞行状态/遥测）、下一步能做什么（点火/节流/重置）。其余信息收进 Tab、帮助弹层与事件时间线。
-2. **数据只说真话**：模型层只消费 `pcw.craft/1` 原生包与核心协议（`hello / part_catalog / craft_analysis / state / derived / events`）；3D 位置、尺寸、朝向来自 manifest，质量/推进剂/推力/推重比/高度来自核心快照；UI 不解析 XML、不算物理、不伪造遥测。
-3. **身份是 `uid`**：一切选择、悬停、高亮、列表项、信息卡、3D 节点都用零件实例 `uid`（= `scenario.entities[0].parts` 下标 = `craft.parts[].uid`），同 `def` 多实例天然可区分。
-4. **可替换的 UI 层**：`model/`（纯 Python，无 Qt）→ `render/SceneView` 抽象 → `ui/`（Qt 控制器 / 视图模型）→ `qml/`（QtQuick3D + QtQuick 表现层）。任何一层都可被整体替换，边界见第 8 节。
-5. **白天、通透、可信材质**：天空/雾/AO/色调管理齐备；模型运行时由参数化图元形状表（`render/primitives.py`）数据驱动生成 PBR 分层（漆面、金属、隔热玻璃、铜质管路、耐热合金喷管）；尾焰为三层无光锥叠加的白热羽流，地烟为确定性程序化烟团，均严格随核心 `state / derived`（`engine_active / thrust_n / clearance_m`）变化，熄火即灭。构建期程序化 GLB 资产仍保留在 `assets/meshes/**` 作为资产身份与可替换后端资源。
-6. **克制的动效**：180–240 ms ease-out 的面板/Tab/按钮过渡；数字变化短暂提亮；事件滑入；无跳变、无过度弹跳。
-
-### 1.1 旧版问题 → 新版对策（任务书第 2 节逐条）
-
-| # | 旧版问题 | 新版对策 | 验证 |
-|---|---|---|---|
-| 1 | 近黑底 + 细蓝描边 + 等宽字体 + 中英堆叠标题（遥测 TELEMETRY…） | 统一 `Theme` tokens：玻璃面板 `rgba(10,18,30,0.72)` + 顶部高光描边、`Microsoft YaHei UI` 中文主标签（14/12px）、大号数字 30–34px、英文仅作小号次级标签或技术参数名（如 `def`、`Isp`） | `01_prelaunch.png` `05_flight_hud.png` |
-| 2 | 左侧下半空、右侧大半空、底部长条一半空；火箭偏小被 HUD 挤压 | 两侧 300px 卡片贴边、内容自适应无大块死白：待发态左=摘要+零件列表、飞行态左=遥测大数字；右侧 Tab（部件/事件/提示）；底部紧凑悬浮坞 620×84；摄像机按“两侧面板之间可见区”计算距离，火箭占视口高 55–65% | 全部截图 + `07/08` 布局 |
-| 3 | 红锥+灰筒积木、直径断层、无倒角/贴花/粗糙度变化、发射台灰板黑棍 | 程序化 GLB 网格工厂（lathe/倒角/平滑法线），原生 `capsule_mk2 / fuel_tank_medium / engine_chem_m2 / parachute_canister` PBR 分层；相邻直径差生成过渡环；混凝土八边形发射台 + 黄黑警示边 + 导流槽 + 4 压紧夹具 + 格构塔架/平台/勤务臂/线缆 + 草地噪声贴图 + 远山/海面轮廓 | `01_prelaunch.png` |
-| 4 | 光照材质平、无 AO/阴影/Bloom/色调管理 | `ExtendedSceneEnvironment`：AO(SSAO)、Bloom/Glow、Tonemap(Filmic ACES)、FXAA、Vignette、ColorAdjustments；程序化白天 HDR 全景作为 `skyBox + lightProbe`（IBL 反射）；暖白太阳 DirectionalLight 软阴影 + 冷色天光补光 | `01/03/04` |
-| 5 | 尾焰是单个橙色圆锥，无粒子/烟/点光 | 分层尾焰：白热内核 + 琥珀外焰 + 青蓝马赫环（加法混合、噪声滚动）；Particles3D 地面烟尘/升空尾烟/离台扬尘环；发动机 PointLight；短促相机震动（可关）；均随 `flameLevel/thrust_n` 缩放、`engine_active=false` 即灭 | `03_ignition.png` `04_liftoff.png` + 测量 |
-| 6 | 以 `def_id` 为身份，无法区分同 def 多实例 | 全链路 `uid`：`CraftPart.uid → ScenePart.uid → PickPart.uid → RenderFrame.selected_uid/hovered_uid → bridge.selectedUid → QML 高亮/信息卡/列表` | `test_uid_identity.py` 合成双实例测试 |
-| 7 | 待发/飞行无模式区分；无 hover/pressed/disabled；快捷键长文案堆底部 | 五态状态机（待发/点火/升空/关机/复位）；所有控件自定义 hover/pressed/focus/disabled；快捷键收进 “?” 帮助弹层，主界面仅一次性提示 | `05_flight_hud.png` `06_help.png` |
-| 8 | 只加载内置旧场景 | 默认加载 `fixtures/crafts/new.pcwcraft.json`（缺失时回退旧场景）；`打开载具` 原生包优先；`导入外部存档（临时桥接）` 走 `tools/pcwformats.load_craft`；支持拖入 `.pcwcraft.json/.xml`；中文错误 toast | `--ui-smoke`、CLI 测试、导入摘要 |
-
----
-
-## 2. 设计 Tokens（`pcw_ui/qml/Theme.qml` 单例）
-
-QML 中禁止散落魔法颜色/尺寸；所有颜色、字号、圆角、间距、时长、缓动一律引用 `Theme.*`。
-
-### 2.1 颜色
-
-| Token | 值 | 用途 |
+| 主题 | v2 | v3 |
 |---|---|---|
-| `glass` | `rgba(10, 18, 30, 0.72)` | 主玻璃面板底 |
-| `glassElevated` | `rgba(9, 16, 27, 0.86)` | 弹层/帮助/Toast 悬浮底 |
-| `glassSunken` | `rgba(6, 12, 21, 0.55)` | 面板内嵌槽（滑杆轨道、列表项 hover） |
-| `stroke` | `rgba(255, 255, 255, 0.08)` | 1px 细描边 |
-| `strokeStrong` | `rgba(255, 255, 255, 0.16)` | hover / 弹层描边 |
-| `highlight` | `rgba(255, 255, 255, 0.14)` | 顶部内高光渐变起点 |
-| `accent` | `#4DA3FF` | 数据/选中/聚焦 |
-| `accentSoft` | `rgba(77, 163, 255, 0.16)` | 选中底、Tab 指示底 |
-| `accentBright` | `#7CC0FF` | 选中描边/图表亮部 |
-| `prop` | `#FF9A3D` | 推进/主操作（点火、节流填充） |
-| `propDeep` | `#FF7A2F` | 主操作渐变末端 |
-| `propSoft` | `rgba(255, 154, 61, 0.16)` | 推进态底 |
-| `success` | `#41D19A` | 在线、着陆、正常 |
-| `warning` | `#FFB547` | warnings、谨慎提示 |
-| `danger` | `#FF6B5E` | 错误、关机强调、警告边 |
-| `text` | `#F2F7FF` | 主文字 |
-| `textSecondary` | `#9FB3CC` | 次文字/标签 |
-| `textTertiary` | `#6F86A3` | 辅助说明/单位 |
-| `textDisabled` | `#54657C` | 禁用 |
-| `onProp` | `#FFF8F0` | 琥珀主按钮文字 |
-| `shadow` | `rgba(0, 0, 0, 0.38)` | 外层阴影 |
-| `scrim` | `rgba(4, 9, 16, 0.46)` | 帮助弹层背景遮罩 |
+| 应用结构 | 单进程双模式，共用 `ui/controller.py` 巨型控制器 | **彻底分离**：`pcw_ui.design` 与 `pcw_ui.flight` 两个独立入口、独立控制器、独立 QML 根（`qml_design/DesignRoot.qml` / `qml_flight/FlightRoot.qml`），旧 `ui/controller.py` 已删除 |
+| 视觉语言 | 圆角玻璃面板、PillButton | **全直角极简**：`Theme.radius = 0`，无 PillButton/GlassPanel；通用 `FloatingPanel`（拖动/折叠/隐藏/吸附/缩放/置顶/布局持久化） |
+| 飞行相机 | 跟随 + 动态俯仰、pan、focus_lift | **craft 固定渲染坐标**：飞行模式 `locked` 相机，无 pan/lift/shake；首飞 600 帧质心锚点误差 0.0 px（独立复核 ≤1.14e-13 px） |
+| 姿态双环 | 蓝环 billboard 屏幕片 | **真实 3D 竖直圆环**：随橙环方位绕世界 Up 同步旋转，透视投影，无 billboard；真实鼠标拖拽写回核心 `attitude_target` |
+| 喷管/尾焰 | 与机体同节点、整段喷管 | 拆分**固定安装节点 + 万向节节点**，优先消费核心 v3 `gimbal_pivot/nozzle_exit/thrust_dir/quat`，尾焰挂接万向节出口并随摆管偏转 |
+| 模型资产 | 全部代码生成 | 参数化继续程序化；重点零件支持 **authored GLB + manifest.json + geometry_check**；新增 18 件三视角预览图册 |
+| 输入 | 部分键位可改、重复触发风险 | `InputState`/`InputMap`/`UiSettings` v3：Space 只绑定 `next_stage`、忽略自动重复、失焦清键防卡键、浮窗不抢焦点、飞行/设计两套独立可改键表、冲突提示 |
+| 设计器编辑 | 本地直接改 JSON | 只经核心 **`craft-serve`** 服务增删/移动/属性编辑/Stage 编辑/撤销重做/保存；服务未就绪明确禁用并说明原因；JNO 导入走 `tools.pcwformats` 编译后再由核心打开 |
 
-角色色（零件圆点/图标/高亮分类）：`roleCommand #4DA3FF`、`roleTank #41D19A`、`roleEngine #FF9A3D`、`roleParachute #FFC65C`、`roleCrew #C792FF`、`roleStructure #9FB3CC`、`roleUnknown #7B8BA0`。
-
-### 2.2 字体
-
-| Token | 值 |
-|---|---|
-| `fontFamily` | `Microsoft YaHei UI`（回退 `Segoe UI`） |
-| `fontNumeric` | `Segoe UI`（大数字/时间码；开启 `tnum` 特性保持等宽对齐） |
-| `fsCaption` 12 / `fsLabel` 13 / `fsBody` 14 / `fsSubtitle` 16 / `fsTitle` 20 / `fsMetric` 30 / `fsHero` 34 | px |
-| 字重 | Regular 400 / Medium 500 / DemiBold 600 / Bold 700 |
-
-规则：中文为主；英文只出现在小号次级来源标签（`来源：外部导入 · JNO XML`）、技术参数名（`def`、`Isp`、`Δv`、`TWR`）与快捷键键帽中。
-
-### 2.3 间距、圆角、阴影、层级
-
-- 间距：`sp1 4` / `sp2 8` / `sp3 12` / `sp4 16` / `sp5 24` / `sp6 32`。
-- 圆角：`rSm 8`（键帽/小元素）、`rMd 12`（列表项/按钮）、`rLg 16`（面板）、`rXl 22`（底部坞）、`rPill 999`。
-- 阴影（双层）：外阴影 `rgba(0,0,0,0.38)`、y 偏移 10、模糊 28（QML `MultiEffect` 或淡出矩形近似）；内高光 = 顶部 1px `rgba(255,255,255,0.14)` → 透明 40px 渐变 + 1px `stroke` 描边。
-- 面板内部分区用 `stroke` 细线或 12px 间距，不使用多种线框颜色。
-- Z 层级：3D 场景 0 → 2D HUD 10 → 顶部栏/面板 20 → 底部坞 30 → Toast 60 → 帮助弹层 80 → 拖放遮罩 90 → 加载帘 95。
-
-### 2.4 动效
-
-| Token | 值 |
-|---|---|
-| `durFast` 140 ms / `durBase` 200 ms / `durSlow 260` ms | |
-| `easeOut` | `Easing.OutCubic`（数值 `cubic-bezier(0.2, 0, 0, 1)`） |
-| `easeInOut` | `Easing.InOutCubic` |
-| 面板切换 | 透明度 + 12px 位移交叉淡入，200 ms |
-| 按钮 hover/pressed | 背景/亮度 140 ms；按下缩放 0.97（140 ms） |
-| 数字变化 | 值变化时数值颜色短暂变为 accentBright（260 ms 后回落） |
-| 事件滑入 | 新事件透明度 0→1、x +10→0，200 ms；列表自动滚动到底 |
-| 尾焰/烟雾 | 纯渲染层逐帧驱动，无 QML 绑定重排 |
-
----
-
-## 3. 布局与线框
-
-### 3.1 1600×1000 参考布局（待发态）
+## 2. 架构与可替换边界
 
 ```
-┌──────────────────────────────────────────────────────────────────────────────┐
-│ [◆ PCW] New  [原生载具]   [打开载具] [导入外部存档⌄]      ● 待命 · 待发   [1×|2×|5×|10×|50×] [⏸] [⟲] [?] │  ← 顶栏 y=14 h=56，玻璃胶囊
-├───────────────────┬──────────────────────────────────────┬───────────────────┤
-│ 载具概览           │                                      │ [部件] [事件]      │ ← 右卡 y=86 h=890
-│  3,060 kg  1,140 kg  2.00 │         ☀ 白天天空 / 发射场 / 火箭          │  ① 选中详情 / 引导 │
-│  总质量   推进剂   推重比  │        （低机位 3/4 英雄视角，占高 58%）     │  · 名称 + def 小字 │
-│  推力·引擎·Δv              │                                      │  · 质量/推进剂条  │
-│ ────────────────          │                                      │  · 推力/Isp       │
-│ 零件 (5)                  │                                      │  · 来源小字        │
-│ ● 伞舱            12 kg   │                                      │  Warnings 列表     │
-│ ● 指令舱 Mk2   3,240 kg   │                                      │                   │
-│ ● 储罐·中     1,980 kg    │                                      │                   │
-│ ● 化学发动机 M2 420 kg    │                                      │                   │
-│ ● 乘员           80 kg    │                                      │                   │
-│                           │        ╭─────────────────────────╮    │                   │
-│                           │        │ [🔥 点火发射] ━━━━━━ 0% │    │                   │
-└───────────────────┴────────┴────────╰─────────────────────────╯────┴───────────────────┘
-   左卡 x=24 y=86 w=300            悬浮坞居中 w=620 h=84 y=894       右卡 x=1276 y=86 w=300
+pcw_ui/
+  design/    __main__.py · controller.py (DesignController) · craft_client.py (CraftServeClient/fetch_catalog/run_pcwformats_import)
+  flight/    __main__.py · controller.py (FlightController)
+  engine/    client.py (JSONL 客户端) · driver.py (EngineDriver 线程/时间尺度/指令队列) · types.py · locate.py
+  model/     package.py (只读 pcw.craft/1) · catalog.py · document.py · assembly.py
+  render/    timeline.py (RenderClock/PoseTimeline) · camera.py (OrbitCamera free/locked) · attitude_gizmo.py ·
+             gimbal.py · plume_model.py · primitives.py · qt_scene.py · scene_builder.py · picking.py · coordinates.py
+  assets/    part_geometry.py · builders.py · factory.py · authored.py · author_models.py · preview_sheet.py ·
+             geometry_check.py · models/{probe_core.glb,capsule_mk1.glb,manifest.json}
+  qml/       Theme · SquareButton · FloatingPanel · ShapeNode · Scene3D · RingsOverlay · SettingsOverlay ·
+             HelpOverlay · PanelMenu · ToastStack · qmldir（共享组件）
+  qml_design/DesignRoot.qml        （设计器根，只消费 DesignController）
+  qml_flight/FlightRoot.qml        （飞行器根，只消费 FlightController）
+  launcher.py + qml_launcher/LauncherRoot.qml（`py -m pcw_ui` 默认主页：新建设计/打开原生载具/导入 JNO）
+  ui/        input_map.py · layout_store.py（纯逻辑，无 Qt 控制器）
+  tests/     140 项（含 test_v3_contracts.py 14 项 v3 契约 + test_v3_audit.py 5 项 v3 审计缺口回归）
+  evidence_v3.py       主证据采集器（py -m pcw_ui.evidence_v3 --out reports/ui_redesign/v3）
+  evidence_v3_extra.py 补充审计证据（launcher/audit/gimbal5km/layers/stall/offscreen）
 ```
 
-### 3.2 1600×1000 飞行态
+- **只消费原生包与核心协议**：`pcw_ui/**/*.py` 中无 `xml.etree/ElementTree/minidom`；JNO XML 仅由
+  `run_pcwformats_import()` 启动子进程调 `tools.pcwformats` 编译，再由 `craft-serve` 打开。UI 不
+  计算物理/飞控/Stage 状态机：姿态目标、摆管、压力、分级、冲击事件全部来自核心
+  `Derived`/`state`/`events`。
+- **可替换 UI 层**：逻辑层（`engine/`、`model/`、`render/` 纯数学、`ui/` 布局与输入、`assets/`）
+  不依赖 QML；控制器通过 Qt Property/Slot 暴露 DTO；渲染经 `RenderBridge`（`qt_scene.py`）的
+  `load_scene/apply_frame/set_gizmo_json/set_markers/project_point/pick` 接口。替换为 Web/其他
+  渲染器时只需重写 `qt_scene.py` + QML 根，不改控制器与核心协议。
+- 静态分离由 `tests/test_v3_contracts.py::test_design_and_flight_are_independent_applications`
+  与 `test_ui_smoke.py` 校验：design 不 import `engine.driver`，flight 不引用 `CraftServeClient`，
+  两应用无 `ui/controller.py` 与 `qml/Main.qml`，各自 ≥4 个 FloatingPanel。
 
-- 顶栏：时钟 `T+00:05.3` + 阶段胶囊（点火中/上升中/发动机关机/已着陆）；暂停按钮高亮为琥珀描边态。
-- 左卡变形为 **飞行遥测**：主视觉大数字 `离地高度 42.8 m`、`垂直速度 +21.4 m/s`（30–34px，副标 `clearance_m` / 回退 `altitude_m`）；次要行：总速度、总质量、推进剂进度条（百分比 + kg）、推力、推重比、引擎状态胶囊（工作中=琥珀 / 关机=灰 / 推进剂耗尽=红）、着陆状态。无滚动。
-- 右卡：事件 Tab 可在飞行中保持；选中零件仍显示部件详情；未选中显示提示 + warnings。
-- 底坞：节流滑杆（渐变填充 + 大滑块 + 百分比）+ 主操作按钮（飞行中引擎工作→“关机”；已关机→“重新点火”，推进剂耗尽时禁用）。
-- 一次性提示（“点击「点火发射」开始任务”）在点火后淡出消失。
+## 3. 视觉语言：直角极简与 FloatingPanel
 
-### 3.3 自适应规则
+- `qml/Theme.qml`：`readonly property int radius: 0`；深墨表面层级 `ink/inkElevated/inkSunken/
+  inkFloat/backdrop`，1 px 描边 `line/lineStrong/lineBright/grid`，强调色 `accent #38B6FF`
+  （飞行/选择）、`prop #FF9A3D`（推进/橙环）、`success/warning/danger/parachute`，字体
+  `Microsoft YaHei UI` 与等宽数字 `Cascadia Mono`，4 px 间距栅格（sp1..sp6）。
+- 按钮 `SquareButton.qml`：MouseArea 驱动（**不设 focusPolicy / activeFocusOnTab**），保证
+  键盘焦点始终留在视口/快捷键系统；状态只有 hover/pressed/disabled/selected 四种平涂。
+- **FloatingPanel**（`qml/FloatingPanel.qml`）：
+  - 标题栏（`Theme.titleH=28`）：`dragArea` 拖动，松手时按 `snapPx=14` 吸附左/右/上边
+    （`snapEdge`），`bringToFront` 置顶；折叠按钮 `–/+`，关闭按钮 `×`（再次从面板菜单恢复）。
+  - 右侧/底边/右下角三个缩放手柄（`minW=200, minH=90`），拖拽/缩放后 `persist(true)` 立即落盘。
+  - 布局经 `ui/layout_store.py` 的 `LayoutBridge::setPanel/bringToFront/save` 写入
+    `%APPDATA%/PCWEngine/layout_<app>.json`（`{version:1, app, panels}` 原子写）；启动时
+    `loadFromStore`，损坏/部分字段回退默认并钳制到窗口内；`resetRequested` 信号恢复默认。
+  - 设计器面板：`parts / stage / inspector / summary`；飞行面板：`telemetry / data / stage /
+    events`；设置（`SettingsOverlay.qml`）与帮助（`HelpOverlay.qml`）也改为**真正的 FloatingPanel**
+    （`panelId="settings"/"help"`，可拖动/折叠/关闭，无全屏遮罩 MouseArea，不吞键、不阻挡视口），
+    关闭按钮通过 `FloatingPanel.closed()` 通知控制器。飞行中 `Tab` 切换全部面板隐藏（干净视口），
+    `PanelMenu` 可单独隐藏/恢复；启动器 `qml_launcher` 同样全直角 + 窗口内边距，无圆角。
+- 启动器主页 `pcw_ui/launcher.py` + `qml_launcher/LauncherRoot.qml` 不 import 任一应用控制器，
+  只以子进程 `python -m pcw_ui.<design|flight> <craft>` 启动独立入口；`newDesign()` 写入
+  单 `capsule_mk1` 种子 + 默认原生包 Earth pad scenario 模板（仅包结构，分析仍由核心打开时
+  完成），`importJno()` 调 `tools.pcwformats` 编译后再打开设计器，UI 不解析 XML。
+- 逻辑层与核心契约零依赖 Qt：替换为 Web/其他渲染器时只需重写 `qt_scene.py` + QML 根。
 
-| 断点 | 边距 | 顶栏高 | 卡片宽 | 坞 | 说明 |
-|---|---|---|---|---|---|
-| ≥1800（1920×1080） | 24 | 56 | 300 | 620×84 | 与参考一致，上下留白增大，火箭距离按高度比例自适应 |
-| 1400–1799（1600×1000） | 24 | 56 | 300 | 620×84 | 参考布局 |
-| <1400（1280×720） | 16 | 52 | 280 | 560×76 | 间距降一档；字号大数字 28–30；顶栏按钮图标+短标签；无重叠/裁切 |
-| 高度 <800 | 16 | 52 | 280 | 560×76 | 面板 y=78、底边距 16；坞 y=h-16-76 |
+- 默认布局：`layout_metrics`（飞行）与 `design_layout_metrics`（设计）按窗口与分辨率计算，
+  1600×1000、1280×720、1920×1080 下四面板均在窗内且互不重叠（单测
+  `test_v3_metrics_and_floating_panel_defaults_fit_viewport`）；飞行 `events` 面板 y 已修正避免
+  与 `stage` 面板重叠。
+- 真实交互证据（`design_report.json`）：QTest 在 QQuickWindow 上真实鼠标拖拽 `stage` 面板
+  从 (154, 517) → (474, 297)，落盘 `x=336, y=284`；点击 `summary` 折叠按钮（QML 实际屏幕坐标
+  (1500.1, 689.5)）→ `collapsed=true` 并落盘；关闭重开同一布局文件后 `stage` 位置与
+  `summary` 折叠状态完全复现（`03_design_persisted_reload.png`）。
 
-垂直方向：卡片 `y = topBarBottom + 12`，`height = root.height - y - bottomMargin`，仅零件列表/事件时间线/详情允许 `Flickable` 滚动。布局由锚点与 `Math.min/max` 计算，无固定硬编码高度。
+## 4. 渲染时钟、位姿时间线与 craft 固定相机
 
-### 3.4 组件树（`pcw_ui/qml/`）
+- `render/timeline.py`：`PoseTimeline` 存核心 20 Hz 位姿样本（`PoseSample(t, pos, quat, vel,
+  ang_vel, tick)`），`RenderClock.advance(wall_dt, time_scale, paused)` 累积渲染时间，按时间
+  在相邻样本间 **slerp/lerp** 插值并夹在最新样本；暂停/时间尺度/卡顿均只改变播放时钟，不修改
+  核心时间。`FlightController.setTimeScale` 同步调用 `EngineDriver.set_time_scale`，
+  `togglePause` 同步 `set_paused`（核心按尺度推进 tick）。
+- `render/camera.py`：`OrbitCamera.configure(scene, w, h, margins, mode="free"|"locked", anchor=...)`。
+  - **飞行 locked**：`locked_target` 固定为 craft 质心锚点；渲染层将整机平移到渲染坐标
+    **固定点** `(0, anchor_y, 0)`（`rocket_render_pos_unique = [[0,0,0]]`），相机 look-at 该锚点，
+    航向/俯仰仅由玩家轨道输入决定；`pan/set_focus_lift/set_shake` 在 locked 模式下全部忽略；
+    `pitch` 钳制 `[0, 85]`，`resetView` 只恢复默认视角不改 anchor。
+  - **设计 free**：orbit/pan/zoom/focus_part 可用，无锁定。
+  - 裁剪面随距离自适应：`near=clamp(dist*0.01, 0.05, 0.6)`，`far=clamp(dist*40, 400, 6000)`。
+- **首飞 600 帧锚点实测**（`camera_anchor_trace.json`、`mission_report.json.anchor_trace`）：
+  - 总渲染帧 1576，运动帧 1418；取连续运动 600 帧：
+    `max = 0.0 px, mean = 0.0 px, std = 0.0 px`（验收 ≤0.05 px）。
+  - 额外以 `bridge._rocket` 渲染位置经相机投影与视口中心独立比对 181 次：
+    `max = 1.14e-13 px`；`rocket_render_pos_unique = [[0.0, 0.0, 0.0]]` 证明 craft 为固定渲染
+    坐标而非相机追踪。
+  - 上升/加速/开伞阶段帧数据见 `first_flight_frames.json`；截屏
+    `40_mission_liftoff.png` … `46_mission_landed_touchdown.png`。
+- **卡顿 + 油门阶跃锚点实测**（`stall_step_anchor_trace.json`）：真实点火起飞后 508 帧内
+  人为注入 5 次主线程阻塞（每 0.125–0.14 s，最大帧间隔 0.157 s，中位 0.016 s）并做 4 次
+  油门阶跃（1.0→0.25→1.0 两次），同时 `start_anchor_trace()` 记录逐帧锚点误差：
+  `max=0.0 px, mean=0.0 px, std=0.0 px`，`unique_anchor_positions=1`，锚点恒为 `(768,422)`，
+  `cam_target` 恒为 `[0,0,0]`（火箭已升至 117.9 m 仍固定渲染坐标）。
+- 设计器自由相机与飞行锁定相机输入边界：设计器左键只做选择（拖动不改相机），右键拖动环绕，
+  中键平移，滚轮缩放；飞行 `locked` 相机只有右键拖动可改 yaw/pitch（左键留给双环拖拽与零件查看）。
+  设计器实测（`designer_audit_report.json.mouse`）：左键拖动前后 yaw=32.0/pitch=10.5/position
+  完全不变（`left_drag_changed_camera=false`），右键拖动后 yaw 32.0→67.5
+  （`right_drag_changed_camera=true`）。飞行帮助面板鼠标说明同步为「右键拖动空白 = 环绕」。
 
-```
-qmldir                 # Theme 单例注册
-Theme.qml              # 设计 tokens + 通用格式化/辅助函数 + 角色色
-Main.qml               # 根窗口：Scene3D + HUD 层 + 拖放 + 帮助/Toast/提示/加载帘 + 键鼠入口
-Scene3D.qml            # View3D、天空/IBL、灯光、ExtendedSceneEnvironment、发射场、火箭、尾焰、粒子、高亮壳、点光
-components/
-  GlassPanel.qml       # 玻璃面板容器（圆角/描边/内高光/阴影）
-  Icon.qml             # 24px 线性矢量图标（Canvas 程序化绘制，无 emoji/字体依赖）
-  PillButton.qml       # 通用按钮（primary/prop/ghost/subtle/danger 变体 + hover/pressed/focus/disabled）
-  IconButton.qml       # 36px 圆/方图标按钮（顶栏）
-  SegmentedControl.qml # 分段控件（时间倍率）与下划线 Tab 复用
-  TabBar.qml           # 下划线 Tab（部件/事件）
-  ThrottleSlider.qml   # 节流滑杆（渐变填充、大滑块、预设刻度、拖动/滚轮/键盘）
-  PrimaryButton.qml    # 琥珀渐变主操作按钮（点火/关机/重新点火）
-  PartRow.qml          # 零件列表项
-  TelemetryStat.qml    # 遥测次要行（标签 + 值 + 可选进度条）
-  EventRow.qml         # 事件时间线项
-  ToastStack.qml       # Toast 容器
-  TopBar.qml
-  VehiclePanel.qml     # 待发：载具摘要 + 零件列表
-  TelemetryPanel.qml   # 飞行：遥测
-  LeftPanel.qml        # 左卡容器：在待发/飞行面板间 200ms 交叉淡入变形
-  InspectorPanel.qml   # 右卡：Tab + 部件详情/引导 + warnings
-  EventFeed.qml        # 事件时间线
-  FlightDock.qml       # 底部悬浮坞
-  HelpPopover.qml      # 帮助弹层（操作指南 + 镜头/特效设置开关）
-  DropOverlay.qml      # 拖入文件遮罩
-  LoadingVeil.qml      # 重置/导入加载帘
-```
+## 5. 键位与输入系统（`ui/input_map.py`）
 
----
+- `InputState`：集合式 `down/pressed/released` + `key_down` 去自动重复（重复事件计入
+  `repeat_ignored` 不产生边沿动作）、`capture_active` 期间抑制飞行操作、`focus_lost` 清空全部
+  按下状态（防卡键，`focus_lost_count` 计数）、忽略失焦后的陈旧 key-up。`consume_edges` 每帧
+  取出本帧按下的动作。
+- 飞行默认表 `FLIGHT_ACTION_TABLE`：`SPACE`→`next_stage`（**唯一动作**）、`SHIFT/CTRL`→节流
+  增/减、`Z/X`→节流 100%/0%、`W/S/A/D/Q/E`→俯仰/偏航/滚转轴、`F`→相机复位、`TAB`→隐藏/显示
+  浮窗、`P`→暂停、`R`→请求重置飞行、`H/?`→帮助、`ESC` 不可改。
+- 设计器默认表 `DESIGN_ACTION_TABLE`：`CTRL+Z` 撤销、`CTRL+Y` / `CTRL+SHIFT+Z` 重做、
+  `CTRL+S` 保存、`CTRL+T` 保存并试飞（启动独立飞行器子进程）、`F` 聚焦、`R` 复位视角、
+  `DELETE` 删除选中（有子件先弹确认）、`TAB` 面板、`ESC` 不可改。
+- 浮窗不抢焦点：`SquareButton`/`FloatingPanel` 不设 `focusPolicy/activeFocusOnTab`；设置改键
+  捕获期间由 `InputState.capture_active` 抑制飞行动作，失焦清空已按下集合防卡键。
+- 真实运行证据（`designer_audit_report.json.hotkeys`）：设计器 `Ctrl+S` 前 `dirty=true`（rev 9）
+  → 后 `dirty=false`；`Ctrl+T` 真实调用 `save + Popen([python, "-m", "pcw_ui.flight",
+  <saved copy>])`（证据中拦截 Popen 记录参数并验证目标文件存在），状态
+  「已保存并启动试飞：audit_work.pcwcraft.json」，设计器保持运行；另由启动器/子进程
+  `--smoke` 真实验证两应用可独立启动（`launcher_report.json`，全部子进程 rc=0）。
+- `InputMap` 支持组合键 chord；`set_binding(action, tokens)` 返回 `(ok, conflict)`，冲突时提示
+  `该按键已被「<动作>」占用`；`UiSettings`（`%APPDATA%/PCWEngine/ui_settings.json` 与
+  `ui_settings_design.json`，version 3）持久化绑定与选项（`rings_visible`、
+  `ring_radius_scale` 0.8–2.0）。
+- 真实运行证据（`flight_static_report.json`）：设置面板把 `next_stage` 从 `Space` 改为 `N` 后
+  生效，再绑同一键给 `throttle_up` 得到冲突提示「该按键已被「激活下一级」占用」，重置后恢复
+  `Space`；`repeat_ignored=1`；`action_for_key("SPACE") == "next_stage"` 且仅该动作使用 SPACE。
 
-## 4. 3D 场景设计
+## 6. 3D 姿态双环（`render/attitude_gizmo.py` + `qml/RingsOverlay.qml`）
 
-### 4.1 坐标系与摆放
+- 目标方向由核心 `attitude_target` 的 `(azimuth_deg, elevation_deg)` 驱动（local ENU：
+  `az=0` 为 −Z，向右为正；`heading_world(az,el) = (sin az·cos el, sin el, −cos az·cos el)`）。
+- **橙环**：水平面内半径 `R` 的圆投影（azimuth）；**蓝环**：以当前航向为轴、位于竖直平面
+  内的真实 3D 圆（真实世界点 `anchor + (cos el·h + sin el·Up)·R` 逐点透视投影），平面法线
+  `blue_normal = normalize(cross(heading, Up))`。**禁止 billboard**：蓝环不是屏幕对齐圆，
+  视线与航向共线时投影退化为竖直线段，侧视时呈竖直椭圆（`rings_gimbal_report.json`）。
+- 绘制：`RingsOverlay.qml` 用 Canvas 消费 `bridge.gizmo` 的多段线数据（每帧由 Python 做世界→
+  屏幕投影）；环体半亮、前弧全亮，手柄（橙/蓝菱形、箭头）点击命中优先于相机轨道拖动；
+  `r_px < 6` 时自动隐藏避免小尺度糊点。
+- 拖拽数学：橙环 —— 屏幕射线与过锚点水平面求交，`az = atan2(px, -pz)` 并按 `last_az` 解卷绕；
+  蓝环 —— 射线与法线 `blue_normal` 的竖直平面求交，`el = atan2(z, s)`（`s<0` 处取 ±90°）。
+  命中半径由 `ring_radius_for()` 钳制 `[3, 2×corner]`，默认 `RING_RADIUS_SCALE_DEFAULT=1.35`。
+- 实测（`rings_gimbal_report.json`）：
+  - 待发 `attitude_target=(0,90)`：gizmo az=0/el=90，`heading=[0,0,-1]`，
+    `blue_normal=[1,0,0]`，蓝环 bbox 宽 60.2 px × 高 244.9 px；
+  - 鼠标拖橙环手柄 `(881.6,434.8) → (769.5,297.2)`：核心回传 `az=90.0, el=90.0`，
+    `heading=[1,0,0]`，`blue_normal=[0,0,1]`（随橙环方位同步旋转 90°），蓝环 bbox 宽 112.1 ×
+    高 246.1 px（透视竖直椭圆）；
+  - 再拖蓝环手柄 `(769.5,297.2) → (769.5,355.9)`：核心回传 `az=90.0, el=25.000000000000036`；
+  - 轨道转到侧视角（`29_rings_side_view.png`）：蓝环 bbox 宽 31.4 × 高 249.7 px，仍为竖直椭圆。
+  - 全程由真实鼠标按下/移动/松开事件驱动，经 `EngineDriver.set_attitude_target` 写回核心。
 
-- 物理→渲染：沿用 `render/coordinates.py`（render = X 东、Y 上、Z 南；原点为发射点参考球面，火箭原点 = 质心）。
-- 火箭局部 Y-up：`local = (body.x, -body.z, body.y)`；零件 `pos_local = (part.pos - com)` 再映射；零件朝向 `R_local = C · R_body(rot) · Cᵀ`（`rot=[w,x,y,z]`，基准为单位四元数，为 0 时按单位处理）。
-- 零件视觉包围盒 `size=[dx,dy,dz]`：渲染轴向 `(dx, dz, dy)`（`dz` 轴向长度 → 本地 Y）。
-- 旧场景适配：`pos` 取 placement，`com` 由 `PartCatalog` 湿质量加权；`size/name/category` 取 catalog；`role` 由 category 推导。
-- 发射台台面高度由数据推导：`padTopY = 初始火箭原点 Y + min(零件中心Y − 高度/2 … 视觉适配器)`，使发动机喷口底缘恰好落在台面（原生约 0.05 m 余隙；旧三件为 −1.26 m）。地面=台面−1.4 m。
-- `render=false` 的零件（乘员）不生成 3D 节点、不参与拾取，但保留在列表/信息卡中。
+## 7. 发动机万向节、尾焰、伞衣与事件
 
-### 4.2 相机（`render/camera.py`）
+- 分层（`render/gimbal.py` + `FlightController._compute_engine_visuals`）：
+  - 固定安装节点：`part_shapes(def_id, layer="fixed")`（推力板 / 推力架 / 动力头 / 涡轮泵 /
+    隔热裙 / 万向节安装座，占零件上半段 1.45 m，不随摆管旋转）；
+  - 万向节节点：`part_shapes(def_id, layer="gimbal")`（万向节球 / 卡环 / 供应颈 / 燃烧室 /
+    室帽 / **缩短钟形喷管 0.78 m** / 出口唇，枢轴在零件中心，下半段 1.45 m 随摆管偏转）；
+  - **枢轴与出口对齐核心**：核心 `gimbal_pivot_local_m` 即零件中心（render-local
+    `center=[0,-3.41447,0]`），`pivot_from_top_frac=0.5`（`pivotY=-0.5*sy+0.5*sy=0`）；
+    核心 `nozzle_exit_local_m = pivot + R·(0,0,size.z/2)`，静止时 render-local
+    `exit = restExit = [0,-4.86447,0]`，`pivot→exit` 摆管臂 1.45 m（= 半高），
+    可见钟形 0.78 m 与出口唇 `z=1.45` 严丝合缝；旧版把 `restExit` 放到 `-1.96447`（零件顶）
+    且默认 frac=0.534 的偏差已修正。姿态与位置优先取核心 v3 `Derived.engines[]` 的
+    `gimbal_pivot_local_m`、`nozzle_exit_local_m`、`thrust_dir_body` 与 `gimbal_quat`，
+    `source="core_v3"`。
+  - 实测（`rings_gimbal_report.json.engine_static`）：`pivot=[0,-3.41447,0]`、
+    `exit=[0,-4.86447,0]`、`restExit=[0,-4.86447,0]`（`restExit==exit` 差 0），
+    `pivot_to_exit_arm_m=1.45`、`visible_bell_len_m=0.78`；静止对齐见
+    `30_engine_nozzle_static.png`。
+  - 近地摆管实测：上升段经蓝环把目标俯仰压到 40°（姿态误差 46.24°、100% 推力），核心回传
+    `gimbalDeg=4.031`（该工况局部饱和），`exit=[0.10194,-4.86598,0]`，尾焰
+    `pos=[0.10194,-4.86598,0]`、`shapes=21`（位置/朝向与万向节同步；`31_engine_gimbal_plume.png`）。
+  - **5 km 工况 5–6° 实测**（`gimbal_5km_report.json`、`32_engine_gimbal_5km.png`）：真实点火
+    满油门上升至 `4510.2 m`（150.0 m/s，wall 16.9 s @ time_scale=3，125 kN）时下达
+    `setAttitudeTarget(90°, 60°)`（与双环同一条核心命令；峰值截图瞬间遥测高度 4756.2 m、
+    152.2 m/s、124.7 kN）：TVC 核心摆管峰值
+    **`gimbal_deg=5.979°`**（`at_least_5deg=true`、`within_core_limit_8deg=true`），
+    pivot→exit 臂 `1.4476 m`（透视投影下 cos 分量），尾焰起点与核心出口距离 **`0.000000 m`**，
+    `plume.rot == 引擎 quat`，`source=core_v3`。截图在 `gimbalDeg≥5.5°` 时抓取
+    （`captured_at_peak=true`、`peak_gimbal_deg=5.979`）。
+  - 核心报告 `reports/core/flight_control.md` 记载该 5 km 工况最大 6.12°、典型 5.6–6.03°；
+    UI 真实运行峰值 5.979° 与其一致。
+- 尾焰视觉模型（`render/plume_model.py::compute_plume`，只做视觉映射，压力来自核心
+  `Derived`）：按出口压/环境压比 `pressure_ratio = p_exit / p_ambient` 决定 regime
+  （<1 过膨胀收缩、≈1 设计、>1 欠膨胀扩张）、长度、半角、透明度、核心亮度、烟尘与激波钻石。
+  实测表（`plume_pressure_ratio.json`，p_exit=65 kPa、throttle=1.0）：
 
-- 轨道相机：`yaw / pitch / distance / target offset` 目标值 + 当前值，指数阻尼（rate 10–12/s）。
-- 默认英雄机位：`yaw ≈ 32°`、`pitch ≈ 8.5°`、FOV 42°；目标 = 火箭几何中心；距离按 `rocketHeight / 0.58 / (2·tan(fov/2))` 计算（受视口宽高比修正：两侧面板占宽 > 38% 时按可见中心宽度再放大距离）。保证火箭占视口高 55–65%，低机位 3/4 视角，位于两侧面板之间。
-- 俯仰限制 `[-4°, 82°]`，且相机相机高度不低于 `地面 + 0.45 m`，避免穿地。
-- 交互：右键拖拽环绕；中键拖拽平移（沿相机 right/up）；滚轮朝光标焦点缩放（指数）；`F` 聚焦当前选中零件（distance 适配零件尺寸 ×5，最小 3.2 m）/ 无选中聚焦整箭；`H` / 双击 / 顶栏按钮重置英雄机位；`V` 或按钮切换跟随视角（弹簧阻尼延迟，关跟随即锁定世界坐标目标）。
-- 点火/飞行震动：`flameLevel` 与推力驱动位移抖动（幅度 ≤ 0.035 m 位置 + 0.25° 俯仰），可设置关闭；截图/证据模式确定性关闭随机（或固定种子）。
-- 确定性：`snap()` 令当前值=目标值；截图前强制 `reset_view(snap=True)`。
+  | 高度 m | 环境压 Pa | 压比 | 形态 | 长度 m | 半角 ° | 烟尘 |
+  |---:|---:|---:|---|---:|---:|---:|
+  | 0 | 101325 | 0.64 | overexpanded | 3.325 | 2.89 | 0.538 |
+  | 6000 | 47200 | 1.38 | underexpanded | 4.624 | 8.24 | 0.0 |
+  | 11000 | 22632 | 2.87 | underexpanded | 5.874 | 13.39 | 0.0 |
+  | 30000 | 1172 | 55.46 | underexpanded | 10.907 | 34.11 | 0.0 |
+  | 50000 | 79.8 | 814.5 | underexpanded | 15.474 | 52.92 | 0.0 |
+  | 80000 | 0 | 10000 | underexpanded (vacuum) | 16.32 | 55.0 | 0.0 |
 
-### 4.3 模型资产（程序化生成 → GLB，入库可重复生成）
+  四项检查（海平面过膨胀且比真空短、真空欠膨胀、烟尘随高度递减、长度随高度单调）均为 True。
+  静态高度图：`reports/ui_redesign/v3/plume_altitude_strip.png`。
+- 降落伞与事件：伞衣几何由核心 `ParachuteDeployed`/展开状态驱动（`_compute_canopy` 优先消费
+  核心 `loaded=deployed && !grounded`，接地后泄气收拢），真实首飞截屏
+  `44_mission_descent_canopy.png`、`45_mission_final_descent.png`；事件流
+  `FlightController.EVENT_ZH/EVENT_TONE` 只翻译核心事件（StageActivated / EngineIgnition /
+  Liftoff / EngineCutoff / ParachuteDeployed / StagePlanCompleted / GroundContact /
+  GroundImpact / StructuralBreakup / ComponentSeparated 等），待发不伪造 T+0 冲击（实测
+  `standby.events=[]`、`has_t0_impact=false`）。飞行数据面板修复 stage 行丢失、增加「控制权限」
+  （残骸 `control_authority=false` → 无控制权限）、残骸/失能/倾角≥45° 警告，无推进剂时顶部
+  包摘要显示「干重 · 无推进剂」。
 
-生成器：`pcw_ui/assets/generate_assets.py`（numpy + Pillow，自带轻量 GLB 写出器；`python -m pcw_ui.assets.generate_assets` 可重跑，输出 `pcw_ui/assets/meshes/*.glb` 与 `pcw_ui/assets/textures/*.png|hdr`，并写 `manifest.json` 记录尺寸/哈希）。网格特征：旋转体（lathe）细分 48–64 段、法线平滑、边缘倒角/卷边、独立材质分组（glTF primitive/material 分层）。
+## 8. 模型资产管线（接口严丝合缝 + authored GLB）
 
-| 资产 | 对应 def | 尺寸（data-driven，单位 m） | 几何与材质要点 |
-|---|---|---|---|
-| `capsule_mk2.glb` | `capsule_mk2` | 2.0 × 2.0 × 2.9 | 银白金属返回舱：大底热盾（深灰烧蚀 + 环向防热纹）、锥台舱体（缎面银白，metallic 0.75 / roughness 0.32）、肩部圆顶过渡、3 扇深蓝玻璃侧窗（低粗糙度反光）、舱门凹槽轮廓、4 组 RCS 喷口、桁条/接缝带、顶部对接口环 |
-| `fuel_tank_medium.glb` | `fuel_tank_medium` | 2.0 × 2.0 × 3.0–3.6 | 白/银涂装直筒 + 上下椭球穹顶、3 道环向加强环/焊缝、纵向电缆槽与外部管路、橙色识别带 + 青蓝细带、简洁序号标识 `PCW·01`、底部裙/顶部适配环 |
-| `engine_chem_m2.glb` | `engine_chem_m2` | ~1.8 × 1.8 × 2.9+ | 上部推力架（深灰结构件 + 螺栓环）、万向节、涡轮泵组（金属亮件 + 管路弯头）、环形歧管、下部大钟形喷管（再生冷却夹层线条、喉部铜色热色 + 收束段、出口卷边、内壁深色耐热合金），emissive 由 QML 点火光叠加 |
-| `parachute_canister.glb` | `parachute_canister` | ~0.7 × 0.7 × 0.35 | 小型伞舱：圆柱罐体 + 顶盖 + 两道加强箍 + 分离火工环（橙红细环）+ 提环 |
-| `crew_member` | `crew_member` | ~0.4 × 0.4 × 0.9 | 不渲染（`render=false`）；资产工厂返回 None；UI 信息卡展示乘员信息 |
-| `capsule_mk1.glb` | `capsule_mk1` | 2.5 × 2.5 × 3.0 | 升级旧件：银白舱体 + 深色热盾 + 橙色识别环 + 小窗（保留原色语义，去掉玩具红锥） |
-| `fuel_tank_small.glb` | `fuel_tank_small` | 1.2 × 1.2 × 1.6 | 升级旧件：浅金属筒体 + 橙色识别带 + 穹顶 + 管线 |
-| `engine_chem_m.glb` | `engine_chem_m` | 1.0 × 1.0 × 1.4 | 升级旧件：紧凑钟形喷管 + 泵组 + 歧管 |
-| `generic_<role>_<size>.glb` | 未知 def / category 兜底 | 按 `size` 动态 | 按 role/category 选择圆柱/盒体/球罐基础形 + 角色色环 + 倒角；永不崩溃、不留空 |
-| `adapter_ring.glb` | 视觉过渡件 | 运行时按父/子直径与间隙缩放 | 相邻零件视觉包围盒间隙 > 0.02 m 或直径突变 > 15% 时，在接触面生成深色结构转接环/锥形裙（非拾取） |
-| 发射场 | — | 台面 14×14 m、塔高 ~22 m | 八边形混凝土台（倒角边、黄黑警示环、中央导流槽、4 个压紧夹具 + 支撑臂、台面吊环）、左后侧格构塔（4 立柱 + 斜撑 + 3 层平台 + 2 条勤务臂 + 线缆/避雷针）、圆形草地/砂地（噪声贴图 400 m）、远处低山环 1.8 km + 海面平面、天空由 HDR 提供；地面/台面使用 `PrincipledMaterial` 程序化贴图 |
+- **参数化零件**：`assets/builders.py` + `part_geometry.py` 按目录尺寸与接口节点程序化生成
+  （cache 位于用户缓存目录，**不手改 cache**；`generate_assets.py` 重新生成）。
+- **重点零件 authored GLB**：`pcw_ui/assets/models/{probe_core.glb,capsule_mk1.glb,manifest.json}`，
+  由 `assets/author_models.py` 生成；`assets/authored.py::resolve(def_id, size)` 仅在 manifest
+  的 def_id/包围盒尺寸匹配时优先返回 GLB 路径，尺寸或文件异常时回退程序化并记录 warning。
+  `capsule_mk1` 已按目录尺寸重写（render extents `[2.5, 3.0, 2.5]`，与目录一致）。
+- **geometry_check**：`assets/geometry_check.py` 对每件检查 bbox 误差（≤5 mm）、接口节点
+  （top/bottom/mount 等）位置/法向、装饰件外凸（hoop ≤5 mm），并把 authored 报告（含 trimesh
+  三角形数/包围盒）合并进 `check_document()` 总 PASS。实测
+  `geometry_check.json`：`probe_core bbox_err_max=0.0mm tri=816 PASS`、
+  `capsule_mk1 bbox_err_max=0.0mm tri=684 PASS`；夹具 4 件 `uid0 capsule_mk2 / uid1
+  parachute_canister / uid2 fuel_tank_medium / uid3 engine_chem_m2`（新喷管布局 `tri=3660`，
+  `bottom r=0.17001 m`）bbox 误差 0.0 mm、三段接口平面 Δz=0.000 mm / 覆盖率 100% 全 PASS；全部 18 件通过。
+- **预览图册**：`assets/preview_sheet.py`（Pillow 软件光栅化，正交投影 + painter + 平面光照 +
+  2× 超采样，每件 3 视角：3/4、侧视、顶视；目录来自核心 catalog，失败回退 `factory.CANONICAL`）。
+  本轮按新喷管几何重新生成：`model_sheet.png` `parts=18, authored=2, warnings=[]`、
+  `size=[1734,800]`；未手改任何 `assets/cache`。
 
-### 4.4 光照、环境与后处理
+## 9. 设计器：只经核心 `craft-serve` 的读优先数据驱动
 
-- `ExtendedSceneEnvironment`：
-  - `backgroundMode: SceneEnvironment.SkyBox`，`skyBox: assets/textures/day_sky.hdr`，`lightProbe` 同一 HDR（1k×512 equirect RGBE，程序化：天顶 `#2E6FB7` → 地平 `#C9E2F7`、太阳盘/光晕、暖色地面反射）。
-  - `tonemapMode: Filmic`（ACES），`exposure 1.0–1.1`。
-  - `glowEnabled`（Bloom）：strength 0.55、intensity 0.55、bloom 0.25、HDR min 0.9 / max 4.0、level Three–Four、quality high。
-  - AO(SSAO)：`aoEnabled`，`aoStrength 55`、`aoDistance 1.6`、`aoSoftness 0.6`、`aoDither`。
-  - `fxaaEnabled` / MSAA（性能优先选择 FXAA + 适度 AA）；`vignetteEnabled` strength 0.22、radius 0.75；`colorAdjustmentsEnabled`：contrast 1.04、saturation 1.08、brightness 1.0。
-  - `fog`：颜色 `#C9E2F7`、密度按深度（near 60 m → far 2500 m），保证近景清晰、远山融进天色。
-- 灯光：
-  - 太阳 `DirectionalLight`：暖白 `#FFF4E0`，亮度 2.1，俯仰 −42°、方位 −35°，`castsShadow=true`，`shadowFactor 0.55`，`shadowMapQuality High`，`softShadowQuality High`，`shadowMapFar 60 m`。
-  - 天光补光 `DirectionalLight`：冷色 `#BDD9FF`，亮度 0.55，无阴影，反向低角度。
-  - 发动机 `PointLight`：颜色 `#FF9A3D`，位于喷口下方，`brightness ∝ flameLevel`（0–14），`quadraticFade 1.2`，`linearFade 0.2`，范围 ~14 m；点火瞬间照亮箭体底部与台面。
-  - IBL（`lightProbe`）提供金属/玻璃环境反射（冷色天光 + 暖色地面）。
+- `design/craft_client.py`：`CraftServeClient` 启动 `pcw-headless craft-serve`（JSONL stdio），
+  封装 `open/get_state/add_part/move_part/remove_part/set_property/set_stage_plan/undo/redo/
+  save/save_as/close`；`CraftServeError.friendly()` 把核心错误码转为中文提示；`locate_headless`
+  找不到可执行文件时 `start()=False` 且给出「未找到核心程序」类原因。catalog 读取：
+  `fetch_catalog()` 经 `pcw-headless serve --script` 只读查询（核心 `craft-serve` 尚未暴露
+  catalog op，见 §11）。
+- `design/controller.py`（DesignController）：**无任何写盘/JSON 修改/物理计算代码**；所有编辑
+  发往 `craft-serve` 并把返回的 revision / craft / analysis / validation 映射为 QML DTO：
+  - 选中零件显示 `attachment_nodes`（可选接口，含位置/法向/半径/占用状态，点击插入点决定
+    新零件挂载位置）；目录面板按类别过滤并显示接口摘要；
+  - 属性表单由核心 `property_schema` 生成（可编辑数值/滑块、只读字段），提交走
+    `set_property`，成功后弹出核心差值提示（WET_MASS / PROPELLANT / DELTA_V / TWR）；
+  - Stage 面板基于核心 `stage_plan` 草稿式子集：增删级、改名、增删动作（`ignite_engines` /
+    `shutdown_engines` / `deploy_parachute`）后 `set_stage_plan` 提交；
+  - 撤销/重做/保存/另存为/试飞按钮均映射核心 op；服务未就绪时整块禁用并显示横幅原因
+    （只读降级，不允许本地假编辑）。
+- 真实实测（`design_report.json` + `design_exercise/design_exercise.json`）：
+  - 选中 `#2 Fuel Tank M`：接口 2 个（top/bottom），截图 `04_design_selected_nodes.png`；
+  - 新增 `fuel_tank_medium`：零件 5→6（uid=5），`05_design_after_add.png`；
+  - 属性 `fill` 1.0→0.5：核心 rev 2，`wet 15295→12095 kg`、`prop 12800→9600 kg`、
+    `dv 5156.7→4489.2 m/s`，状态栏含 `WET_MASS -3,200 kg / PROPELLANT -3,200 kg /
+    DELTA_V -668 m/s / TWR +0.21`，`06_design_property_edited.png`；
+  - Stage 草稿新增第 3 级「第三级（v3 证据）」+ `ignite_engines` 提交成功（3 级），
+    `07_design_stage_edited.png`；撤销/重做零件数 6/6，删除新增零件后回到 5，
+    `08_design_after_delete.png`；
+  - 另存为 `first_flight_craft.pcwcraft.json`（`isFixture=false`），供飞行器真实首飞链路加载；
+  - `--exercise` 9 步骤（save_as_copy / is_fixture_false / add_part / set_property_fill /
+    remove_part / stage_draft_apply / undo / redo / save_final）全部 ok。
+  - JNO 导入：`fixtures/jno/__new__.xml` 经 `tools.pcwformats compile` 生成 5 件包（4 warnings）
+    后由 `craft-serve` 打开，状态栏提示「已导入 __new__.xml 并由核心打开」，
+    `09_design_jno_import.png`。
+  - 服务缺失降级：指定不存在的 headless 路径 → `service_ready=false`，提示「未找到
+    pcw-headless（请先 cargo build --release -p pcw-headless）」，`addPart` 被阻断返回 False，
+    `10_design_service_unavailable.png`。
+- **v3 审计补充（设计器 `craft-serve` 真实编辑闭环补充证据，`designer_audit_report.json`）**：
+  - **节点兼容预览**：目录 `interface_type/accepts` 判定兼容性；对 stack 节点选择
+    `crew_member`（interior）时全部节点 `compatible=false`、`state=incompatible` 并给出原因
+    「接口不兼容：crew_member 提供 interior，该节点只接受 stack」，点击被 UI 拦截且核心
+    revision 不变（`61_design_incompatible_nodes.png`）。不兼容节点 3D/列表 marker 变暗灰不可点；
+    pending move 时禁止目标为自身/子树。
+  - **节点级添加**：capsule_mk1 上先自动挂 tank_a（uid1, parent0.top），再显式点选空闲
+    `capsule.bottom` 挂 tank_b（uid2, parent0.bottom），再显式点选 `tank_b.bottom` 挂
+    engine（uid3）；空 craft 才允许无 attach 创建根，非空无兼容节点时拒绝并 warning。
+  - **`move_part`**：选中 engine `beginMoveSelected` → 点击 tank_a 展示目标节点
+    （`60_design_move_target_nodes.png`）→ 点击空闲 `tank_a.bottom`；核心 `move_part` 成功
+    后 UI 才退出移动模式并 adopt 核心状态：`parent 2→1, parent_node 'bottom'`，核心 rev
+    3→4，状态「已移动 #3 → #1.bottom · 核心 rev 4 · 分析未变化」（`60b_design_after_move.png`）；
+    根件移动被拒绝并提示 `cannot_move_root`；取消移动还原源件选择。
+  - **删除确认（默认不级联）**：删除有 1 个子件的 tank_a 时不再 2 秒二次删除，而是返回 False
+    并弹 `deletePrompt`（uid/childCount=1/message，`62_design_delete_prompt.png`）；
+    「仅删本件(不级联)」`confirmDeleteNoCascade()` 调核心 `remove_part(cascade=false)` 被拒绝
+    （`has_children`，rev 4 与部件数 4 不变）；「级联删子树」`confirmDeleteCascade()` 成功
+    （parts 4→2）；Undo 后恢复 4 件；Esc 取消确认框。
+  - **属性 schema 校验**：`fill=2.0` 超出 max=1 在 UI 拦截，提示「「填充比例」不能大于 1
+    （按 schema max 限制输入）」，核心 rev 不变；`fill=0.635` 按 step=0.05 量化并夹紧为
+    `0.65`（rev 7，核心差值提示 WET_MASS -2,240 kg 等）；`fill=0.5` 成功（rev 8，
+    WET_MASS -960 kg）。枚举校验 options、文本截 120、布尔解析、整数步仍存 int。
+  - **Stage 目标筛选**：`ignite_engines/shutdown_engines` 只列 engine、`deploy_parachute`
+    只列 parachute；夹具上 ignite targets=`[3]`、deploy targets=`[1]`，不适用目标被
+    `stageToggleActionPart` 拒绝（`63_design_stage_targets.png`）。
+  - **设计器鼠标**：左键只 `pick` 不环绕（实测相机不变）；右键拖动环绕（yaw 32→67.5），
+    中键平移，滚轮缩放（`64_design_right_drag_orbit.png`）。
+- **启动器主页（`py -m pcw_ui`，`launcher_report.json`、`50/51_launcher_*.png`）**：
+  三卡片直角主页（新建设计 / 打开原生载具选设计器或飞行器 / 导入 JNO XML）+ 状态栏；
+  在隔离的临时 APPDATA 下真实串行执行并子进程跑 smoke：`newDesign` 写入单 capsule_mk1 种子
+  + Earth pad scenario 模板并启动设计器子进程（rc=0）；打开夹具到设计器（rc=0）与飞行器
+  （rc=0）；`importJno` 经 `tools.pcwformats` 编译 `fixtures/jno/__new__.xml` 后启动设计器
+  （文件存在、rc=0）；6 项检查全 True。启动器不 import Design/FlightController，不建
+  EngineDriver，不写物理/JSON 编辑。
 
-### 4.5 尾焰、粒子与点光参数（`Scene3D.qml`，全部由 `bridge.flameLevel / engineOn / throttle` 驱动）
+## 10. 防闪烁策略
 
-`flameLevel = clamp(thrust_n / 额定总推力, 0, 1)`（核心事实；关机为 0）。
+见 `reports/ui_redesign/v3/flicker_audit.md`（五层：共面高亮壳/标带 → 透明羽流烟雾排序 →
+阴影贴图 → 裁剪面/AA → QML 定时刷新），核心规则：取消高亮壳改为材质着色、装饰环真实外凸
+4 mm、unlit/透明材质 `NeverDepthDraw` 且不投影不受影、near/far 随距离自适应、RingsOverlay
+协作式 Canvas 仅变化重绘、全 QML 无 `Animation.Infinite`/`Canvas.Immediate`/焦点抢占。
+- `RenderBridge` 增加逐层 A/B 开关 `shadows/plume/smoke/highlight/rings/clip`（`setLayer/layerEnabled/
+  layer_states`，环境变量 `PCW_LAYER_OFF` 亦可关闭），真实飞行应用逐层开关抓帧：静止连续帧
+  `mean_abs_diff=0.0`；单独关闭 rings/shadows/highlight/clip/smoke/plume 均产生对应像素差
+  （0.134 / 0.581 / 0.074 / 0.168 / 4.731 / 0.983），时钟实测 61–64 Hz；全 QML 动画静态扫描
+  0 命中、唯一 Timer 是 Toast（4200 ms）。`QSG_ANTIALIASING=0` 只能通过独立子进程验证
+  （rc=0，smoke frames=46；QQuickView 不能进程内切 AA），详见 `layer_ab_report.json`。
 
-| 元素 | 参数 |
-|---|---|
-| 白热内核 | 加法混合 lathe 锥体（内芯半径 0.16·L，长 2.6·L），色 `#FFF7E0 → #FFD27A`，顶点色/贴图渐隐；`opacity = flameLevel` |
-| 琥珀外焰 | 外层 lathe 钟形（半径 0.42·L，长 3.6·L），色 `#FFB04A → #FF6A1A`，噪声贴图向下滚动（UV 偏移速度 2.6/s），opacity 0.55·L |
-| 青蓝马赫环 | 沿轴向 4–6 个扁椭球/菱形片（间距 0.42·L），加法混合色 `#8FE3FF → #4DA3FF`，随推力脉动（相位交错） |
-| 喷口辉光 | 喷口处加法 Sprite（径向渐变贴图），半径 0.55·L，色 `#FFD9A0` |
-| 尾迹烟柱 | `Particles3D` SpriteParticle（烟团贴图），从喷口下方持续发射，向下速度 8–14 m/s + 随箭体上升相对拖尾，生命周期 1.6–2.6 s，颜色 `#E8EDF2 → #B9C4CF`，大小 0.5→2.6 m 膨胀，opacity 0.5，仅在 `engineOn && flameLevel>0.02` 时 emitting |
-| 地面烟尘 | 台面四周 4 向发射器，`engineOn && 离台高度 < 22 m` 时 emitting，rate ∝ flameLevel，水平速度 2.5–6 m/s，1.2–2.2 s 寿命，灰白到暖灰 |
-| 离台扬尘环 | 上升穿过 3–14 m 时短促爆发（`EmitBurst3D` 或 rate 提升），径向贴地扩散环 |
-| 点光 / 震动 | 见 4.4；震动幅度 `0.3 + 0.7·flameLevel`，可设置关闭 |
-| 冷凝泄压白雾 | 待发态极低概率/低开销（可选，默认关闭以保帧率） |
+## 11. 已知边界、缺失字段与需核心配合
 
-### 4.6 性能预算（1600×1000，RTX 3050 Laptop）
+1. **`craft-serve` catalog op**：核心 `craft-serve` 当前未暴露读取零件目录的 op，UI 暂以一次性
+   `pcw-headless serve --script` 只读查询替代；建议核心在 `craft-serve` 增加 `catalog` op
+   或在 `open/get_state` 响应中附带目录，避免二次进程。
+2. **Stage 动作子集**：核心 `validate_stage_plan` 当前支持 `ignite_engines` /
+   `shutdown_engines` / `deploy_parachute`；`jettison` 仅校验不执行，UI 不提供；不支持
+   `coast` 动作。
+3. **万向节偏转上限与工况**：本机近地 100% 推力 + 46° 姿态误差工况下核心摆管饱和于
+   **4.031°**；真实 5 km 上升段（4510 m, 150 m/s）转向 az 90°/el 60° 工况下核心实测
+   **5.979°**（核心报告最大 6.12°、限幅 8°），满足任务书 5–6° 摆管证据要求。UI 已完整消费
+   核心 `gimbal_quat/gimbal_deg`；近地工况角度较低是核心 TVC 限幅/控制增益结果，不是 UI 截断。
+4. **触地结果**：真实首飞中降落伞成功展开（`ParachuteDeployed`），核心 `landed=true` 但下降
+   法向速度约 36.7 m/s、触地法向撞击 36.5–36.7 m/s，事件流为 `GroundContact (T+00:49.8) →
+   GroundImpact → StructuralBreakup → ComponentSeparated`；核心相位保留 `wreck` 语义，UI 如实
+   显示（干重 · 无推进剂、控制权限「无控制权限（残骸）」、残骸/失能警告），不伪造软着陆。
+   若期望软着陆，需要核心调整伞衣阻力/着陆判定或由设计器配置更大伞衣。
+5. **1920×1080**：当前主机屏幕逻辑分辨率 1536×864（dpr 1.25），Qt 可见窗口被系统限制为
+   最大约 1539×844（物理抓图 1924×1055），因此「窗口实拍」仍是 1539×844。已用
+   `QT_QPA_PLATFORM=offscreen` 子进程以 1920×1080 真实生成两应用 QML 抓图
+   （`12_design_1920x1080_offscreen.png`、`25_flight_1920x1080_offscreen.png`，
+   `offscreen_1080_report.json`：`image_px=[1920,1080]`，两应用抓图内的面板布局坐标在窗内）；但 offscreen
+   平台无 OpenGL 表面（Scene3D 视口空白）且无 CJK 字体映射（Glyph 为方块），故该抓图**只作
+   1920×1080 QML 布局几何证据，不作 3D 视觉证据**（`acceptance_pass=false`，已如实记录），
+   3D 视觉证据全部来自真实可见窗口；1920×1080 默认布局另外由单测
+   `test_v3_metrics_and_floating_panel_defaults_fit_viewport` 在无窗条件下校验在窗内且不重叠。
+   1280×720 实窗截图可用（`11_design_1280x720.png`、`24_flight_1280x720.png`）。
+6. **发动机轴向长度（已对齐核心）**：核心 v3 的 `gimbal_pivot_local_m` 就是零件中心，核心
+   `nozzle_exit_local_m = pivot + R·(0,0,size.z/2)`，故 pivot→exit 摆管臂 = 引擎半高
+   **1.45 m**；UI 按任务书把**可见钟形喷管缩短为 0.78 m**（其余 0.67 m 为万向节组内的
+   球/卡环/供应颈/燃烧室），并把枢轴精确放在零件中心、出口放在零件底面（核心
+   `nozzle_exit_local_m`）。因此 `restExit==exit==[0,-4.86447,0]`、`pivot=[0,-3.41447,0]`、
+   臂 1.45 m，与核心接口 0 偏差，同时可见钟形满足 0.7–0.9 m 要求。
+7. **AA 运行时不可切**：`QQuickView` 不能进程内切换抗锯齿；已用独立子进程
+   `QSG_ANTIALIASING=0` 真实验证应用可正常运行（`layer_ab_report.json.aa_off_subprocess`，
+   rc=0, frames=46），并记录与默认画面差异，未声称做过进程内实时开关。
+8. **设计器属性面板分组**：检查器使用核心 `property_schema` 的 `group/advanced` 字段生成
+   「基础 / 结构 / 推进 / 气动（高级 · 默认折叠）」分组；属性值一律经 UI schema 预校验
+   （有限值、min/max、step 量化、enum options）后再交核心 `set_property` 作为最终权威。
+9. **核心联调（本轮已对齐）**：万向节枢轴/出口、Stage 目标、残骸/伞衣 HUD、5–6° 摆管等
+   核心 v3 最终 exe 均已真实联调；剩余仅核心侧建议项（catalog op、更多可执行 Stage 动作、
+   软着陆参数与 1920×1080 实际显示器）。UI 侧本轮顺带修复的联调缺陷：`FlightController`
+   原先调用不存在的 `EngineDriver.send_command / reset_mission`，且 `togglePause/setTimeScale`
+   未下发核心、重置后未把当前节流重新下发给新引擎进程；已改为 `queue_stage_activate /
+   request_reset / set_time_scale / set_paused` 并在新 generation 重新 `set_throttle`，
+   由 `test_flight_controller_uses_real_driver_entry_points` 回归覆盖。
 
-- 飞行态平均 FPS ≥ 50（目标 58–60），待发态 ≥ 55；UI 逻辑线程（16 ms 定时器）与 3D 渲染解耦。
-- 预算拆分：后处理（Glow+AO+FXAA）≤ 5 ms；阴影 2048² ≤ 2 ms；粒子 ≤ 400 活跃；每帧 Python→QML 属性更新仅：相机 8 个 float、火箭位姿 7 个 float、火焰 2 个、高亮 2 个 int + 少量遥测字符串（限频 30 Hz 刷新文本）。
-- 冷启动到可交互 ≤ 6 s（子进程握手 + 首帧 + 首次场景构建）；网格资产生成在开发期完成并入库，运行期仅加载 GLB（未知 def 兜底才即时生成并写入 `pcw_ui/assets/cache/`）。
+## 12. 测试、命令与 v3 证据
 
----
-
-## 5. 导入 / 打开流程
-
-```
-py -m pcw_ui [path]
-   ├─ 无参数 → fixtures/crafts/new.pcwcraft.json 存在? → 原生包（默认“New”）
-   │                              └ 不存在 → scenarios/rocket_first_flight.json（旧场景兜底）
-   ├─ *.pcwcraft.json / 含 craft+format 的 JSON → CraftPackage.from_dict → 原生载具
-   ├─ 旧场景 *.json → CraftPackage.from_scenario_dict（catalog 适配）→ 兼容载具（source.kind="scenario"）
-   └─ *.xml → tools/pcwformats.load_craft(path)（只读）→ CraftPackage.from_dict（source.kind="jno-xml"）
-                └ pcwformats 缺失 / PcwFormatError → 中文 Toast/模态错误，不崩溃、不自行解析 XML
-```
-
-- 顶栏主按钮 **打开载具**：`QFileDialog` 过滤 `载具包 (*.pcwcraft.json)` + `所有支持的载具 (*.json *.xml)`，起始目录 = 上次目录（首次=仓库根或 fixtures/crafts）。
-- 次级入口 **导入外部存档（临时桥接）**：菜单/小按钮收纳在“打开载具”右侧的 `…` 弹出菜单（“导入外部存档（临时桥接）…”、“重新载入当前载具”），仅筛选 `.xml`，起始目录 `…/Jundroo/SimpleRockets 2/UserData/CraftDesigns`（存在时），只读；不写回、不保存到该目录。文案中永远把“外部导入 · 临时桥接”作为小标签，不占主视觉。
-- 拖放：主窗口 `DropArea` 接受 `file:` URL（`.pcwcraft.json/.json/.xml`），拖入时显示遮罩“释放以打开载具”。
-- 打开流程：`controller.open_path(path)` → 解析包（不启动新引擎前先校验）→ 温和停止旧驱动 → 用包内 `scenario` 启动新的 `EngineDriver(document=…)`（generation+1）→ `hello + part_catalog` → 重新加载 `CraftDocument/SceneDescription` → 查询 `craft_analysis` → Toast 摘要：「已打开“New” · 5 个零件 · 3 条提示（可展开）」；`warnings` 在右卡引导区/事件 Tab 顶部可展开查看。
-- `Reset`（重置任务）：保持当前载具，`request_reset()` 重启引擎会话，回到待发态，清空事件与选择，可重复飞行。
-
-### 5.1 状态机
-
-```
-            ┌──────────── reset / open ────────────┐
-            ▼                                       │
-        [STANDBY 待发] ──点火(throttle>0 且 engine_active)──▶ [IGNITION 点火]
-            ▲                                                   │ 离地且 t_since>1.2s 或 clearance>1.5m
-            │                                                   ▼
-            │                                              [ASCENT 升空]
-            │                                                   │ engine_active=false（节流 0/耗尽）
-            │                                                   ▼
-            └── reset ──────────────────────────────────── [CUTOFF 关机/滑行] ── landed & 静止 ─▶ [LANDED 已着陆（仍属关机态徽标）]
-```
-
-- 阶段由核心事实推导（`engine_active / thrust_n / throttle / clearance_m / landed / tick`），控制器仅做展示状态枚举。
-- 切换：TopBar 阶段胶囊、时钟（待命 ↔ `T+mm:ss.s`）、左卡（概览 ↔ 遥测，200 ms 交叉淡入）、底坞主按钮文案/配色（点火发射 ↔ 关机 ↔ 重新点火）、提示条消失、Toast 事件确认。
-- 错误：引擎握手失败 → 加载帘错误态 + 重试按钮；运行中通信异常 → 顶栏状态点变红 + Toast，可“重置任务”恢复；导入错误 → 红色 Toast（中文原因）。
-
----
-
-## 6. 数据展示规则（只读事实）
-
-- **载具摘要**（待发）：来源 `craft_analysis`（`entity, part_count, wet_mass_kg, dry_mass_kg, propellant_kg, propellant_capacity_kg, engine_count, total_thrust_vac_n, isp_vac_s, twr_sea_level, delta_v_vac_m_s`），启动/重置/导入后查询一次并缓存。旧核心不支持时降级：总质量/推进剂取首帧 `derived.mass_kg / resources.propellant`，发动机数取 manifest/catalog，推重比/Δv 显示 `—` 并标注“核心未提供”。
-- **飞行遥测**（每帧）：`clearance_m` 优先，缺失回退 `altitude_m`（标签仍为“离地高度”，副注实际来源不影响阅读）；`vertical_speed_m_s / speed_m_s / mass_kg / thrust_n / thrust_to_weight / engine_active / mass_flow_kg_s / landed / resources.propellant`。
-- **零件详情**：名称/def/类别/角色来自 `CraftDocument.parts[uid]`；干质量、资源容量来自 catalog；当前质量/推进剂余量按 `state.entities[].assembly.parts[uid]`（同 uid）映射，缺失时回退 catalog × fill（待发初始值）；发动机推力/Isp 来自 catalog engine spec；乘员显示 `crew` 人数与“不渲染外部模型”的说明。
-- **事件**：`events` 的 `kind/tick/message/data` 映射中文摘要 + 时间戳（`tick·dt_core`）+ 类别图标色；最多保留 200 条，自动滚到最新。
-
----
-
-## 7. 验收对照（摘要，详见 `reports/ui_redesign/CHECKLIST.md`）
-
-| 验收项 | 设计保障 |
-|---|---|
-| 默认启动展示原生 “New” 4 可见件 + 乘员不渲染但可选 | 默认路径 + `CraftPackage` + `render=false` 处理 + 结构断言 |
-| 外部桥接入口经 `pcwformats.load_craft` 只读导入 | `CraftPackage.from_file(.xml)` + 导入菜单/拖放 + 中文错误 |
-| 首飞基准（点火/节流/离台/高度速度变化/质量推进剂下降/关机归零/重置） | 核心事实驱动 HUD 与特效；证据采集脚本全流程 |
-| 视觉达标 | 第 2、4 节；截图 + 像素级观感复核 |
-| 交互达标 | uid 全链路、相机、快捷键、Tab、弹层、拖放 |
-| 性能 | 后处理预算 + FPS 采样写入 `measurements.json` |
-| 测试与回归 | `pcw_ui/tests/**`、`--ui-smoke`、`--evidence-dir`、`legacy_*.png` |
-| 文档 | 本文档 + `CHECKLIST.md` + `measurements.*` |
-
----
-
-## 8. 架构说明与“可替换 UI 层”边界
-
-```
-┌────────────────────────────── pcw_ui ──────────────────────────────┐
-│ engine/   （协议层，纯 Python，无 Qt）                               │
-│   client.py  EngineConnection：pcw/1 JSON-Lines、hello/catalog/query  │
-│   driver.py  EngineDriver：实时时钟线程、命令合并、帧回调、craft_analysis│
-│   types.py   EngineFrame（与旧版语义一致）                            │
-├────────────────────────────────────────────────────────────────────┤
-│ model/    （纯 Python，无 Qt；可被任意 UI 技术复用）                    │
-│   catalog.py   PartDef / EngineSpec / PartCatalog（核心只读事实）       │
-│   package.py   CraftPackage.from_file/from_dict；CraftDocument；       │
-│                原生包 / 旧场景适配器；不依赖 Qt、不解析 XML             │
-│   visual.py    视觉角色：role、中文名、颜色、形状族（独立于物理目录）      │
-│   assembly.py  旧版 placement 文档（仅兼容保留）                        │
-├────────────────────────────────────────────────────────────────────┤
-│ render/   （3D 后端抽象 + QtQuick3D 实现）                            │
-│   scene.py     SceneView 抽象 + ScenePart/SceneDescription/RenderFrame │
-│                （全部以 uid 为身份；不出现 Qt 类型）                     │
-│   coordinates.py / camera.py / picking.py   纯 Python 数学               │
-│   qt_scene.py  QtQuick3D 实现（QQuickView + 桥接属性）                   │
-│   assets/      程序化网格/贴图生成器 + 生成产物（GLB/PNG/HDR）            │
-├────────────────────────────────────────────────────────────────────┤
-│ ui/        Qt 视图模型 / 控制器（唯一把 engine+model+render+QML 接线处）  │
-│ qml/       表现层（可整体替换，只通过 bridge / backend / viewport 交互）  │
-└────────────────────────────────────────────────────────────────────┘
-```
-
-- **替换 UI 技术**（如未来换 Web 渲染 HUD）：只需重写 `ui/` + `qml/`，实现同一 `SceneView` 抽象并消费 `CraftDocument`；`engine/model/render(math)` 不动。
-- **替换 3D 后端**（如路径追踪/Unreal）：实现 `SceneView` 同一接口（`load_scene/apply_frame/tick/focus_*/reset_view/toggle_follow/show/close/grab/set_selection`），`ui/` 无感知。
-- **未来自研编辑器**：`CraftDocument` 的 `parts[uid]`、`stages`、`bounds/com` 已是编辑态数据模型；编辑器只需在 `model/` 增加写操作与序列化为 `pcw.craft/1`，不触碰核心物理。
-- **禁止事项（已守卫）**：`engine/`、`model/` 不 import PySide6/Qt；`pcw_ui` 不出现 JNO XML 解析；3D/遥测不依赖 `source.kind` 或 `source_ref` 分支。
-
----
-
-## 9. 实现落地与设计对照（v1.1）
-
-### 9.1 运行时 3D 几何：参数化图元形状表（替代运行时加载 GLB）
-
-- **原因**：实测本机 Qt 6.12 的 `QQuick3D` 运行时网格加载器只读取 Qt 自有 `.mesh`（QSSG）二进制，不读取 glTF/GLB（GLB 仅构建期导入工具使用）；`QQuick3DGeometry` 自定义缓冲在该构建下不参与渲染。为了让“任意新 def 都能立即渲染、零外部网格依赖”，3D 表现改为 **纯 Python 参数化形状表 + QML 内置图元**。
-- **数据流**：`CraftDocument → scene_builder.SceneDescription（uid 身份，不变）→ render/primitives.py（ScenePart → shapes[]；site_payload → ground/pad/tower）→ RenderBridge.siteJson / partsJson[].shapes / adaptersJson[].shapes → Scene3D.qml Repeater3D + ShapeNode.qml（#Cube/#Cylinder/#Cone/#Sphere/#Rectangle + PrincipledMaterial）`。
-- **形状短键**：`k`(box/cyl/cone/sphere/rect)、`p`[x,y,z] m、`r`[rx,ry,rz]°、`s`[sx,sy,sz] m（内置图元为 100 单位，QML `scale = s/100`）、`c` 颜色、`m` 金属度、`ro` 粗糙度、`e` 自发光、`t` 贴图文件名、`ts` 平铺。调色板：`PEARL #E9EEF5`、`STEEL #AEBACB`、`STEEL_DARK #566579`、`GRAPHITE #222C3A`、`COPPER #C07A45`、`BELL #6E5A4B`、`GLASS_DARK #102A40`、`HAZARD_YELLOW #FFB020`。
-- **部件分支**（`part_shapes`）：`capsule`（上下球冠 + 筒体 + 舷窗 + 防热裙 + 黑胶带）、`tank`（筒体 + 椭球穹顶 + 黄黑警示带贴图 + 角色色环 + 深色级间套环 + 电缆整流槽 + 铭牌）、`engine`（推力架/级间环 + 泵组 + 铜色管路 + 万向节 + 铜质喉部环 + 钟形喷管 + 深色喉腔，无多余出口圆盘）、`parachute`（黄色伞舱 + 深色箍 + 双安装耳）、`generic`（role/category/size 兜底）。
-- **发射场**（`site_payload`）：草地矩形 4200 m（`rect` 绕 X −90°）+ 10 座远山椭球 + 两层混凝土地坪（Ø44 / Ø40 m）；发射台（相对 `padTopY`）：甲板、黄黑警示环、顶面、导流槽与黄条、蓝色安装环与深井、4 个压紧夹具、4 根灯柱、两端挡焰墙；塔架（相对 `groundY`，方位 `towerYawRad`）：4 腿、5 层横梁与 X 斜撑、顶盖、电梯芯、3 层平台、橙色乘员通道臂、脐带臂、2 盏泛光灯、红色航标球、避雷针。
-- **高亮壳**：选中/悬停部件以同形状第二份 Repeater 放大（1.02 / 1.008 / 1.02）叠加 `NoLighting + Screen + NoCulling + NeverDepthDraw` 材质：选中色 = 部件角色色、不透明度 0.38；悬停 = 白色、0.14。
-- **资产边界**：`assets/meshes/*.glb`、`assets/manifest.json`、`assets/factory.py`、`visual.asset_key_for` 与 `ScenePart.asset_url` 保留（身份/测试/未来后端可替换使用），QML 不再引用它们；`assets/textures/*`（混凝土、警示条、草地、火焰、烟团、天空 HDR、glow）继续被 3D 使用。
-
-### 9.2 环境与光照（实际参数，`Scene3D.qml`）
-
-- `SceneEnvironment`（本 Qt 版本的后处理参数直接位于 SceneEnvironment 上，非 `ExtendedSceneEnvironment`）：`SkyBox + lightProbe = textures/day_sky.hdr`、`TonemapModeFilmic`、`probeExposure 1.12`、`MSAA High`、`aoEnabled`（`aoStrength 55 / aoDistance 1.6 / aoSoftness 0.75 / aoDither / aoSampleRate 2`）、`Fog`（`#C6D9EA`，`density 0.00034`，`depthNear 60 / depthFar 1500`）。**未实现**：Glow/Bloom、Vignette、FXAA、ColorAdjustments（该构建的 SceneEnvironment 未暴露；视觉上以玻璃 HUD 渐变与加法尾焰补偿，实测帧率充裕，见 §9.6）。
-- 灯光：太阳 `DirectionalLight`（`#FFF1DC`，亮度 1.42，`euler (-40, 46, 0)`，`castsShadow`，`shadowFactor 48`，`shadowBias 0.03`，`shadowMapFar 110`，`ShadowMapQualityHigh`）+ 冷色天光补光（`#9FC7FF`，0.46）+ 地面暖反弹（`#FFE1BC`，0.24）+ 发动机 `PointLight`（`#FFB266`，`8.0 × flameLevel`，位于喷口下方 1.3 m）。
-
-### 9.3 尾焰与地烟（实际实现，`Scene3D.qml`）
-
-`flameLevel = clamp(thrust_n / 额定总推力, 0, 1)`（熄火为 0）；`flame` 节点随 `bridge.engineOn && flameLevel > 0.01` 显隐，位置 `exhaustX/Y/Z`、朝向随箭体四元数，长度 `plumeLen = (2.5 + 2.3·f) · pulse`，宽度 `w = 1.9 + 0.42·f`，`pulse` 在 0.94–1.06 间 200 ms 循环。
-
-| 层 | 图元 | 颜色 | 不透明度 | 尺寸 |
-|---|---|---|---|---|
-| 外焰 | `#Cone`（顶点朝上贴喷口） | `#FF7A33` | 0.42·f | 宽 w，长 plumeLen |
-| 中焰 | `#Cone` | `#FFB259` | 0.50·f | 宽 0.74w，长 0.82·plumeLen |
-| 白热内芯 | `#Cone` | `#FFF2D8` | 0.85·f | 宽 0.40w，长 0.62·plumeLen |
-| 喷口光团 | `#Sphere` | `#FFE4B0` | 0.55·f | 宽 0.34w，高 0.20w |
-
-三层均为 `NoLighting + Screen + NeverDepthDraw`，默认背面剔除（避免双面叠加出的线框感）。
-
-**地烟**（`groundSmoke`，替代 `ParticleSystem3D`）：22 个无光球体烟团，`ready` 常驻动画并按 `smokeActive = ready && engineOn && f > 0.02 && (rocketY − padTopY) < 26` 由材质不透明度门控；每个烟团 `SequentialAnimation(Infinite)` 周期 2700 ms、起始偏移 `index × 125 ms`，从半径 3.6–5.25 m、高度 1.5–3.6 m、Ø2.2 m 扩散到半径 8.2–11.8 m、高度 5.8–8.8 m、Ø5.2–7.0 m，同时 `fade` 0→0.85（160 ms）→0（2540 ms）；材质 `NoLighting`，双色 `#FFFFFF / #E8EFF8`，峰值不透明度约 0.8。该实现不依赖粒子子系统，帧率与截图完全确定。**未实现**：升空尾迹烟柱、离台扬尘环、马赫环。（`textures/smoke_puff.png` 与 `flame.png` 仍随资产生成，留作未来增强。）
-
-### 9.4 相机与布局（实际参数）
-
-- `OrbitCamera`：默认英雄机位 `yaw 32°`、`pitch 10.5°`、`FOV 42°`、距离 ≈ 21.7 m（原生 New 9.65 m 高）；`zoom(steps)` 正值拉近（`0.86^steps`）；`reset(snap)`、`focus`、`follow`、`shake` 均按设计实现。
-- `layout_metrics(w,h)`（`qt_scene.py`，QML `metrics` 同源）：窄屏（宽<1400 或高<800）`edge16 / panelW280 / topbarH52 / dockH76 / dockBottom16 / dockW560`；否则 `edge24 / panelW300 / topbarH56 / dockH84 / dockBottom22 / dockW620`；`panelY = edge+topbarH+10`、`insetLeft = edge+panelW+12`、`insetTop = edge+topbarH+12`、`insetBottom = dockBottom+dockH+14`。
-- `HelpPopover`：卡片 `min(600, h−56)` 高、两列 `ShortcutRow` 30 px、列间距 6 px、`KeyCap` 22 px，保证 1600×1000 与 1280×720 下不溢出、不遮挡底栏。
-- `FlightDock`：仅保留主操作按钮 + 节流滑杆（移除了待发提示气泡，避免文字透过玻璃残影）；`TopBar` tooltip 标注快捷键 `0 / R / H`。
-
-### 9.5 导入流程、状态机与数据展示（实现补记）
-
-- `CraftPackage.from_file`：原生包 `source_kind = "native"`（来源标签「原生载具」）；旧场景 `source_kind = "scenario"`（「兼容场景」）；外部 `.xml` 仅经 `tools/pcwformats.load_craft` 只读桥接，`source_kind = "jno-xml"`（「外部导入 · 临时桥接」），载入 Toast 明确“只读载入，不会回写原文件”。
-- 阶段机（`ui/controller.py`）：核心在台上待机也持续 tick，因此**不能以 `tick>0` 判断已点火**；控制器以 `_ignited`（遇到 `EngineIgnition / Ignition / EngineStart` 事件或遥测 `engine_on` 置真；重置 / 新 generation 首帧置假）区分“待机待发（standby）”与“关机滑行（cutoff）”；`engine_on` 时按 `landed → landed`、`_max_clearance_seen > 0.25 → ascent`、否则 `ignition`；落地且曾 > 0.5 m 记 `landed`。
-- 顶栏规格行：`{format} · {N} 件[ · S 级] · 湿重 {massText} kg`；窗口标题 `PCWEngine — {label}`。
-- 摘要 `craft_analysis` 优先；旧核心缺失时 `_refresh_summary` 走本地估算（标注“本地估算（核心未提供 craft_analysis）”，单测覆盖）。
-
-### 9.6 测试、验收命令与实测结果
-
-| 命令 | 作用 | 最近结果 |
-|---|---|---|
-| `py -m pcw_ui` | 交互模式（默认载具 `fixtures/crafts/new.pcwcraft.json`，缺失回退旧场景） | — |
-| `py -m pcw_ui --ui-smoke --screenshot P` | 自动化冒烟（JSON 摘要，退出码 0/1） | `ok: true`；冷启动 0.93–1.0 s；0 条 Qt/QML 消息；待发 FPS 107–140（多次运行） |
-| `py -m pcw_ui --evidence-dir reports/ui_redesign` | 脚本化首飞 + 截图 + `measurements.md/json` | `ok: true`（37/37 项检查 PASS） |
-| `py -m pytest pcw_ui/tests -q` | 单测（模型 / 图元 / 相机拾取 / 布局 / 驱动 / UI 冒烟 / 外部桥接） | **18 passed** |
-| `py -m pcw_ui.smoke` | 旧的无头场景验收工具（保留兼容） | 通过 |
-
-- 自动化模式在创建任何 Qt 对象前设置 `QT_ENABLE_HIGHDPI_SCALING=0`，确保截图像素尺寸确定；`QApplication` 来自 `QtWidgets`（支持文件对话框与 QQuickView）。
-- `--evidence-dir` 流程：`01_prelaunch` → 选中储罐 `02_part_selected` → 点火 `03_ignition` → 离台 `04_liftoff` → 飞行 HUD `05_flight_hud` → 帮助 `06_help` → `07_layout_1280x720` → `08_layout_1920x1080`（大于桌面工作区时临时 `FramelessWindowHint` 以取得真实 1920×1080 表面）→ 节流归零/关机检查（`09_after_cutoff.png`）→ 重置检查（`10_after_reset.png`）→ 旧场景回归（`legacy_first_flight.png`、`legacy_ignition.png`）。截图保存由 `QtSceneView.grab(path)` 完成（返回 QImage 并写盘）。
-- 性能（1600×1000，DPR 1.0，本机）：飞行段逐 0.8 s 窗口采样均值 ≈ 105–120 FPS（目标 ≥ 50）；p95 帧时 ≈ 14 ms；冷启动（UiController 构造 → 首帧到达）≈ 1.0 s（目标 ≤ 6 s）。详细数值见 `reports/ui_redesign/measurements.md`。
-- 测试文件：`pcw_ui/tests/conftest.py`、`test_model_and_render_math.py`（默认包选择、原生/旧场景加载、同 def 双实例 uid 区分、非法包拒绝、视觉层兜底、布局断点、场景构建、相机投影/拾取、图元形状表、无 craft_analysis 降级）、`test_engine.py`（旧场景驱动：暂停→节流→关机→重置；原生包驱动）、`test_ui_smoke.py`（`--ui-smoke` 全字段与截图尺寸断言）。
-
-### 9.7 已知边界与后续演进
-
-- 未实现 Glow/Vignette/FXAA（Qt 构建限制）与尾迹烟柱/马赫环；天空 HDR 较平淡；草地贴图在 100 m 以上高度可见拉伸。均不影响验收项。
-- `SceneView` 抽象保持不变：若未来 Qt 构建支持 `.mesh`/glTF 运行时加载或改用其他 3D 后端，只需替换 `render/qt_scene.py` 与 `qml/Scene3D.qml` 的图元实例化方式，`primitives.py` 可继续作为生成“形状意图”的数据源，`ui/` 与 `model/` 无需改动。
+- 测试：`py -m pytest pcw_ui/tests -q` → **140 passed, 1 warning in 19.95s**（`pytest.log`；
+  旧 135 项 + `test_v3_audit.py` 5 项：设计器 CTRL+S/CTRL+T 默认键位、启动器独立主页与
+  blank_craft_dict、设置/帮助 FloatingPanel、发动机万向节枢轴居中/钟形 0.78/出口吻合并对齐
+  核心、飞行右键环绕与设计左键 pick 源码契约）。
+- 两应用 + 启动器 smoke（真实核心，最终复跑）：
+  - `py -m pcw_ui.flight --smoke` → rc=0，`ok=true`，`camera.mode=locked`、
+    `craft_fixed=true`、`anchor_screen=[769.5,422.0]`、`engines[0].source=core_v3`、
+    `exit/restExit=-4.86447`（`smoke_flight.log`）。
+  - `py -m pcw_ui.design --smoke` → rc=0，`ok=true`、`service_ready=true`、`parts=5`、
+    `analysis wet=8475 dry=2075 prop=6400 dv=4001.86`、`validation 0 errors/4 warnings`
+    （`smoke_design.log`）。
+  - `py -m pcw_ui --smoke` → rc=0，`ok=true`（`smoke_launcher.log`）。
+  - `py -m pcw_ui.design --exercise reports/ui_redesign/v3/design_exercise` → rc=0，9 步全 ok
+    （`exercise.log`、`design_exercise/design_exercise.json`）。
+- 真实首飞链路（`mission_report.json`）：设计器另存 → 飞行器加载 `first_flight_craft.pcwcraft.json`
+  → 待发 `events=[]` 无假冲击 → Space 点火（`EngineIgnition`）→ 上升 → Space 第 2 级
+  （`EngineCutoff`/`ParachuteDeployed` T+00:19.7）→ max 868.0 m → 伞降 → `landed=true`
+  （wall 24.06 s @ time_scale=2）→ 触地 T+00:49.8：真实事件 `GroundContact`、
+  `GroundImpact`（法向 36.67 m/s，crashed）、`StructuralBreakup`、`ComponentSeparated`；
+  总渲染 1576 帧，600 帧运动样本锚点误差 0.0 px；上升/加速/开伞截屏 `40..47`。重置后
+  崩溃工况（俯仰 8° 冲向地面）同样产生真实 `GroundContact/GroundImpact/StructuralBreakup`
+  （`48_flight_ground_impact.png`、`49_flight_impact_aftermath.png`）。
+- 证据采集命令：
+  - 主证据：`py -m pcw_ui.evidence_v3 --out reports/ui_redesign/v3`（阶段
+    `design,flight,rings,mission,probe`，`evidence_summary.json` 全部 ok）。
+  - 补充审计：`py -m pcw_ui.evidence_v3_extra --out reports/ui_redesign/v3`（阶段
+    `launcher,audit,gimbal5km,layers,stall,offscreen`，`extra_summary.json` 全部采集 ok；
+    offscreen 仅布局证据，`acceptance_pass=false`）。
+  - 资产/几何：`py -m pcw_ui.assets.geometry_check --json reports/ui_redesign/v3/geometry_check.json`
+    （PASS）；`py -m pcw_ui.assets.preview_sheet --out reports/ui_redesign/v3/model_sheet.png
+    --json reports/ui_redesign/v3/model_sheet.json`；`py -m pcw_ui.plume_strip --out
+    reports/ui_redesign/v3/plume_altitude_strip.png`。
+- 证据索引与关键数字见 `reports/ui_redesign/v3/README.md`；截图覆盖设计器默认/拖拽折叠/
+  持久化/选中节点/增删改/Stage/导入/服务降级/双分辨率，飞行器默认/干净视口/设置改键/帮助/
+  双分辨率/双环四态/喷管静态与近地摆管/5 km 摆管峰值/首飞 8 张/崩溃 2 张，以及启动器 2 张、
+  设计器审计 6 张（60/60b/61/62/63/64）、`layer_ab/*` 逐层 A/B、`model_sheet.png` 与
+  `plume_altitude_strip.png`。

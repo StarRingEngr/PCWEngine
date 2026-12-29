@@ -1,0 +1,2016 @@
+{
+  "stage": "design",
+  "engine": "D:\\PCWEngine\\target\\release\\pcw-headless.exe",
+  "default": {
+    "diag": {
+      "app": "design",
+      "service_ready": true,
+      "service_status": "核心编辑服务就绪 · craft-serve",
+      "doc": "New",
+      "path": "fixtures/crafts/new.pcwcraft.json",
+      "revision": 0,
+      "can_undo": false,
+      "can_redo": false,
+      "selected_uid": 1,
+      "attach": "插入到 #1 Parachute Canister · top",
+      "parts": 5,
+      "analysis": {
+        "wet": 8475.0,
+        "dry": 2075.0,
+        "prop": 6400.0,
+        "dv": 4001.861004912256
+      },
+      "validation": {
+        "errors": 0,
+        "warnings": 4
+      },
+      "camera": {
+        "mode": "free",
+        "yaw_deg": 32.0,
+        "pitch_deg": 10.5,
+        "distance_m": 18.1465,
+        "target": [
+          0.0,
+          -0.0395,
+          0.0
+        ],
+        "locked_target": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "follow": true,
+        "fov_deg": 42.0,
+        "width": 1539,
+        "height": 844,
+        "margins": {
+          "insetLeft": 16.0,
+          "insetRight": 16.0,
+          "insetTop": 68.0,
+          "insetBottom": 16.0
+        },
+        "shake_enabled": false,
+        "position": [
+          9.4551,
+          3.2675,
+          15.1314
+        ],
+        "near": 0.1815,
+        "far": 725.86,
+        "focus_lift": 0.0,
+        "camera_pos": [
+          9.4551,
+          3.2675,
+          15.1314
+        ],
+        "rocket_pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "craft_pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "anchor": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "anchor_screen": [
+          769.4999999999999,
+          419.6479982333592
+        ],
+        "craft_fixed": false,
+        "fps": 147.78,
+        "frames": 0,
+        "app": "design"
+      },
+      "frames": 80,
+      "fps": 147.78,
+      "panels": {
+        "parts": {
+          "x": 16.0,
+          "y": 68.0,
+          "w": 276.0,
+          "h": 425.6,
+          "collapsed": false,
+          "visible": true,
+          "z": 3,
+          "snap": ""
+        },
+        "stage": {
+          "x": 16.0,
+          "y": 503.6,
+          "w": 276.0,
+          "h": 168.0,
+          "collapsed": false,
+          "visible": true,
+          "z": 2,
+          "snap": ""
+        },
+        "inspector": {
+          "x": 1203.0,
+          "y": 68.0,
+          "w": 320.0,
+          "h": 598.0,
+          "collapsed": false,
+          "visible": true,
+          "z": 3,
+          "snap": "right"
+        },
+        "summary": {
+          "x": 1203.0,
+          "y": 676.0,
+          "w": 320.0,
+          "h": 152.0,
+          "collapsed": false,
+          "visible": true,
+          "z": 2,
+          "snap": "right"
+        }
+      }
+    },
+    "window": [
+      1539,
+      844
+    ],
+    "screenshot": {
+      "path": "01_design_default.png",
+      "px": [
+        1924,
+        1055
+      ]
+    },
+    "engine_title": "PCWEngine Designer",
+    "qml_root": "file:///D:/PCWEngine/pcw_ui/qml_design/DesignRoot.qml",
+    "class_module": "pcw_ui.design.controller"
+  },
+  "drag_collapse": {
+    "panels_before": {
+      "parts": {
+        "x": 16.0,
+        "y": 68.0,
+        "w": 276.0,
+        "h": 425.6,
+        "collapsed": false,
+        "visible": true,
+        "z": 3,
+        "snap": ""
+      },
+      "stage": {
+        "x": 16.0,
+        "y": 503.6,
+        "w": 276.0,
+        "h": 168.0,
+        "collapsed": false,
+        "visible": true,
+        "z": 2,
+        "snap": ""
+      },
+      "inspector": {
+        "x": 1203.0,
+        "y": 68.0,
+        "w": 320.0,
+        "h": 598.0,
+        "collapsed": false,
+        "visible": true,
+        "z": 3,
+        "snap": "right"
+      },
+      "summary": {
+        "x": 1203.0,
+        "y": 676.0,
+        "w": 320.0,
+        "h": 152.0,
+        "collapsed": false,
+        "visible": true,
+        "z": 2,
+        "snap": "right"
+      }
+    },
+    "drag_from": [
+      154.0,
+      517.6
+    ],
+    "drag_to": [
+      474.0,
+      297.6
+    ],
+    "drag_sent": true,
+    "panels_after_drag": {
+      "parts": {
+        "x": 16.0,
+        "y": 68.0,
+        "w": 276.0,
+        "h": 425.6,
+        "collapsed": false,
+        "visible": true,
+        "z": 3,
+        "snap": ""
+      },
+      "stage": {
+        "x": 336.0,
+        "y": 284.0,
+        "w": 280.0,
+        "h": 168.0,
+        "collapsed": false,
+        "visible": true,
+        "z": 5,
+        "snap": ""
+      },
+      "inspector": {
+        "x": 1203.0,
+        "y": 68.0,
+        "w": 320.0,
+        "h": 598.0,
+        "collapsed": false,
+        "visible": true,
+        "z": 3,
+        "snap": "right"
+      },
+      "summary": {
+        "x": 1203.0,
+        "y": 676.0,
+        "w": 320.0,
+        "h": 152.0,
+        "collapsed": false,
+        "visible": true,
+        "z": 2,
+        "snap": "right"
+      }
+    },
+    "moved": true,
+    "drag_method": "QTest.mousePress/Move/Release on QQuickWindow",
+    "collapse_click": [
+      1500.1,
+      689.5
+    ],
+    "collapse_sent": true,
+    "panels_after_collapse": {
+      "parts": {
+        "x": 16.0,
+        "y": 68.0,
+        "w": 276.0,
+        "h": 425.6,
+        "collapsed": false,
+        "visible": true,
+        "z": 3,
+        "snap": ""
+      },
+      "stage": {
+        "x": 336.0,
+        "y": 284.0,
+        "w": 280.0,
+        "h": 168.0,
+        "collapsed": false,
+        "visible": true,
+        "z": 5,
+        "snap": ""
+      },
+      "inspector": {
+        "x": 1203.0,
+        "y": 68.0,
+        "w": 320.0,
+        "h": 598.0,
+        "collapsed": false,
+        "visible": true,
+        "z": 3,
+        "snap": "right"
+      },
+      "summary": {
+        "x": 1219.0,
+        "y": 676.0,
+        "w": 320.0,
+        "h": 152.0,
+        "collapsed": true,
+        "visible": true,
+        "z": 2,
+        "snap": "right"
+      }
+    },
+    "collapsed": true,
+    "collapse_method": "QTest.mouseClick on title-bar collapse button",
+    "screenshot": {
+      "path": "02_design_dragged_collapsed.png",
+      "px": [
+        1924,
+        1055
+      ]
+    },
+    "layout_file": "design_layout.json",
+    "layout_file_panels": {
+      "parts": {
+        "x": 16.0,
+        "y": 68.0,
+        "w": 276.0,
+        "h": 425.6,
+        "collapsed": false,
+        "visible": true,
+        "z": 3,
+        "snap": ""
+      },
+      "stage": {
+        "x": 336.0,
+        "y": 284.0,
+        "w": 280.0,
+        "h": 168.0,
+        "collapsed": false,
+        "visible": true,
+        "z": 5,
+        "snap": ""
+      },
+      "inspector": {
+        "x": 1203.0,
+        "y": 68.0,
+        "w": 320.0,
+        "h": 598.0,
+        "collapsed": false,
+        "visible": true,
+        "z": 3,
+        "snap": "right"
+      },
+      "summary": {
+        "x": 1219.0,
+        "y": 676.0,
+        "w": 320.0,
+        "h": 152.0,
+        "collapsed": true,
+        "visible": true,
+        "z": 2,
+        "snap": "right"
+      }
+    }
+  },
+  "persistence": {
+    "saved_on_disk": {
+      "parts": {
+        "x": 16.0,
+        "y": 68.0,
+        "w": 276.0,
+        "h": 425.6,
+        "collapsed": false,
+        "visible": true,
+        "z": 3,
+        "snap": ""
+      },
+      "stage": {
+        "x": 336.0,
+        "y": 284.0,
+        "w": 280.0,
+        "h": 168.0,
+        "collapsed": false,
+        "visible": true,
+        "z": 5,
+        "snap": ""
+      },
+      "inspector": {
+        "x": 1203.0,
+        "y": 68.0,
+        "w": 320.0,
+        "h": 598.0,
+        "collapsed": false,
+        "visible": true,
+        "z": 3,
+        "snap": "right"
+      },
+      "summary": {
+        "x": 1219.0,
+        "y": 676.0,
+        "w": 320.0,
+        "h": 152.0,
+        "collapsed": true,
+        "visible": true,
+        "z": 2,
+        "snap": "right"
+      }
+    },
+    "reloaded": {
+      "parts": {
+        "x": 16.0,
+        "y": 68.0,
+        "w": 276.0,
+        "h": 425.6,
+        "collapsed": false,
+        "visible": true,
+        "z": 3,
+        "snap": ""
+      },
+      "stage": {
+        "x": 336.0,
+        "y": 284.0,
+        "w": 280.0,
+        "h": 168.0,
+        "collapsed": false,
+        "visible": true,
+        "z": 5,
+        "snap": ""
+      },
+      "inspector": {
+        "x": 1203.0,
+        "y": 68.0,
+        "w": 320.0,
+        "h": 598.0,
+        "collapsed": false,
+        "visible": true,
+        "z": 3,
+        "snap": "right"
+      },
+      "summary": {
+        "x": 1219.0,
+        "y": 676.0,
+        "w": 320.0,
+        "h": 152.0,
+        "collapsed": true,
+        "visible": true,
+        "z": 2,
+        "snap": "right"
+      }
+    },
+    "stage_x_matches": true,
+    "summary_collapsed_matches": true,
+    "screenshot": {
+      "path": "03_design_persisted_reload.png",
+      "px": [
+        1924,
+        1055
+      ]
+    },
+    "diag": {
+      "app": "design",
+      "service_ready": true,
+      "service_status": "核心编辑服务就绪 · craft-serve",
+      "doc": "New",
+      "path": "fixtures/crafts/new.pcwcraft.json",
+      "revision": 0,
+      "can_undo": false,
+      "can_redo": false,
+      "selected_uid": 1,
+      "attach": "插入到 #1 Parachute Canister · top",
+      "parts": 5,
+      "analysis": {
+        "wet": 8475.0,
+        "dry": 2075.0,
+        "prop": 6400.0,
+        "dv": 4001.861004912256
+      },
+      "validation": {
+        "errors": 0,
+        "warnings": 4
+      },
+      "camera": {
+        "mode": "free",
+        "yaw_deg": 32.0,
+        "pitch_deg": 10.5,
+        "distance_m": 18.1465,
+        "target": [
+          0.0,
+          -0.0395,
+          0.0
+        ],
+        "locked_target": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "follow": true,
+        "fov_deg": 42.0,
+        "width": 1539,
+        "height": 844,
+        "margins": {
+          "insetLeft": 16.0,
+          "insetRight": 16.0,
+          "insetTop": 68.0,
+          "insetBottom": 16.0
+        },
+        "shake_enabled": false,
+        "position": [
+          9.4551,
+          3.2675,
+          15.1314
+        ],
+        "near": 0.1815,
+        "far": 725.86,
+        "focus_lift": 0.0,
+        "camera_pos": [
+          9.4551,
+          3.2675,
+          15.1314
+        ],
+        "rocket_pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "craft_pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "anchor": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "anchor_screen": [
+          769.4999999999999,
+          419.6479982333592
+        ],
+        "craft_fixed": false,
+        "fps": 0.0,
+        "frames": 0,
+        "app": "design"
+      },
+      "frames": 32,
+      "fps": 0.0,
+      "panels": {
+        "parts": {
+          "x": 16.0,
+          "y": 68.0,
+          "w": 276.0,
+          "h": 425.6,
+          "collapsed": false,
+          "visible": true,
+          "z": 3,
+          "snap": ""
+        },
+        "stage": {
+          "x": 336.0,
+          "y": 284.0,
+          "w": 280.0,
+          "h": 168.0,
+          "collapsed": false,
+          "visible": true,
+          "z": 5,
+          "snap": ""
+        },
+        "inspector": {
+          "x": 1203.0,
+          "y": 68.0,
+          "w": 320.0,
+          "h": 598.0,
+          "collapsed": false,
+          "visible": true,
+          "z": 3,
+          "snap": "right"
+        },
+        "summary": {
+          "x": 1219.0,
+          "y": 676.0,
+          "w": 320.0,
+          "h": 152.0,
+          "collapsed": true,
+          "visible": true,
+          "z": 2,
+          "snap": "right"
+        }
+      }
+    }
+  },
+  "select_nodes": {
+    "selected_uid": 2,
+    "attach": "插入到 #2 Fuel Tank M · top",
+    "nodes": [
+      {
+        "id": "top",
+        "label": "顶部接口 (top)",
+        "uid": 2,
+        "pos": [
+          0.0,
+          0.0,
+          -1.75
+        ],
+        "normal": [
+          0.0,
+          0.0,
+          -1.0
+        ],
+        "posText": "(0.00, 0.00, -1.75) m",
+        "normalText": "(+0, +0, -1)",
+        "radiusText": "r 1.00 m",
+        "typeText": "stack · 接受 stack",
+        "compatible": true,
+        "reason": "",
+        "state": "chosen",
+        "occupied": false,
+        "childUid": null,
+        "childTitle": "",
+        "stateLabel": "已选插入点"
+      },
+      {
+        "id": "bottom",
+        "label": "底部接口 (bottom)",
+        "uid": 2,
+        "pos": [
+          0.0,
+          0.0,
+          1.75
+        ],
+        "normal": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "posText": "(0.00, 0.00, 1.75) m",
+        "normalText": "(+0, +0, +1)",
+        "radiusText": "r 1.00 m",
+        "typeText": "stack · 接受 stack",
+        "compatible": true,
+        "reason": "",
+        "state": "occupied",
+        "occupied": true,
+        "childUid": 3,
+        "childTitle": "Liquid Engine M2",
+        "stateLabel": "已占用 · #3"
+      }
+    ],
+    "markers": null,
+    "screenshot": {
+      "path": "04_design_selected_nodes.png",
+      "px": [
+        1924,
+        1055
+      ]
+    },
+    "diag": {
+      "app": "design",
+      "service_ready": true,
+      "service_status": "核心编辑服务就绪 · craft-serve",
+      "doc": "New",
+      "path": "fixtures/crafts/new.pcwcraft.json",
+      "revision": 0,
+      "can_undo": false,
+      "can_redo": false,
+      "selected_uid": 2,
+      "attach": "插入到 #2 Fuel Tank M · top",
+      "parts": 5,
+      "analysis": {
+        "wet": 8475.0,
+        "dry": 2075.0,
+        "prop": 6400.0,
+        "dv": 4001.861004912256
+      },
+      "validation": {
+        "errors": 0,
+        "warnings": 4
+      },
+      "camera": {
+        "mode": "free",
+        "yaw_deg": 32.0,
+        "pitch_deg": 10.5,
+        "distance_m": 18.1465,
+        "target": [
+          0.0,
+          -0.0395,
+          0.0
+        ],
+        "locked_target": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "follow": true,
+        "fov_deg": 42.0,
+        "width": 1539,
+        "height": 844,
+        "margins": {
+          "insetLeft": 16.0,
+          "insetRight": 16.0,
+          "insetTop": 68.0,
+          "insetBottom": 16.0
+        },
+        "shake_enabled": false,
+        "position": [
+          9.4551,
+          3.2675,
+          15.1314
+        ],
+        "near": 0.1815,
+        "far": 725.86,
+        "focus_lift": 0.0,
+        "camera_pos": [
+          9.4551,
+          3.2675,
+          15.1314
+        ],
+        "rocket_pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "craft_pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "anchor": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "anchor_screen": [
+          769.4999999999999,
+          419.6479982333592
+        ],
+        "craft_fixed": false,
+        "fps": 0.0,
+        "frames": 0,
+        "app": "design"
+      },
+      "frames": 33,
+      "fps": 0.0,
+      "panels": {
+        "parts": {
+          "x": 16.0,
+          "y": 68.0,
+          "w": 276.0,
+          "h": 425.6,
+          "collapsed": false,
+          "visible": true,
+          "z": 3,
+          "snap": ""
+        },
+        "stage": {
+          "x": 336.0,
+          "y": 284.0,
+          "w": 280.0,
+          "h": 168.0,
+          "collapsed": false,
+          "visible": true,
+          "z": 5,
+          "snap": ""
+        },
+        "inspector": {
+          "x": 1203.0,
+          "y": 68.0,
+          "w": 320.0,
+          "h": 598.0,
+          "collapsed": false,
+          "visible": true,
+          "z": 3,
+          "snap": "right"
+        },
+        "summary": {
+          "x": 1219.0,
+          "y": 676.0,
+          "w": 320.0,
+          "h": 152.0,
+          "collapsed": true,
+          "visible": true,
+          "z": 2,
+          "snap": "right"
+        }
+      }
+    }
+  },
+  "add_part": {
+    "ok": true,
+    "parts_before": 5,
+    "parts_after": 6,
+    "new_uid": 5,
+    "screenshot": {
+      "path": "05_design_after_add.png",
+      "px": [
+        1924,
+        1055
+      ]
+    },
+    "diag": {
+      "app": "design",
+      "service_ready": true,
+      "service_status": "核心编辑服务就绪 · craft-serve",
+      "doc": "New",
+      "path": "fixtures/crafts/new.pcwcraft.json",
+      "revision": 1,
+      "can_undo": true,
+      "can_redo": false,
+      "selected_uid": 5,
+      "attach": "插入到 #5 Fuel Tank M · top",
+      "parts": 6,
+      "analysis": {
+        "wet": 15295.0,
+        "dry": 2495.0,
+        "prop": 12800.0,
+        "dv": 5156.71708798459
+      },
+      "validation": {
+        "errors": 0,
+        "warnings": 4
+      },
+      "camera": {
+        "mode": "free",
+        "yaw_deg": 32.0,
+        "pitch_deg": 10.5,
+        "distance_m": 18.1465,
+        "target": [
+          0.0,
+          -1.3795,
+          0.0
+        ],
+        "locked_target": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "follow": true,
+        "fov_deg": 42.0,
+        "width": 1539,
+        "height": 844,
+        "margins": {
+          "insetLeft": 16.0,
+          "insetRight": 16.0,
+          "insetTop": 68.0,
+          "insetBottom": 16.0
+        },
+        "shake_enabled": false,
+        "position": [
+          9.4552,
+          1.9275,
+          15.1314
+        ],
+        "near": 0.1815,
+        "far": 725.86,
+        "focus_lift": 0.0,
+        "camera_pos": [
+          9.4552,
+          1.9275,
+          15.1314
+        ],
+        "rocket_pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "craft_pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "anchor": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "anchor_screen": [
+          769.5,
+          338.67376844984545
+        ],
+        "craft_fixed": false,
+        "fps": 0.0,
+        "frames": 0,
+        "app": "design"
+      },
+      "frames": 34,
+      "fps": 0.0,
+      "panels": {
+        "parts": {
+          "x": 16.0,
+          "y": 68.0,
+          "w": 276.0,
+          "h": 425.6,
+          "collapsed": false,
+          "visible": true,
+          "z": 3,
+          "snap": ""
+        },
+        "stage": {
+          "x": 336.0,
+          "y": 284.0,
+          "w": 280.0,
+          "h": 168.0,
+          "collapsed": false,
+          "visible": true,
+          "z": 5,
+          "snap": ""
+        },
+        "inspector": {
+          "x": 1203.0,
+          "y": 68.0,
+          "w": 320.0,
+          "h": 598.0,
+          "collapsed": false,
+          "visible": true,
+          "z": 3,
+          "snap": "right"
+        },
+        "summary": {
+          "x": 1219.0,
+          "y": 676.0,
+          "w": 320.0,
+          "h": 152.0,
+          "collapsed": true,
+          "visible": true,
+          "z": 2,
+          "snap": "right"
+        }
+      }
+    }
+  },
+  "property_edit": {
+    "ok": true,
+    "uid": 5,
+    "fill_row_before": {
+      "key": "fill",
+      "value": 1.0,
+      "editable": true,
+      "min": 0.0,
+      "max": 1.0,
+      "step": 0.05
+    },
+    "fill_after": 0.5,
+    "analysis_before": {
+      "wet": 15295.0,
+      "dry": 2495.0,
+      "prop": 12800.0,
+      "dv": 5156.71708798459
+    },
+    "analysis_after": {
+      "wet": 12095.0,
+      "dry": 2495.0,
+      "prop": 9600.0,
+      "dv": 4489.150848863436
+    },
+    "status": "已设置 #5.fill = 0.5 · 核心 rev 2 · WET_MASS -3,200 kg · PROPELLANT -3,200 kg · DELTA_V -668 m/s · TWR +0.21",
+    "delta_note": "WET_MASS -3,200 kg · PROPELLANT -3,200 kg · DELTA_V -668 m/s · TWR +0.21",
+    "screenshot": {
+      "path": "06_design_property_edited.png",
+      "px": [
+        1924,
+        1055
+      ]
+    },
+    "diag": {
+      "app": "design",
+      "service_ready": true,
+      "service_status": "核心编辑服务就绪 · craft-serve",
+      "doc": "New",
+      "path": "fixtures/crafts/new.pcwcraft.json",
+      "revision": 2,
+      "can_undo": true,
+      "can_redo": false,
+      "selected_uid": 5,
+      "attach": "插入到 #5 Fuel Tank M · bottom",
+      "parts": 6,
+      "analysis": {
+        "wet": 12095.0,
+        "dry": 2495.0,
+        "prop": 9600.0,
+        "dv": 4489.150848863436
+      },
+      "validation": {
+        "errors": 0,
+        "warnings": 4
+      },
+      "camera": {
+        "mode": "free",
+        "yaw_deg": 32.0,
+        "pitch_deg": 10.5,
+        "distance_m": 18.1465,
+        "target": [
+          0.0,
+          -0.8978,
+          0.0
+        ],
+        "locked_target": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "follow": true,
+        "fov_deg": 42.0,
+        "width": 1539,
+        "height": 844,
+        "margins": {
+          "insetLeft": 16.0,
+          "insetRight": 16.0,
+          "insetTop": 68.0,
+          "insetBottom": 16.0
+        },
+        "shake_enabled": false,
+        "position": [
+          9.4552,
+          2.4091,
+          15.1314
+        ],
+        "near": 0.1815,
+        "far": 725.86,
+        "focus_lift": 0.0,
+        "camera_pos": [
+          9.4552,
+          2.4091,
+          15.1314
+        ],
+        "rocket_pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "craft_pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "anchor": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "anchor_screen": [
+          769.5,
+          368.0326948531193
+        ],
+        "craft_fixed": false,
+        "fps": 0.0,
+        "frames": 0,
+        "app": "design"
+      },
+      "frames": 36,
+      "fps": 0.0,
+      "panels": {
+        "parts": {
+          "x": 16.0,
+          "y": 68.0,
+          "w": 276.0,
+          "h": 425.6,
+          "collapsed": false,
+          "visible": true,
+          "z": 3,
+          "snap": ""
+        },
+        "stage": {
+          "x": 336.0,
+          "y": 284.0,
+          "w": 280.0,
+          "h": 168.0,
+          "collapsed": false,
+          "visible": true,
+          "z": 5,
+          "snap": ""
+        },
+        "inspector": {
+          "x": 1203.0,
+          "y": 68.0,
+          "w": 320.0,
+          "h": 598.0,
+          "collapsed": false,
+          "visible": true,
+          "z": 3,
+          "snap": "right"
+        },
+        "summary": {
+          "x": 1219.0,
+          "y": 676.0,
+          "w": 320.0,
+          "h": 152.0,
+          "collapsed": true,
+          "visible": true,
+          "z": 2,
+          "snap": "right"
+        }
+      }
+    }
+  },
+  "stage_edit": {
+    "ok": true,
+    "stages": 3,
+    "diag": {
+      "app": "design",
+      "service_ready": true,
+      "service_status": "核心编辑服务就绪 · craft-serve",
+      "doc": "New",
+      "path": "fixtures/crafts/new.pcwcraft.json",
+      "revision": 3,
+      "can_undo": true,
+      "can_redo": false,
+      "selected_uid": 5,
+      "attach": "插入到 #5 Fuel Tank M · bottom",
+      "parts": 6,
+      "analysis": {
+        "wet": 12095.0,
+        "dry": 2495.0,
+        "prop": 9600.0,
+        "dv": 4489.150848863436
+      },
+      "validation": {
+        "errors": 0,
+        "warnings": 4
+      },
+      "camera": {
+        "mode": "free",
+        "yaw_deg": 32.0,
+        "pitch_deg": 10.5,
+        "distance_m": 18.1465,
+        "target": [
+          0.0,
+          -0.8978,
+          0.0
+        ],
+        "locked_target": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "follow": true,
+        "fov_deg": 42.0,
+        "width": 1539,
+        "height": 844,
+        "margins": {
+          "insetLeft": 16.0,
+          "insetRight": 16.0,
+          "insetTop": 68.0,
+          "insetBottom": 16.0
+        },
+        "shake_enabled": false,
+        "position": [
+          9.4552,
+          2.4091,
+          15.1314
+        ],
+        "near": 0.1815,
+        "far": 725.86,
+        "focus_lift": 0.0,
+        "camera_pos": [
+          9.4552,
+          2.4091,
+          15.1314
+        ],
+        "rocket_pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "craft_pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "anchor": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "anchor_screen": [
+          769.5,
+          368.0326948531193
+        ],
+        "craft_fixed": false,
+        "fps": 0.0,
+        "frames": 0,
+        "app": "design"
+      },
+      "frames": 43,
+      "fps": 0.0,
+      "panels": {
+        "parts": {
+          "x": 16.0,
+          "y": 68.0,
+          "w": 276.0,
+          "h": 425.6,
+          "collapsed": false,
+          "visible": true,
+          "z": 3,
+          "snap": ""
+        },
+        "stage": {
+          "x": 336.0,
+          "y": 284.0,
+          "w": 280.0,
+          "h": 168.0,
+          "collapsed": false,
+          "visible": true,
+          "z": 5,
+          "snap": ""
+        },
+        "inspector": {
+          "x": 1203.0,
+          "y": 68.0,
+          "w": 320.0,
+          "h": 598.0,
+          "collapsed": false,
+          "visible": true,
+          "z": 3,
+          "snap": "right"
+        },
+        "summary": {
+          "x": 1219.0,
+          "y": 676.0,
+          "w": 320.0,
+          "h": 152.0,
+          "collapsed": true,
+          "visible": true,
+          "z": 2,
+          "snap": "right"
+        }
+      }
+    },
+    "screenshot": {
+      "path": "07_design_stage_edited.png",
+      "px": [
+        1924,
+        1055
+      ]
+    }
+  },
+  "remove_part": {
+    "ok": true,
+    "parts_after": 5,
+    "undo_redo": {
+      "undo_ok": true,
+      "redo_ok": true,
+      "parts_after_undo": 6,
+      "parts_after_redo": 6
+    },
+    "screenshot": {
+      "path": "08_design_after_delete.png",
+      "px": [
+        1924,
+        1055
+      ]
+    },
+    "diag": {
+      "app": "design",
+      "service_ready": true,
+      "service_status": "核心编辑服务就绪 · craft-serve",
+      "doc": "New",
+      "path": "fixtures/crafts/new.pcwcraft.json",
+      "revision": 6,
+      "can_undo": true,
+      "can_redo": false,
+      "selected_uid": 2,
+      "attach": "插入到 #2 Fuel Tank M · top",
+      "parts": 5,
+      "analysis": {
+        "wet": 8475.0,
+        "dry": 2075.0,
+        "prop": 6400.0,
+        "dv": 4001.861004912256
+      },
+      "validation": {
+        "errors": 0,
+        "warnings": 5
+      },
+      "camera": {
+        "mode": "free",
+        "yaw_deg": 32.0,
+        "pitch_deg": 10.5,
+        "distance_m": 18.1465,
+        "target": [
+          0.0,
+          -0.0395,
+          0.0
+        ],
+        "locked_target": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "follow": true,
+        "fov_deg": 42.0,
+        "width": 1539,
+        "height": 844,
+        "margins": {
+          "insetLeft": 16.0,
+          "insetRight": 16.0,
+          "insetTop": 68.0,
+          "insetBottom": 16.0
+        },
+        "shake_enabled": false,
+        "position": [
+          9.4552,
+          3.2675,
+          15.1314
+        ],
+        "near": 0.1815,
+        "far": 725.86,
+        "focus_lift": 0.0,
+        "camera_pos": [
+          9.4552,
+          3.2675,
+          15.1314
+        ],
+        "rocket_pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "craft_pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "anchor": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "anchor_screen": [
+          769.5,
+          419.6480024205274
+        ],
+        "craft_fixed": false,
+        "fps": 0.0,
+        "frames": 0,
+        "app": "design"
+      },
+      "frames": 50,
+      "fps": 0.0,
+      "panels": {
+        "parts": {
+          "x": 16.0,
+          "y": 68.0,
+          "w": 276.0,
+          "h": 425.6,
+          "collapsed": false,
+          "visible": true,
+          "z": 3,
+          "snap": ""
+        },
+        "stage": {
+          "x": 336.0,
+          "y": 284.0,
+          "w": 280.0,
+          "h": 168.0,
+          "collapsed": false,
+          "visible": true,
+          "z": 5,
+          "snap": ""
+        },
+        "inspector": {
+          "x": 1203.0,
+          "y": 68.0,
+          "w": 320.0,
+          "h": 598.0,
+          "collapsed": false,
+          "visible": true,
+          "z": 3,
+          "snap": "right"
+        },
+        "summary": {
+          "x": 1219.0,
+          "y": 676.0,
+          "w": 320.0,
+          "h": 152.0,
+          "collapsed": true,
+          "visible": true,
+          "z": 2,
+          "snap": "right"
+        }
+      }
+    }
+  },
+  "save_for_flight": {
+    "ok": true,
+    "file": "first_flight_craft.pcwcraft.json",
+    "exists": true,
+    "is_fixture": false,
+    "diag": {
+      "app": "design",
+      "service_ready": true,
+      "service_status": "核心编辑服务就绪 · craft-serve",
+      "doc": "New",
+      "path": "reports/ui_redesign/v3/first_flight_craft.pcwcraft.json",
+      "revision": 6,
+      "can_undo": true,
+      "can_redo": false,
+      "selected_uid": 2,
+      "attach": "插入到 #2 Fuel Tank M · top",
+      "parts": 5,
+      "analysis": {
+        "wet": 8475.0,
+        "dry": 2075.0,
+        "prop": 6400.0,
+        "dv": 4001.861004912256
+      },
+      "validation": {
+        "errors": 0,
+        "warnings": 5
+      },
+      "camera": {
+        "mode": "free",
+        "yaw_deg": 32.0,
+        "pitch_deg": 10.5,
+        "distance_m": 18.1465,
+        "target": [
+          0.0,
+          -0.0395,
+          0.0
+        ],
+        "locked_target": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "follow": true,
+        "fov_deg": 42.0,
+        "width": 1539,
+        "height": 844,
+        "margins": {
+          "insetLeft": 16.0,
+          "insetRight": 16.0,
+          "insetTop": 68.0,
+          "insetBottom": 16.0
+        },
+        "shake_enabled": false,
+        "position": [
+          9.4552,
+          3.2675,
+          15.1314
+        ],
+        "near": 0.1815,
+        "far": 725.86,
+        "focus_lift": 0.0,
+        "camera_pos": [
+          9.4552,
+          3.2675,
+          15.1314
+        ],
+        "rocket_pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "craft_pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "anchor": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "anchor_screen": [
+          769.5,
+          419.6480024205274
+        ],
+        "craft_fixed": false,
+        "fps": 1000.0,
+        "frames": 0,
+        "app": "design"
+      },
+      "frames": 52,
+      "fps": 1000.0,
+      "panels": {
+        "parts": {
+          "x": 16.0,
+          "y": 68.0,
+          "w": 276.0,
+          "h": 425.6,
+          "collapsed": false,
+          "visible": true,
+          "z": 3,
+          "snap": ""
+        },
+        "stage": {
+          "x": 336.0,
+          "y": 284.0,
+          "w": 280.0,
+          "h": 168.0,
+          "collapsed": false,
+          "visible": true,
+          "z": 5,
+          "snap": ""
+        },
+        "inspector": {
+          "x": 1203.0,
+          "y": 68.0,
+          "w": 320.0,
+          "h": 598.0,
+          "collapsed": false,
+          "visible": true,
+          "z": 3,
+          "snap": "right"
+        },
+        "summary": {
+          "x": 1219.0,
+          "y": 676.0,
+          "w": 320.0,
+          "h": 152.0,
+          "collapsed": true,
+          "visible": true,
+          "z": 2,
+          "snap": "right"
+        }
+      }
+    }
+  },
+  "jno_import": {
+    "ok": true,
+    "source": "fixtures\\jno\\__new__.xml",
+    "screenshot": {
+      "path": "09_design_jno_import.png",
+      "px": [
+        1924,
+        1055
+      ]
+    },
+    "diag": {
+      "app": "design",
+      "service_ready": true,
+      "service_status": "核心编辑服务就绪 · craft-serve",
+      "doc": "New",
+      "path": "reports/ui_redesign/v3/_state/design_write/imported/__new__.pcwcraft.json",
+      "revision": 0,
+      "can_undo": false,
+      "can_redo": false,
+      "selected_uid": 1,
+      "attach": "插入到 #1 Parachute Canister · top",
+      "parts": 5,
+      "analysis": {
+        "wet": 8475.0,
+        "dry": 2075.0,
+        "prop": 6400.0,
+        "dv": 4001.861004912256
+      },
+      "validation": {
+        "errors": 0,
+        "warnings": 4
+      },
+      "camera": {
+        "mode": "free",
+        "yaw_deg": 32.0,
+        "pitch_deg": 10.5,
+        "distance_m": 18.1465,
+        "target": [
+          0.0,
+          -0.0395,
+          0.0
+        ],
+        "locked_target": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "follow": true,
+        "fov_deg": 42.0,
+        "width": 1539,
+        "height": 844,
+        "margins": {
+          "insetLeft": 16.0,
+          "insetRight": 16.0,
+          "insetTop": 68.0,
+          "insetBottom": 16.0
+        },
+        "shake_enabled": false,
+        "position": [
+          9.4552,
+          3.2675,
+          15.1314
+        ],
+        "near": 0.1815,
+        "far": 725.86,
+        "focus_lift": 0.0,
+        "camera_pos": [
+          9.4552,
+          3.2675,
+          15.1314
+        ],
+        "rocket_pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "craft_pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "anchor": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "anchor_screen": [
+          769.5,
+          419.6480024205274
+        ],
+        "craft_fixed": false,
+        "fps": 0.0,
+        "frames": 0,
+        "app": "design"
+      },
+      "frames": 9,
+      "fps": 0.0,
+      "panels": {
+        "parts": {
+          "x": 16.0,
+          "y": 68.0,
+          "w": 276.0,
+          "h": 425.6,
+          "collapsed": false,
+          "visible": true,
+          "z": 3,
+          "snap": ""
+        },
+        "stage": {
+          "x": 16.0,
+          "y": 503.6,
+          "w": 276.0,
+          "h": 168.0,
+          "collapsed": false,
+          "visible": true,
+          "z": 2,
+          "snap": ""
+        },
+        "inspector": {
+          "x": 1203.0,
+          "y": 68.0,
+          "w": 320.0,
+          "h": 598.0,
+          "collapsed": false,
+          "visible": true,
+          "z": 3,
+          "snap": "right"
+        },
+        "summary": {
+          "x": 1203.0,
+          "y": 676.0,
+          "w": 320.0,
+          "h": 152.0,
+          "collapsed": false,
+          "visible": true,
+          "z": 2,
+          "snap": "right"
+        }
+      }
+    },
+    "note": "JNO 导入（tools.pcwformats compile）→ __new__.pcwcraft.json · compiled D:\\PCWEngine\\fixtures\\jno\\__new__.xml -> D:\\PCWEngine\\reports\\ui_redesign\\v3\\_state\\design_write\\imported\\__new__.pcwcraft.json: 5 parts, 4 warnings",
+    "status": "已导入 __new__.xml 并由核心打开（__new__.pcwcraft.json）"
+  },
+  "service_unavailable": {
+    "service_ready": false,
+    "detail": "未找到 pcw-headless（请先 cargo build --release -p pcw-headless）",
+    "status": "",
+    "screenshot": {
+      "path": "10_design_service_unavailable.png",
+      "px": [
+        1600,
+        900
+      ]
+    },
+    "diag": {
+      "app": "design",
+      "service_ready": false,
+      "service_status": "核心编辑服务未就绪",
+      "doc": "未打开载具",
+      "path": "—",
+      "revision": 0,
+      "can_undo": false,
+      "can_redo": false,
+      "selected_uid": -1,
+      "attach": "未选择插入位置",
+      "parts": 0,
+      "analysis": {
+        "wet": null,
+        "dry": null,
+        "prop": null,
+        "dv": null
+      },
+      "validation": {
+        "errors": 0,
+        "warnings": 0
+      },
+      "camera": {},
+      "frames": 43,
+      "fps": 74.73,
+      "panels": {
+        "parts": {
+          "x": 12.0,
+          "y": 60.0,
+          "w": 252.0,
+          "h": 362.88000000000005,
+          "collapsed": false,
+          "visible": true,
+          "z": 3,
+          "snap": ""
+        },
+        "stage": {
+          "x": 12.0,
+          "y": 432.88000000000005,
+          "w": 252.0,
+          "h": 150.0,
+          "collapsed": false,
+          "visible": true,
+          "z": 2,
+          "snap": ""
+        },
+        "inspector": {
+          "x": 980.0,
+          "y": 60.0,
+          "w": 288.0,
+          "h": 502.0,
+          "collapsed": false,
+          "visible": true,
+          "z": 3,
+          "snap": "right"
+        },
+        "summary": {
+          "x": 980.0,
+          "y": 572.0,
+          "w": 288.0,
+          "h": 136.0,
+          "collapsed": false,
+          "visible": true,
+          "z": 2,
+          "snap": "right"
+        }
+      }
+    },
+    "add_part_blocked": true
+  },
+  "size_1280x720": {
+    "requested": [
+      1280,
+      720
+    ],
+    "window": [
+      1280,
+      720
+    ],
+    "screenshot": {
+      "path": "11_design_1280x720.png",
+      "px": [
+        1600,
+        900
+      ]
+    },
+    "diag": {
+      "app": "design",
+      "service_ready": true,
+      "service_status": "核心编辑服务就绪 · craft-serve",
+      "doc": "New",
+      "path": "fixtures/crafts/new.pcwcraft.json",
+      "revision": 0,
+      "can_undo": false,
+      "can_redo": false,
+      "selected_uid": 1,
+      "attach": "插入到 #1 Parachute Canister · top",
+      "parts": 5,
+      "analysis": {
+        "wet": 8475.0,
+        "dry": 2075.0,
+        "prop": 6400.0,
+        "dv": 4001.861004912256
+      },
+      "validation": {
+        "errors": 0,
+        "warnings": 4
+      },
+      "camera": {
+        "mode": "free",
+        "yaw_deg": 32.0,
+        "pitch_deg": 10.5,
+        "distance_m": 18.156,
+        "target": [
+          0.0,
+          -0.0395,
+          0.0
+        ],
+        "locked_target": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "follow": true,
+        "fov_deg": 42.0,
+        "width": 1280,
+        "height": 720,
+        "margins": {
+          "insetLeft": 12.0,
+          "insetRight": 12.0,
+          "insetTop": 60.0,
+          "insetBottom": 12.0
+        },
+        "shake_enabled": false,
+        "position": [
+          9.4601,
+          3.2692,
+          15.1394
+        ],
+        "near": 0.1816,
+        "far": 726.24,
+        "focus_lift": 0.0,
+        "camera_pos": [
+          9.4601,
+          3.2692,
+          15.1394
+        ],
+        "rocket_pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "craft_pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "anchor": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "anchor_screen": [
+          639.9999999999999,
+          357.99460943854075
+        ],
+        "craft_fixed": false,
+        "fps": 0.0,
+        "frames": 0,
+        "app": "design"
+      },
+      "frames": 39,
+      "fps": 0.0,
+      "panels": {
+        "parts": {
+          "x": 12.0,
+          "y": 60.0,
+          "w": 252.0,
+          "h": 362.88000000000005,
+          "collapsed": false,
+          "visible": true,
+          "z": 3,
+          "snap": ""
+        },
+        "stage": {
+          "x": 12.0,
+          "y": 432.88000000000005,
+          "w": 252.0,
+          "h": 150.0,
+          "collapsed": false,
+          "visible": true,
+          "z": 2,
+          "snap": ""
+        },
+        "inspector": {
+          "x": 980.0,
+          "y": 60.0,
+          "w": 288.0,
+          "h": 502.0,
+          "collapsed": false,
+          "visible": true,
+          "z": 3,
+          "snap": "right"
+        },
+        "summary": {
+          "x": 980.0,
+          "y": 572.0,
+          "w": 288.0,
+          "h": 136.0,
+          "collapsed": false,
+          "visible": true,
+          "z": 2,
+          "snap": "right"
+        }
+      }
+    }
+  },
+  "size_1920x1080": {
+    "requested": [
+      1920,
+      1080
+    ],
+    "window": [
+      1539,
+      844
+    ],
+    "screenshot": {
+      "path": "12_design_1920x1080.png",
+      "px": [
+        1924,
+        1055
+      ]
+    },
+    "diag": {
+      "app": "design",
+      "service_ready": true,
+      "service_status": "核心编辑服务就绪 · craft-serve",
+      "doc": "New",
+      "path": "fixtures/crafts/new.pcwcraft.json",
+      "revision": 0,
+      "can_undo": false,
+      "can_redo": false,
+      "selected_uid": 1,
+      "attach": "插入到 #1 Parachute Canister · top",
+      "parts": 5,
+      "analysis": {
+        "wet": 8475.0,
+        "dry": 2075.0,
+        "prop": 6400.0,
+        "dv": 4001.861004912256
+      },
+      "validation": {
+        "errors": 0,
+        "warnings": 4
+      },
+      "camera": {
+        "mode": "free",
+        "yaw_deg": 32.0,
+        "pitch_deg": 10.5,
+        "distance_m": 18.1465,
+        "target": [
+          0.0,
+          -0.0395,
+          0.0
+        ],
+        "locked_target": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "follow": true,
+        "fov_deg": 42.0,
+        "width": 1539,
+        "height": 844,
+        "margins": {
+          "insetLeft": 16.0,
+          "insetRight": 16.0,
+          "insetTop": 68.0,
+          "insetBottom": 16.0
+        },
+        "shake_enabled": false,
+        "position": [
+          9.4551,
+          3.2675,
+          15.1314
+        ],
+        "near": 0.1815,
+        "far": 725.86,
+        "focus_lift": 0.0,
+        "camera_pos": [
+          9.4551,
+          3.2675,
+          15.1314
+        ],
+        "rocket_pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "craft_pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "anchor": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "anchor_screen": [
+          769.4999999999999,
+          419.6479982333592
+        ],
+        "craft_fixed": false,
+        "fps": 0.0,
+        "frames": 0,
+        "app": "design"
+      },
+      "frames": 33,
+      "fps": 0.0,
+      "panels": {
+        "parts": {
+          "x": 16.0,
+          "y": 68.0,
+          "w": 276.0,
+          "h": 425.6,
+          "collapsed": false,
+          "visible": true,
+          "z": 3,
+          "snap": ""
+        },
+        "stage": {
+          "x": 16.0,
+          "y": 503.6,
+          "w": 276.0,
+          "h": 168.0,
+          "collapsed": false,
+          "visible": true,
+          "z": 2,
+          "snap": ""
+        },
+        "inspector": {
+          "x": 1203.0,
+          "y": 68.0,
+          "w": 320.0,
+          "h": 598.0,
+          "collapsed": false,
+          "visible": true,
+          "z": 3,
+          "snap": "right"
+        },
+        "summary": {
+          "x": 1203.0,
+          "y": 676.0,
+          "w": 320.0,
+          "h": 152.0,
+          "collapsed": false,
+          "visible": true,
+          "z": 2,
+          "snap": "right"
+        }
+      }
+    }
+  }
+}

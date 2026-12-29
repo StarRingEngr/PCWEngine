@@ -1,0 +1,180 @@
+{
+  "ok": true,
+  "craft": "New",
+  "load_error": "",
+  "engine_online": true,
+  "frames": 46,
+  "diagnostics": {
+    "app": "flight",
+    "doc": "New",
+    "phase": "待发 / 待命",
+    "clock": "待发",
+    "camera": {
+      "mode": "locked",
+      "yaw_deg": 32.0,
+      "pitch_deg": 10.5,
+      "distance_m": 26.7703,
+      "target": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "locked_target": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "follow": true,
+      "fov_deg": 42.0,
+      "width": 1280,
+      "height": 720,
+      "margins": {
+        "insetLeft": 12.0,
+        "insetRight": 300.0,
+        "insetTop": 60.0,
+        "insetBottom": 136.0
+      },
+      "shake_enabled": false,
+      "position": [
+        13.9485,
+        4.8785,
+        22.3223
+      ],
+      "near": 0.2677,
+      "far": 1070.81,
+      "focus_lift": 0.0,
+      "camera_pos": [
+        13.9485,
+        4.8785,
+        22.3223
+      ],
+      "rocket_pos": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "craft_pos": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "anchor": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "anchor_screen": [
+        640.0,
+        359.99999999999994
+      ],
+      "craft_fixed": true,
+      "fps": 111.11,
+      "frames": 30,
+      "app": "flight"
+    },
+    "gizmo": {
+      "az": 0.0,
+      "el": 90.0,
+      "heading": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "blue_normal": [
+        1.0,
+        -0.0,
+        0.0
+      ],
+      "visible": true
+    },
+    "engines": [
+      {
+        "uid": 3,
+        "pivot": [
+          0.0,
+          -3.41447,
+          0.0
+        ],
+        "exit": [
+          0.0,
+          -4.86447,
+          0.0
+        ],
+        "restExit": [
+          0.0,
+          -4.86447,
+          0.0
+        ],
+        "dir": [
+          -0.0,
+          -1.0,
+          -0.0
+        ],
+        "thrustDir": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "quat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "gimbal": [
+          0.0,
+          0.0
+        ],
+        "gimbalDeg": 0.0,
+        "source": "core_v3"
+      }
+    ],
+    "plumes": [],
+    "events": [],
+    "panels": {
+      "telemetry": {
+        "x": 992.0,
+        "y": 60.0,
+        "w": 276.0,
+        "h": 290.0,
+        "collapsed": false,
+        "visible": true,
+        "z": 3,
+        "snap": "right"
+      },
+      "data": {
+        "x": 992.0,
+        "y": 360.0,
+        "w": 276.0,
+        "h": 348.0,
+        "collapsed": false,
+        "visible": true,
+        "z": 2,
+        "snap": "right"
+      },
+      "stage": {
+        "x": 12.0,
+        "y": 596.0,
+        "w": 330.0,
+        "h": 112.0,
+        "collapsed": false,
+        "visible": true,
+        "z": 2,
+        "snap": ""
+      },
+      "events": {
+        "x": 12.0,
+        "y": 428.0,
+        "w": 330.0,
+        "h": 158.0,
+        "collapsed": false,
+        "visible": true,
+        "z": 2,
+        "snap": ""
+      }
+    },
+    "frames": 30,
+    "fps": 111.11
+  },
+  "screenshot": "D:\\PCWEngine\\reports\\ui_redesign\\v3\\_state\\aa_off_flight\\flight_smoke.png"
+}

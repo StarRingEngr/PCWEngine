@@ -1,0 +1,140 @@
+{
+  "ok": false,
+  "service_ready": true,
+  "service_detail": "pcw-headless craft-serve · pcw-headless.exe",
+  "doc": "New",
+  "path": "fixtures/crafts/new.pcwcraft.json",
+  "parts": 5,
+  "frames": 4,
+  "diagnostics": {
+    "app": "design",
+    "service_ready": true,
+    "service_status": "核心编辑服务就绪 · craft-serve",
+    "doc": "New",
+    "path": "fixtures/crafts/new.pcwcraft.json",
+    "revision": 0,
+    "can_undo": false,
+    "can_redo": false,
+    "selected_uid": 1,
+    "attach": "插入到 #1 Parachute Canister · top",
+    "parts": 5,
+    "analysis": {
+      "wet": 8475.0,
+      "dry": 2075.0,
+      "prop": 6400.0,
+      "dv": 4001.861004912256
+    },
+    "validation": {
+      "errors": 0,
+      "warnings": 4
+    },
+    "camera": {
+      "mode": "free",
+      "yaw_deg": 32.0,
+      "pitch_deg": 10.5,
+      "distance_m": 17.7185,
+      "target": [
+        0.0,
+        -0.0395,
+        0.0
+      ],
+      "locked_target": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "follow": true,
+      "fov_deg": 42.0,
+      "width": 1920,
+      "height": 1080,
+      "margins": {
+        "insetLeft": 16.0,
+        "insetRight": 16.0,
+        "insetTop": 68.0,
+        "insetBottom": 16.0
+      },
+      "shake_enabled": false,
+      "position": [
+        9.2322,
+        3.1895,
+        14.7746
+      ],
+      "near": 0.1772,
+      "far": 708.74,
+      "focus_lift": 0.0,
+      "camera_pos": [
+        9.2322,
+        3.1895,
+        14.7746
+      ],
+      "rocket_pos": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "craft_pos": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "anchor": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "anchor_screen": [
+        960.0,
+        536.9176102703958
+      ],
+      "craft_fixed": false,
+      "fps": 0.0,
+      "frames": 0,
+      "app": "design"
+    },
+    "frames": 4,
+    "fps": 0.0,
+    "panels": {
+      "parts": {
+        "x": 16.0,
+        "y": 68.0,
+        "w": 276.0,
+        "h": 557.7600000000001,
+        "collapsed": false,
+        "visible": true,
+        "z": 3,
+        "snap": ""
+      },
+      "stage": {
+        "x": 16.0,
+        "y": 635.7600000000001,
+        "w": 276.0,
+        "h": 168.0,
+        "collapsed": false,
+        "visible": true,
+        "z": 2,
+        "snap": ""
+      },
+      "inspector": {
+        "x": 1584.0,
+        "y": 68.0,
+        "w": 320.0,
+        "h": 834.0,
+        "collapsed": false,
+        "visible": true,
+        "z": 3,
+        "snap": "right"
+      },
+      "summary": {
+        "x": 1584.0,
+        "y": 912.0,
+        "w": 320.0,
+        "h": 152.0,
+        "collapsed": false,
+        "visible": true,
+        "z": 2,
+        "snap": "right"
+      }
+    }
+  },
+  "screenshot": "D:\\PCWEngine\\reports\\ui_redesign\\v3\\_state\\offscreen_design_1920\\design_smoke.png"
+}

@@ -102,6 +102,8 @@ class PartDef:
     break_force: float = 0.0
     stiffness: float = 0.0
     metadata: Mapping[str, str] = field(default_factory=dict)
+    property_schema: Tuple[Mapping[str, Any], ...] = ()
+    nozzle_exit_radius_m: float = 0.0
 
     @classmethod
     def from_core(cls, value: Mapping[str, Any]) -> "PartDef":
@@ -109,8 +111,14 @@ class PartDef:
             str(k): ResourceDef.from_core(v)
             for k, v in (value.get("resources") or {}).items()
         }
+        schema = value.get("property_schema") or []
+        if not isinstance(schema, (list, tuple)):
+            schema = []
+        nozzle_exit = value.get("nozzle_exit_radius_m")
+        if nozzle_exit is None and isinstance(value.get("engine"), Mapping):
+            nozzle_exit = value["engine"].get("nozzle_exit_radius_m")
         return cls(
-            id=str(value.get("id", "")),
+            id=str(value.get("id") or value.get("def") or ""),
             name=str(value.get("name", "")),
             category=str(value.get("category", "")),
             dry_mass=float(value.get("dry_mass", 0.0) or 0.0),
@@ -120,6 +128,8 @@ class PartDef:
             break_force=float(value.get("break_force", 0.0) or 0.0),
             stiffness=float(value.get("stiffness", 0.0) or 0.0),
             metadata=dict(value.get("metadata") or {}),
+            property_schema=tuple(dict(f) for f in schema if isinstance(f, Mapping)),
+            nozzle_exit_radius_m=float(nozzle_exit or 0.0) if nozzle_exit is not None else 0.0,
         )
 
     def resource_mass(self, fill: float = 1.0, resource: Optional[str] = None) -> float:

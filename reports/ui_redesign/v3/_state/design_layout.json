@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "app": "design",
+  "panels": {
+    "parts": {
+      "x": 16.0,
+      "y": 68.0,
+      "w": 276.0,
+      "h": 425.6,
+      "collapsed": false,
+      "visible": true,
+      "z": 3,
+      "snap": ""
+    },
+    "stage": {
+      "x": 336.0,
+      "y": 284.0,
+      "w": 280.0,
+      "h": 168.0,
+      "collapsed": false,
+      "visible": true,
+      "z": 5,
+      "snap": ""
+    },
+    "inspector": {
+      "x": 1203.0,
+      "y": 68.0,
+      "w": 320.0,
+      "h": 598.0,
+      "collapsed": false,
+      "visible": true,
+      "z": 3,
+      "snap": "right"
+    },
+    "summary": {
+      "x": 1219.0,
+      "y": 676.0,
+      "w": 320.0,
+      "h": 152.0,
+      "collapsed": true,
+      "visible": true,
+      "z": 2,
+      "snap": "right"
+    }
+  }
+}

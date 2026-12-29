@@ -1,0 +1,379 @@
+{
+  "craft": {
+    "bounds_max": [
+      1.25,
+      1.25,
+      5.0
+    ],
+    "bounds_min": [
+      -1.25,
+      -1.25,
+      -5.0
+    ],
+    "com": [
+      0.0,
+      0.0,
+      -0.718836141
+    ],
+    "connections": [
+      {
+        "child_node": "bottom",
+        "child_uid": 1,
+        "parent_node": "top",
+        "parent_uid": 0,
+        "type": "stack"
+      },
+      {
+        "child_node": "top",
+        "child_uid": 2,
+        "parent_node": "bottom",
+        "parent_uid": 0,
+        "type": "stack"
+      },
+      {
+        "child_node": "top",
+        "child_uid": 3,
+        "parent_node": "bottom",
+        "parent_uid": 1,
+        "type": "stack"
+      }
+    ],
+    "contact_radius_m": 5.718836141,
+    "entity_id": 1,
+    "label": "审计新载具",
+    "name": "New",
+    "parts": [
+      {
+        "attach_node": null,
+        "category": "command",
+        "crew": 0,
+        "def": "capsule_mk1",
+        "fill": 1.0,
+        "name": "Capsule Mk1",
+        "parent": null,
+        "parent_node": null,
+        "pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "render": true,
+        "role": "command",
+        "rot": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "size": [
+          2.5,
+          2.5,
+          3.0
+        ],
+        "stage": null,
+        "uid": 0
+      },
+      {
+        "attach_node": "bottom",
+        "category": "fuel",
+        "crew": 0,
+        "def": "fuel_tank_medium",
+        "fill": 1.0,
+        "name": "Fuel Tank M",
+        "parent": 0,
+        "parent_node": "top",
+        "pos": [
+          0.0,
+          0.0,
+          -3.25
+        ],
+        "render": true,
+        "role": "tank",
+        "rot": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "size": [
+          2.0,
+          2.0,
+          3.5
+        ],
+        "source_ref": {
+          "created_by": "craft-serve"
+        },
+        "stage": null,
+        "uid": 1
+      },
+      {
+        "attach_node": "top",
+        "category": "fuel",
+        "crew": 0,
+        "def": "fuel_tank_medium",
+        "fill": 0.55,
+        "name": "Fuel Tank M",
+        "parent": 0,
+        "parent_node": "bottom",
+        "pos": [
+          0.0,
+          0.0,
+          3.25
+        ],
+        "render": true,
+        "role": "tank",
+        "rot": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "size": [
+          2.0,
+          2.0,
+          3.5
+        ],
+        "source_ref": {
+          "created_by": "craft-serve"
+        },
+        "stage": null,
+        "uid": 2
+      },
+      {
+        "attach_node": "top",
+        "category": "engine",
+        "crew": 0,
+        "def": "engine_chem_m2",
+        "fill": 1.0,
+        "name": "Liquid Engine M2",
+        "parent": 1,
+        "parent_node": "bottom",
+        "pos": [
+          0.0,
+          0.0,
+          -0.04999999999999982
+        ],
+        "render": true,
+        "role": "engine",
+        "rot": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "size": [
+          1.8,
+          1.8,
+          2.9
+        ],
+        "source_ref": {
+          "created_by": "craft-serve"
+        },
+        "stage": null,
+        "uid": 3
+      }
+    ],
+    "source": {
+      "kind": "pcw-native"
+    },
+    "stage_plan": [],
+    "stages": [],
+    "warnings": []
+  },
+  "format": "pcw.craft/1",
+  "scenario": {
+    "commands": [],
+    "description": "Compiled from imported craft '__new__.xml' via jno-xml@1; Earth launch pad, body +Z down.",
+    "domains": {
+      "atmosphere": {
+        "aero_damping_coeff": 0.55,
+        "aero_model": "full",
+        "area": 1.0,
+        "body": "Earth",
+        "cd": 0.0,
+        "cl": 0.0,
+        "rho0": 1.225,
+        "scale_height": 8500.0,
+        "sea_level_pressure_pa": 101325.0,
+        "top_altitude": 200000.0
+      },
+      "flight_control": {
+        "allow_ground_rotation": false,
+        "attitude_error_limit_deg": 30.0,
+        "damping_ratio": 0.9,
+        "enabled": true,
+        "integral_limit_rad_s": 0.8,
+        "integral_time_constant_s": 2.0,
+        "max_desired_angular_rate_deg_s": 45.0,
+        "max_target_rate_deg_s": 15.0,
+        "natural_frequency_rad_s": 2.2,
+        "rcs_response_time_s": 0.08,
+        "rcs_torque_nm": {
+          "x": 12000.0,
+          "y": 12000.0,
+          "z": 4000.0
+        },
+        "step_ticks": 1,
+        "tvc_actuator_time_constant_s": 0.08,
+        "tvc_max_gimbal_angle_deg": 8.0,
+        "tvc_max_gimbal_rate_deg_s": 20.0,
+        "tvc_min_thrust_fraction": 0.03
+      },
+      "ground": {
+        "body": "Earth",
+        "clamp_capture_m": 0.01,
+        "collision_model": "rigid_body",
+        "contact_restitution": 0.05,
+        "dynamic_friction_mu": 0.24,
+        "friction_mu": 0.3,
+        "landed_speed_threshold": 5.0,
+        "restitution": 0.0,
+        "static_friction_mu": 0.3,
+        "step_ticks": 1
+      },
+      "orbit": {
+        "include_perturbations": false,
+        "integrator": "rk4",
+        "step_ticks": 1
+      },
+      "propulsion": {
+        "step_ticks": 1
+      },
+      "structure": {
+        "step_ticks": 1
+      },
+      "thermal": {
+        "max_internal_dt": 0.5,
+        "step_ticks": 10
+      }
+    },
+    "dt_core": 0.05,
+    "entities": [
+      {
+        "ang_vel": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 0.0
+        },
+        "attitude": {
+          "w": 0.7071067811865476,
+          "x": 0.0,
+          "y": -0.7071067811865476,
+          "z": 0.0
+        },
+        "dry_mass": null,
+        "engine": null,
+        "frame": "Earth",
+        "inertia_diag": null,
+        "kind": "vessel",
+        "landed": false,
+        "mass": null,
+        "name": "审计新载具",
+        "parts": [
+          {
+            "def": "capsule_mk1",
+            "fill": 1.0,
+            "parent": null,
+            "pos": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 0.0
+            },
+            "uid": 0
+          },
+          {
+            "attach_node": "bottom",
+            "def": "fuel_tank_medium",
+            "fill": 1.0,
+            "parent": 0,
+            "parent_node": "top",
+            "pos": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": -3.25
+            },
+            "uid": 1
+          },
+          {
+            "attach_node": "top",
+            "def": "fuel_tank_medium",
+            "fill": 0.55,
+            "parent": 0,
+            "parent_node": "bottom",
+            "pos": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 3.25
+            },
+            "uid": 2
+          },
+          {
+            "attach_node": "top",
+            "def": "engine_chem_m2",
+            "fill": 1.0,
+            "parent": 1,
+            "parent_node": "bottom",
+            "pos": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": -0.04999999999999982
+            },
+            "uid": 3
+          }
+        ],
+        "pos": {
+          "x": 6371005.718836141,
+          "y": 0.0,
+          "z": 0.0
+        },
+        "resources": {},
+        "stage_plan": [],
+        "tags": {
+          "contact_radius": "5.718836141"
+        },
+        "throttle": 0.0,
+        "vel": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 0.0
+        }
+      }
+    ],
+    "frames": [
+      {
+        "kind": "planet",
+        "mu": 398600441800000.0,
+        "name": "Earth",
+        "parent": null,
+        "pos": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 0.0
+        },
+        "radius": 6371000.0,
+        "rotation_rate": 0.0,
+        "soi_radius": 924000000.0,
+        "vel": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 0.0
+        }
+      }
+    ],
+    "granted": [],
+    "history": {
+      "enabled": false,
+      "interval_ticks": 100,
+      "max_frames": 64
+    },
+    "initial_time_scale": 1.0,
+    "min_time_scale": null,
+    "name": "new_benchmark",
+    "per_tick_budget_us": null,
+    "rebase_threshold": 100000000.0,
+    "root_mu": 0.0,
+    "root_name": "SSB",
+    "seed": 0,
+    "time_mode": "single_player"
+  }
+}

@@ -1,0 +1,866 @@
+{
+  "stage": "gimbal5km",
+  "craft": "first_flight_craft.pcwcraft.json",
+  "climb": {
+    "reached_4500m": true,
+    "max_alt_m": 4510.22,
+    "wall_s": 16.86,
+    "derived_state": {
+      "altitude_m": 4510.224194152281,
+      "vertical_speed_m_s": 150.01478100839267,
+      "speed_m_s": 150.01478100839267,
+      "mass_kg": 6168.709614738946,
+      "propellant_kg": null
+    }
+  },
+  "turn": {
+    "max_gimbal_deg": 5.979,
+    "at_least_5deg": true,
+    "within_core_limit_8deg": true,
+    "best_engine": {
+      "uid": 3,
+      "pivot": [
+        0.0,
+        -3.50169,
+        0.0
+      ],
+      "exit": [
+        -0.0,
+        -4.94381,
+        0.15104
+      ],
+      "restExit": [
+        0.0,
+        -4.86447,
+        0.0
+      ],
+      "dir": [
+        -0.0,
+        -0.99456,
+        0.10416
+      ],
+      "thrustDir": [
+        0.0,
+        0.99456,
+        -0.10416
+      ],
+      "quat": [
+        0.998639,
+        -0.052153,
+        -0.0,
+        -0.0
+      ],
+      "gimbal": [
+        -5.979,
+        -0.0
+      ],
+      "gimbalDeg": 5.979,
+      "source": "core_v3"
+    },
+    "core_engine_raw": {
+      "uid": 3,
+      "gimbal_pitch_deg": -3.2163739881571822,
+      "gimbal_yaw_deg": -9.541225886755575e-16,
+      "thrust_dir_body": [
+        1.6652580640040044e-17,
+        -0.05610683711640837,
+        -0.9984247707407871
+      ],
+      "exhaust_dir_body": [
+        -1.6652580640040044e-17,
+        0.05610683711640837,
+        0.9984247707407871
+      ],
+      "gimbal_pivot_local_m": [
+        0.0,
+        0.0,
+        3.5133440360258597
+      ],
+      "nozzle_exit_local_m": [
+        -2.414624192805806e-17,
+        0.08135491381879213,
+        4.9610599536
+      ]
+    },
+    "engines_now": [
+      {
+        "uid": 3,
+        "pivot": [
+          0.0,
+          -3.51322,
+          0.0
+        ],
+        "exit": [
+          -0.0,
+          -4.96087,
+          0.08246
+        ],
+        "restExit": [
+          0.0,
+          -4.86447,
+          0.0
+        ],
+        "dir": [
+          -0.0,
+          -0.99838,
+          0.05687
+        ],
+        "thrustDir": [
+          0.0,
+          0.99838,
+          -0.05687
+        ],
+        "quat": [
+          0.999595,
+          -0.028448,
+          -0.0,
+          -0.0
+        ],
+        "gimbal": [
+          -3.26,
+          -0.0
+        ],
+        "gimbalDeg": 3.26,
+        "source": "core_v3"
+      }
+    ],
+    "plumes_now": [
+      {
+        "uid": 3,
+        "pos": [
+          -0.0,
+          -4.96087,
+          0.08246
+        ],
+        "rot": [
+          0.999595,
+          -0.028448,
+          -0.0,
+          -0.0
+        ],
+        "shapes": 18
+      }
+    ],
+    "visual": {
+      "uid": 3,
+      "pivot": [
+        0.0,
+        -3.51334,
+        0.0
+      ],
+      "exit": [
+        -0.0,
+        -4.96106,
+        0.08135
+      ],
+      "restExit": [
+        0.0,
+        -4.86447,
+        0.0
+      ],
+      "dir": [
+        -0.0,
+        -0.99842,
+        0.05611
+      ],
+      "thrustDir": [
+        0.0,
+        0.99842,
+        -0.05611
+      ],
+      "quat": [
+        0.999606,
+        -0.028064,
+        -0.0,
+        -0.0
+      ],
+      "gimbal": [
+        -3.216,
+        -0.0
+      ],
+      "gimbalDeg": 3.216,
+      "source": "core_v3"
+    },
+    "alignment": {
+      "pivot": [
+        0.0,
+        -3.51322,
+        0.0
+      ],
+      "exit": [
+        -0.0,
+        -4.96087,
+        0.08246
+      ],
+      "restExit": [
+        0.0,
+        -4.86447,
+        0.0
+      ],
+      "pivot_to_exit_arm_m": 1.4476,
+      "exit_minus_rest_exit_m": 0.126857,
+      "exhaust_dir": [
+        0.0,
+        0.99838,
+        -0.05687
+      ],
+      "quat": [
+        0.999595,
+        -0.028448,
+        -0.0,
+        -0.0
+      ],
+      "gimbalDeg": 3.26,
+      "source": "core_v3",
+      "plume_pos": [
+        -0.0,
+        -4.96087,
+        0.08246
+      ],
+      "plume_exit_distance_m": 0.0,
+      "plume_rot": [
+        0.999595,
+        -0.028448,
+        -0.0,
+        -0.0
+      ]
+    },
+    "history": [
+      {
+        "t_wall": 1.094,
+        "gimbalDeg": 5.978,
+        "az_cmd": 90.0,
+        "el_cmd": 60.0
+      },
+      {
+        "t_wall": 1.11,
+        "gimbalDeg": 5.978,
+        "az_cmd": 90.0,
+        "el_cmd": 60.0
+      },
+      {
+        "t_wall": 1.141,
+        "gimbalDeg": 5.971,
+        "az_cmd": 90.0,
+        "el_cmd": 60.0
+      },
+      {
+        "t_wall": 1.157,
+        "gimbalDeg": 5.967,
+        "az_cmd": 90.0,
+        "el_cmd": 60.0
+      },
+      {
+        "t_wall": 1.188,
+        "gimbalDeg": 5.956,
+        "az_cmd": 90.0,
+        "el_cmd": 60.0
+      },
+      {
+        "t_wall": 1.203,
+        "gimbalDeg": 5.956,
+        "az_cmd": 90.0,
+        "el_cmd": 60.0
+      },
+      {
+        "t_wall": 1.219,
+        "gimbalDeg": 5.949,
+        "az_cmd": 90.0,
+        "el_cmd": 60.0
+      },
+      {
+        "t_wall": 1.25,
+        "gimbalDeg": 5.933,
+        "az_cmd": 90.0,
+        "el_cmd": 60.0
+      },
+      {
+        "t_wall": 1.282,
+        "gimbalDeg": 5.924,
+        "az_cmd": 90.0,
+        "el_cmd": 60.0
+      },
+      {
+        "t_wall": 1.297,
+        "gimbalDeg": 5.903,
+        "az_cmd": 90.0,
+        "el_cmd": 60.0
+      },
+      {
+        "t_wall": 1.328,
+        "gimbalDeg": 5.879,
+        "az_cmd": 90.0,
+        "el_cmd": 60.0
+      },
+      {
+        "t_wall": 1.36,
+        "gimbalDeg": 5.866,
+        "az_cmd": 90.0,
+        "el_cmd": 60.0
+      },
+      {
+        "t_wall": 1.375,
+        "gimbalDeg": 5.852,
+        "az_cmd": 90.0,
+        "el_cmd": 60.0
+      },
+      {
+        "t_wall": 1.407,
+        "gimbalDeg": 5.822,
+        "az_cmd": 90.0,
+        "el_cmd": 60.0
+      },
+      {
+        "t_wall": 1.422,
+        "gimbalDeg": 5.772,
+        "az_cmd": 90.0,
+        "el_cmd": 60.0
+      },
+      {
+        "t_wall": 1.453,
+        "gimbalDeg": 5.772,
+        "az_cmd": 90.0,
+        "el_cmd": 60.0
+      },
+      {
+        "t_wall": 1.469,
+        "gimbalDeg": 5.754,
+        "az_cmd": 90.0,
+        "el_cmd": 60.0
+      },
+      {
+        "t_wall": 1.5,
+        "gimbalDeg": 5.735,
+        "az_cmd": 90.0,
+        "el_cmd": 60.0
+      },
+      {
+        "t_wall": 1.532,
+        "gimbalDeg": 5.675,
+        "az_cmd": 90.0,
+        "el_cmd": 60.0
+      },
+      {
+        "t_wall": 1.547,
+        "gimbalDeg": 5.654,
+        "az_cmd": 90.0,
+        "el_cmd": 60.0
+      },
+      {
+        "t_wall": 1.578,
+        "gimbalDeg": 5.632,
+        "az_cmd": 90.0,
+        "el_cmd": 60.0
+      },
+      {
+        "t_wall": 1.594,
+        "gimbalDeg": 5.61,
+        "az_cmd": 90.0,
+        "el_cmd": 60.0
+      },
+      {
+        "t_wall": 1.625,
+        "gimbalDeg": 5.54,
+        "az_cmd": 90.0,
+        "el_cmd": 60.0
+      },
+      {
+        "t_wall": 1.657,
+        "gimbalDeg": 5.49,
+        "az_cmd": 90.0,
+        "el_cmd": 60.0
+      },
+      {
+        "t_wall": 1.672,
+        "gimbalDeg": 5.465,
+        "az_cmd": 90.0,
+        "el_cmd": 60.0
+      },
+      {
+        "t_wall": 1.703,
+        "gimbalDeg": 5.439,
+        "az_cmd": 90.0,
+        "el_cmd": 60.0
+      },
+      {
+        "t_wall": 1.719,
+        "gimbalDeg": 5.439,
+        "az_cmd": 90.0,
+        "el_cmd": 60.0
+      },
+      {
+        "t_wall": 1.75,
+        "gimbalDeg": 5.357,
+        "az_cmd": 90.0,
+        "el_cmd": 60.0
+      },
+      {
+        "t_wall": 1.766,
+        "gimbalDeg": 5.329,
+        "az_cmd": 90.0,
+        "el_cmd": 60.0
+      },
+      {
+        "t_wall": 1.797,
+        "gimbalDeg": 5.272,
+        "az_cmd": 90.0,
+        "el_cmd": 60.0
+      },
+      {
+        "t_wall": 1.828,
+        "gimbalDeg": 5.242,
+        "az_cmd": 90.0,
+        "el_cmd": 60.0
+      },
+      {
+        "t_wall": 1.844,
+        "gimbalDeg": 5.182,
+        "az_cmd": 90.0,
+        "el_cmd": 60.0
+      },
+      {
+        "t_wall": 1.875,
+        "gimbalDeg": 5.151,
+        "az_cmd": 90.0,
+        "el_cmd": 60.0
+      },
+      {
+        "t_wall": 1.891,
+        "gimbalDeg": 5.089,
+        "az_cmd": 90.0,
+        "el_cmd": 60.0
+      },
+      {
+        "t_wall": 1.922,
+        "gimbalDeg": 4.992,
+        "az_cmd": 90.0,
+        "el_cmd": 60.0
+      },
+      {
+        "t_wall": 1.938,
+        "gimbalDeg": 4.992,
+        "az_cmd": 90.0,
+        "el_cmd": 60.0
+      },
+      {
+        "t_wall": 1.969,
+        "gimbalDeg": 4.958,
+        "az_cmd": 90.0,
+        "el_cmd": 60.0
+      },
+      {
+        "t_wall": 1.985,
+        "gimbalDeg": 4.925,
+        "az_cmd": 90.0,
+        "el_cmd": 60.0
+      },
+      {
+        "t_wall": 2.016,
+        "gimbalDeg": 4.857,
+        "az_cmd": 90.0,
+        "el_cmd": 60.0
+      },
+      {
+        "t_wall": 2.047,
+        "gimbalDeg": 4.787,
+        "az_cmd": 90.0,
+        "el_cmd": 60.0
+      },
+      {
+        "t_wall": 2.063,
+        "gimbalDeg": 4.787,
+        "az_cmd": 90.0,
+        "el_cmd": 60.0
+      },
+      {
+        "t_wall": 2.078,
+        "gimbalDeg": 4.716,
+        "az_cmd": 90.0,
+        "el_cmd": 60.0
+      },
+      {
+        "t_wall": 2.11,
+        "gimbalDeg": 4.68,
+        "az_cmd": 90.0,
+        "el_cmd": 60.0
+      },
+      {
+        "t_wall": 2.125,
+        "gimbalDeg": 4.57,
+        "az_cmd": 90.0,
+        "el_cmd": 60.0
+      },
+      {
+        "t_wall": 2.157,
+        "gimbalDeg": 4.533,
+        "az_cmd": 90.0,
+        "el_cmd": 60.0
+      },
+      {
+        "t_wall": 2.172,
+        "gimbalDeg": 4.533,
+        "az_cmd": 90.0,
+        "el_cmd": 60.0
+      },
+      {
+        "t_wall": 2.203,
+        "gimbalDeg": 4.458,
+        "az_cmd": 90.0,
+        "el_cmd": 60.0
+      },
+      {
+        "t_wall": 2.219,
+        "gimbalDeg": 4.458,
+        "az_cmd": 90.0,
+        "el_cmd": 60.0
+      },
+      {
+        "t_wall": 2.25,
+        "gimbalDeg": 4.342,
+        "az_cmd": 90.0,
+        "el_cmd": 60.0
+      },
+      {
+        "t_wall": 2.266,
+        "gimbalDeg": 4.304,
+        "az_cmd": 90.0,
+        "el_cmd": 60.0
+      },
+      {
+        "t_wall": 2.297,
+        "gimbalDeg": 4.225,
+        "az_cmd": 90.0,
+        "el_cmd": 60.0
+      },
+      {
+        "t_wall": 2.313,
+        "gimbalDeg": 4.225,
+        "az_cmd": 90.0,
+        "el_cmd": 60.0
+      },
+      {
+        "t_wall": 2.328,
+        "gimbalDeg": 4.145,
+        "az_cmd": 90.0,
+        "el_cmd": 60.0
+      },
+      {
+        "t_wall": 2.36,
+        "gimbalDeg": 4.065,
+        "az_cmd": 90.0,
+        "el_cmd": 60.0
+      },
+      {
+        "t_wall": 2.391,
+        "gimbalDeg": 3.983,
+        "az_cmd": 90.0,
+        "el_cmd": 60.0
+      },
+      {
+        "t_wall": 2.407,
+        "gimbalDeg": 3.942,
+        "az_cmd": 90.0,
+        "el_cmd": 60.0
+      },
+      {
+        "t_wall": 2.438,
+        "gimbalDeg": 3.901,
+        "az_cmd": 90.0,
+        "el_cmd": 60.0
+      },
+      {
+        "t_wall": 2.453,
+        "gimbalDeg": 3.859,
+        "az_cmd": 90.0,
+        "el_cmd": 60.0
+      },
+      {
+        "t_wall": 2.485,
+        "gimbalDeg": 3.776,
+        "az_cmd": 90.0,
+        "el_cmd": 60.0
+      },
+      {
+        "t_wall": 2.516,
+        "gimbalDeg": 3.734,
+        "az_cmd": 90.0,
+        "el_cmd": 60.0
+      }
+    ],
+    "screenshot": {
+      "path": "32_engine_gimbal_5km.png",
+      "px": [
+        1920,
+        1055
+      ],
+      "captured_at_peak": true,
+      "peak_gimbal_deg": 5.979
+    },
+    "derived_state": {
+      "altitude_m": 5720.308335848153,
+      "vertical_speed_m_s": 144.56467299642904,
+      "speed_m_s": 163.3135589012156,
+      "mass_kg": 5800.732712366056,
+      "dynamic_pressure_pa": 8383.196731463826,
+      "thrust_n": 125302.51769840605,
+      "keys": [
+        "actuators",
+        "altitude_m",
+        "ambient_pressure_pa",
+        "attitude_error_deg",
+        "attitude_target",
+        "central_body",
+        "clearance_m",
+        "control",
+        "control_authority",
+        "coordinate_time_s",
+        "crashed",
+        "current_stage",
+        "dynamic_pressure_pa",
+        "engine_active",
+        "engines",
+        "entity",
+        "frame",
+        "frame_name",
+        "ground_clearance_m",
+        "ground_contact",
+        "ground_contact_count",
+        "heat_flux_w_m2",
+        "horizontal_speed_m_s",
+        "landed",
+        "launch_clamp",
+        "mass_flow_kg_s",
+        "mass_kg",
+        "name",
+        "next_stage",
+        "orbital_elements",
+        "parachutes",
+        "position_frame_m",
+        "position_root_m",
+        "proper_time_rate",
+        "proper_time_s",
+        "resources",
+        "speed_m_s",
+        "speed_over_c",
+        "structure_failed",
+        "tags",
+        "thrust_n",
+        "thrust_to_weight",
+        "velocity_frame_m_s",
+        "velocity_root_m_s",
+        "vertical_speed_m_s"
+      ]
+    }
+  },
+  "diagnostics": {
+    "app": "flight",
+    "doc": "New",
+    "phase": "上升",
+    "clock": "T+00:59.7",
+    "camera": {
+      "mode": "locked",
+      "yaw_deg": 32.0,
+      "pitch_deg": 10.5,
+      "distance_m": 26.5218,
+      "target": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "locked_target": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "follow": true,
+      "fov_deg": 42.0,
+      "width": 1536,
+      "height": 844,
+      "margins": {
+        "insetLeft": 16.0,
+        "insetRight": 332.0,
+        "insetTop": 68.0,
+        "insetBottom": 156.0
+      },
+      "shake_enabled": false,
+      "position": [
+        13.819,
+        4.8332,
+        22.1151
+      ],
+      "near": 0.2652,
+      "far": 1060.87,
+      "focus_lift": 0.0,
+      "camera_pos": [
+        13.819,
+        4.8332,
+        22.1151
+      ],
+      "rocket_pos": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "craft_pos": [
+        242.05955345769686,
+        5651.95755452681,
+        1.3960244735780241e-15
+      ],
+      "anchor": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "anchor_screen": [
+        767.9999999999999,
+        422.0
+      ],
+      "craft_fixed": true,
+      "fps": 34.12,
+      "frames": 893,
+      "app": "flight"
+    },
+    "gizmo": {
+      "az": 90.0,
+      "el": 60.0,
+      "heading": [
+        1.0,
+        0.0,
+        -6.123233995736766e-17
+      ],
+      "blue_normal": [
+        6.123233995736766e-17,
+        -0.0,
+        1.0
+      ],
+      "visible": true
+    },
+    "engines": [
+      {
+        "uid": 3,
+        "pivot": [
+          0.0,
+          -3.51322,
+          0.0
+        ],
+        "exit": [
+          -0.0,
+          -4.96087,
+          0.08246
+        ],
+        "restExit": [
+          0.0,
+          -4.86447,
+          0.0
+        ],
+        "dir": [
+          -0.0,
+          -0.99838,
+          0.05687
+        ],
+        "thrustDir": [
+          0.0,
+          0.99838,
+          -0.05687
+        ],
+        "quat": [
+          0.999595,
+          -0.028448,
+          -0.0,
+          -0.0
+        ],
+        "gimbal": [
+          -3.26,
+          -0.0
+        ],
+        "gimbalDeg": 3.26,
+        "source": "core_v3"
+      }
+    ],
+    "plumes": [
+      {
+        "uid": 3,
+        "pos": [
+          -0.0,
+          -4.96087,
+          0.08246
+        ],
+        "rot": [
+          0.999595,
+          -0.028448,
+          -0.0,
+          -0.0
+        ],
+        "shapes": 18
+      }
+    ],
+    "events": [
+      {
+        "timeText": "T+00:01.2",
+        "message": "分级激活 · 第 1 级 第一级",
+        "tone": "accent",
+        "kind": "StageActivated",
+        "severity": "accent"
+      },
+      {
+        "timeText": "T+00:01.2",
+        "message": "发动机点火 · Chem-M2",
+        "tone": "prop",
+        "kind": "EngineIgnition",
+        "severity": "prop"
+      },
+      {
+        "timeText": "T+00:01.5",
+        "message": "火箭离台，开始上升",
+        "tone": "accent",
+        "kind": "Liftoff",
+        "severity": "accent"
+      }
+    ],
+    "panels": {
+      "telemetry": {
+        "x": 1220.0,
+        "y": 68.0,
+        "w": 300.0,
+        "h": 330.0,
+        "collapsed": false,
+        "visible": true,
+        "z": 3,
+        "snap": "right"
+      },
+      "data": {
+        "x": 1220.0,
+        "y": 408.0,
+        "w": 300.0,
+        "h": 440.0,
+        "collapsed": false,
+        "visible": true,
+        "z": 2,
+        "snap": "right"
+      },
+      "stage": {
+        "x": 16.0,
+        "y": 724.0,
+        "w": 356.0,
+        "h": 124.0,
+        "collapsed": false,
+        "visible": true,
+        "z": 2,
+        "snap": ""
+      },
+      "events": {
+        "x": 16.0,
+        "y": 534.0,
+        "w": 356.0,
+        "h": 180.0,
+        "collapsed": false,
+        "visible": true,
+        "z": 2,
+        "snap": ""
+      }
+    },
+    "frames": 893,
+    "fps": 34.12
+  },
+  "ok": true
+}

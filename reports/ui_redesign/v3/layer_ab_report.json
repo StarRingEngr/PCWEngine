@@ -1,0 +1,778 @@
+{
+  "stage": "layers",
+  "craft": "first_flight_craft.pcwcraft.json",
+  "qml_animation_hits": [],
+  "qml_timer_hits": [
+    "qml/ToastStack.qml:59: interval: 4200"
+  ],
+  "pairs": {
+    "rings_standby": {
+      "scenario": "rings_standby",
+      "layer": "rings",
+      "on": {
+        "path": "rings_standby_on.png",
+        "px": [
+          1920,
+          1055
+        ]
+      },
+      "off": {
+        "path": "rings_standby_off.png",
+        "px": [
+          1920,
+          1055
+        ]
+      },
+      "diff": {
+        "mean_abs_diff": 0.1336,
+        "changed_fraction": 0.00502,
+        "samples": 56320
+      },
+      "clock_hz_measured": 64.07,
+      "fps": 0.0,
+      "fps_camera": 0.0,
+      "frames": 130,
+      "layers": {
+        "shadows": true,
+        "plume": true,
+        "smoke": true,
+        "highlight": true,
+        "rings": false,
+        "clip": true
+      }
+    },
+    "shadows_pad": {
+      "scenario": "shadows_pad",
+      "layer": "shadows",
+      "on": {
+        "path": "shadows_pad_on.png",
+        "px": [
+          1920,
+          1055
+        ]
+      },
+      "off": {
+        "path": "shadows_pad_off.png",
+        "px": [
+          1920,
+          1055
+        ]
+      },
+      "diff": {
+        "mean_abs_diff": 0.5814,
+        "changed_fraction": 0.05208,
+        "samples": 56320
+      },
+      "clock_hz_measured": 61.11,
+      "fps": 0.0,
+      "fps_camera": 0.0,
+      "frames": 172,
+      "layers": {
+        "shadows": false,
+        "plume": true,
+        "smoke": true,
+        "highlight": true,
+        "rings": true,
+        "clip": true
+      }
+    },
+    "highlight_selected": {
+      "scenario": "highlight_selected",
+      "layer": "highlight",
+      "on": {
+        "path": "highlight_selected_on.png",
+        "px": [
+          1920,
+          1055
+        ]
+      },
+      "off": {
+        "path": "highlight_selected_off.png",
+        "px": [
+          1920,
+          1055
+        ]
+      },
+      "diff": {
+        "mean_abs_diff": 0.0744,
+        "changed_fraction": 0.00875,
+        "samples": 56320
+      },
+      "clock_hz_measured": 61.11,
+      "fps": 0.0,
+      "fps_camera": 0.0,
+      "frames": 235,
+      "layers": {
+        "shadows": true,
+        "plume": true,
+        "smoke": true,
+        "highlight": false,
+        "rings": true,
+        "clip": true
+      }
+    },
+    "clip_near_far": {
+      "scenario": "clip_near_far",
+      "layer": "clip",
+      "on": {
+        "path": "clip_near_far_on.png",
+        "px": [
+          1920,
+          1055
+        ]
+      },
+      "off": {
+        "path": "clip_near_far_off.png",
+        "px": [
+          1920,
+          1055
+        ]
+      },
+      "diff": {
+        "mean_abs_diff": 0.1681,
+        "changed_fraction": 0.01761,
+        "samples": 56320
+      },
+      "clock_hz_measured": 61.28,
+      "fps": 0.0,
+      "fps_camera": 0.0,
+      "frames": 289,
+      "layers": {
+        "shadows": true,
+        "plume": true,
+        "smoke": true,
+        "highlight": true,
+        "rings": true,
+        "clip": false
+      },
+      "camera_on": {
+        "mode": "locked",
+        "yaw_deg": 32.0,
+        "pitch_deg": 10.5,
+        "distance_m": 26.5218,
+        "target": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "locked_target": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "follow": true,
+        "fov_deg": 42.0,
+        "width": 1536,
+        "height": 844,
+        "margins": {
+          "insetLeft": 16.0,
+          "insetRight": 332.0,
+          "insetTop": 68.0,
+          "insetBottom": 156.0
+        },
+        "shake_enabled": false,
+        "position": [
+          13.819,
+          4.8332,
+          22.1151
+        ],
+        "near": 0.2652,
+        "far": 1060.87,
+        "focus_lift": 0.0,
+        "camera_pos": [
+          13.819,
+          4.8332,
+          22.1151
+        ],
+        "rocket_pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "craft_pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "anchor": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "anchor_screen": [
+          767.9999999999999,
+          422.0
+        ],
+        "craft_fixed": true,
+        "fps": 0.0,
+        "frames": 249,
+        "app": "flight"
+      },
+      "camera_off": {
+        "mode": "locked",
+        "yaw_deg": 32.0,
+        "pitch_deg": 10.5,
+        "distance_m": 26.5218,
+        "target": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "locked_target": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "follow": true,
+        "fov_deg": 42.0,
+        "width": 1536,
+        "height": 844,
+        "margins": {
+          "insetLeft": 16.0,
+          "insetRight": 332.0,
+          "insetTop": 68.0,
+          "insetBottom": 156.0
+        },
+        "shake_enabled": false,
+        "position": [
+          13.819,
+          4.8332,
+          22.1151
+        ],
+        "near": 0.2652,
+        "far": 1060.87,
+        "focus_lift": 0.0,
+        "camera_pos": [
+          13.819,
+          4.8332,
+          22.1151
+        ],
+        "rocket_pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "craft_pos": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "anchor": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "anchor_screen": [
+          767.9999999999999,
+          422.0
+        ],
+        "craft_fixed": true,
+        "fps": 0.0,
+        "frames": 289,
+        "app": "flight"
+      }
+    },
+    "smoke_pad": {
+      "scenario": "smoke_pad",
+      "layer": "smoke",
+      "on": {
+        "path": "smoke_pad_on.png",
+        "px": [
+          1920,
+          1055
+        ]
+      },
+      "off": {
+        "path": "smoke_pad_off.png",
+        "px": [
+          1920,
+          1055
+        ]
+      },
+      "diff": {
+        "mean_abs_diff": 4.7314,
+        "changed_fraction": 0.13304,
+        "samples": 56320
+      },
+      "clock_hz_measured": 61.28,
+      "fps": 63.93,
+      "fps_camera": 63.93,
+      "frames": 378,
+      "layers": {
+        "shadows": true,
+        "plume": true,
+        "smoke": false,
+        "highlight": true,
+        "rings": true,
+        "clip": true
+      }
+    },
+    "plume_burning": {
+      "scenario": "plume_burning",
+      "layer": "plume",
+      "on": {
+        "path": "plume_burning_on.png",
+        "px": [
+          1920,
+          1055
+        ]
+      },
+      "off": {
+        "path": "plume_burning_off.png",
+        "px": [
+          1920,
+          1055
+        ]
+      },
+      "diff": {
+        "mean_abs_diff": 0.9833,
+        "changed_fraction": 0.03189,
+        "samples": 56320
+      },
+      "clock_hz_measured": 61.28,
+      "fps": 67.67,
+      "fps_camera": 67.67,
+      "frames": 470,
+      "layers": {
+        "shadows": true,
+        "plume": false,
+        "smoke": true,
+        "highlight": true,
+        "rings": true,
+        "clip": true
+      }
+    }
+  },
+  "idle_consecutive": {
+    "diff": {
+      "mean_abs_diff": 0.0,
+      "changed_fraction": 0.0,
+      "samples": 56320
+    },
+    "clock_hz_measured": 61.43,
+    "fps": 0.0,
+    "frames": 88
+  },
+  "burn_meta": {
+    "smokeOpacity": 0.41200033250259105,
+    "fps": 50.77,
+    "frames": 337
+  },
+  "floating_panel_animation_policy": "FloatingPanel has no Behavior/PropertyAnimation; panels appear/disappear instantly (radius 0, no opacity pulse).",
+  "qml_audit": {
+    "qml_files": 13,
+    "radius_ok_count": 37,
+    "radius_bad": [],
+    "focus_grabbing": [],
+    "infinite_loops": [],
+    "canvas_immediate": [],
+    "ok": true
+  },
+  "aa_off_subprocess": {
+    "returncode": 0,
+    "smoke": {
+      "ok": true,
+      "craft": "New",
+      "load_error": "",
+      "engine_online": true,
+      "frames": 46,
+      "diagnostics": {
+        "app": "flight",
+        "doc": "New",
+        "phase": "待发 / 待命",
+        "clock": "待发",
+        "camera": {
+          "mode": "locked",
+          "yaw_deg": 32.0,
+          "pitch_deg": 10.5,
+          "distance_m": 26.7703,
+          "target": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "locked_target": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "follow": true,
+          "fov_deg": 42.0,
+          "width": 1280,
+          "height": 720,
+          "margins": {
+            "insetLeft": 12.0,
+            "insetRight": 300.0,
+            "insetTop": 60.0,
+            "insetBottom": 136.0
+          },
+          "shake_enabled": false,
+          "position": [
+            13.9485,
+            4.8785,
+            22.3223
+          ],
+          "near": 0.2677,
+          "far": 1070.81,
+          "focus_lift": 0.0,
+          "camera_pos": [
+            13.9485,
+            4.8785,
+            22.3223
+          ],
+          "rocket_pos": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "craft_pos": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "anchor": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "anchor_screen": [
+            640.0,
+            359.99999999999994
+          ],
+          "craft_fixed": true,
+          "fps": 111.11,
+          "frames": 30,
+          "app": "flight"
+        },
+        "gizmo": {
+          "az": 0.0,
+          "el": 90.0,
+          "heading": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "blue_normal": [
+            1.0,
+            -0.0,
+            0.0
+          ],
+          "visible": true
+        },
+        "engines": [
+          {
+            "uid": 3,
+            "pivot": [
+              0.0,
+              -3.41447,
+              0.0
+            ],
+            "exit": [
+              0.0,
+              -4.86447,
+              0.0
+            ],
+            "restExit": [
+              0.0,
+              -4.86447,
+              0.0
+            ],
+            "dir": [
+              -0.0,
+              -1.0,
+              -0.0
+            ],
+            "thrustDir": [
+              0.0,
+              1.0,
+              0.0
+            ],
+            "quat": [
+              1.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "gimbal": [
+              0.0,
+              0.0
+            ],
+            "gimbalDeg": 0.0,
+            "source": "core_v3"
+          }
+        ],
+        "plumes": [],
+        "events": [],
+        "panels": {
+          "telemetry": {
+            "x": 992.0,
+            "y": 60.0,
+            "w": 276.0,
+            "h": 290.0,
+            "collapsed": false,
+            "visible": true,
+            "z": 3,
+            "snap": "right"
+          },
+          "data": {
+            "x": 992.0,
+            "y": 360.0,
+            "w": 276.0,
+            "h": 348.0,
+            "collapsed": false,
+            "visible": true,
+            "z": 2,
+            "snap": "right"
+          },
+          "stage": {
+            "x": 12.0,
+            "y": 596.0,
+            "w": 330.0,
+            "h": 112.0,
+            "collapsed": false,
+            "visible": true,
+            "z": 2,
+            "snap": ""
+          },
+          "events": {
+            "x": 12.0,
+            "y": 428.0,
+            "w": 330.0,
+            "h": 158.0,
+            "collapsed": false,
+            "visible": true,
+            "z": 2,
+            "snap": ""
+          }
+        },
+        "frames": 30,
+        "fps": 111.11
+      },
+      "screenshot": "D:\\PCWEngine\\reports\\ui_redesign\\v3\\_state\\aa_off_flight\\flight_smoke.png"
+    },
+    "note": "QSG_ANTIALIASING=0 separate process; QQuickView AA cannot be toggled in-process",
+    "diff_vs_default": {
+      "mean_abs_diff": 44.8489,
+      "changed_fraction": 0.59223,
+      "samples": 40050
+    }
+  },
+  "layers_final": {
+    "shadows": true,
+    "plume": true,
+    "smoke": true,
+    "highlight": true,
+    "rings": true,
+    "clip": true
+  },
+  "diagnostics": {
+    "app": "flight",
+    "doc": "New",
+    "phase": "上升",
+    "clock": "T+00:10.0",
+    "camera": {
+      "mode": "locked",
+      "yaw_deg": 32.0,
+      "pitch_deg": 10.5,
+      "distance_m": 26.5218,
+      "target": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "locked_target": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "follow": true,
+      "fov_deg": 42.0,
+      "width": 1536,
+      "height": 844,
+      "margins": {
+        "insetLeft": 16.0,
+        "insetRight": 332.0,
+        "insetTop": 68.0,
+        "insetBottom": 156.0
+      },
+      "shake_enabled": false,
+      "position": [
+        13.819,
+        4.8332,
+        22.1151
+      ],
+      "near": 0.2652,
+      "far": 1060.87,
+      "focus_lift": 0.0,
+      "camera_pos": [
+        13.819,
+        4.8332,
+        22.1151
+      ],
+      "rocket_pos": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "craft_pos": [
+        0.0,
+        18.773506650701165,
+        -0.0
+      ],
+      "anchor": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "anchor_screen": [
+        767.9999999999999,
+        422.0
+      ],
+      "craft_fixed": true,
+      "fps": 0.0,
+      "frames": 470,
+      "app": "flight"
+    },
+    "gizmo": {
+      "az": 0.0,
+      "el": 90.0,
+      "heading": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "blue_normal": [
+        1.0,
+        -0.0,
+        0.0
+      ],
+      "visible": true
+    },
+    "engines": [
+      {
+        "uid": 3,
+        "pivot": [
+          0.0,
+          -3.41836,
+          0.0
+        ],
+        "exit": [
+          0.0,
+          -4.86836,
+          0.0
+        ],
+        "restExit": [
+          0.0,
+          -4.86447,
+          0.0
+        ],
+        "dir": [
+          -0.0,
+          -1.0,
+          -0.0
+        ],
+        "thrustDir": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "quat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "gimbal": [
+          0.0,
+          0.0
+        ],
+        "gimbalDeg": 0.0,
+        "source": "core_v3"
+      }
+    ],
+    "plumes": [
+      {
+        "uid": 3,
+        "pos": [
+          0.0,
+          -4.86836,
+          0.0
+        ],
+        "rot": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "shapes": 21
+      }
+    ],
+    "events": [
+      {
+        "timeText": "T+00:06.6",
+        "message": "分级激活 · 第 1 级 第一级",
+        "tone": "accent",
+        "kind": "StageActivated",
+        "severity": "accent"
+      },
+      {
+        "timeText": "T+00:06.6",
+        "message": "发动机点火 · Chem-M2",
+        "tone": "prop",
+        "kind": "EngineIgnition",
+        "severity": "prop"
+      },
+      {
+        "timeText": "T+00:06.9",
+        "message": "火箭离台，开始上升",
+        "tone": "accent",
+        "kind": "Liftoff",
+        "severity": "accent"
+      }
+    ],
+    "panels": {
+      "telemetry": {
+        "x": 1220.0,
+        "y": 68.0,
+        "w": 300.0,
+        "h": 330.0,
+        "collapsed": false,
+        "visible": true,
+        "z": 3,
+        "snap": "right"
+      },
+      "data": {
+        "x": 1220.0,
+        "y": 408.0,
+        "w": 300.0,
+        "h": 440.0,
+        "collapsed": false,
+        "visible": true,
+        "z": 2,
+        "snap": "right"
+      },
+      "stage": {
+        "x": 16.0,
+        "y": 724.0,
+        "w": 356.0,
+        "h": 124.0,
+        "collapsed": false,
+        "visible": true,
+        "z": 2,
+        "snap": ""
+      },
+      "events": {
+        "x": 16.0,
+        "y": 534.0,
+        "w": 356.0,
+        "h": 180.0,
+        "collapsed": false,
+        "visible": true,
+        "z": 2,
+        "snap": ""
+      }
+    },
+    "frames": 470,
+    "fps": 0.0
+  }
+}

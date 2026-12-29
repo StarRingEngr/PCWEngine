@@ -7,7 +7,7 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from pcw_ui.ui.controller import locate_engine_exe  # noqa: E402
+from pcw_ui.engine.locate import locate_engine_exe  # noqa: E402
 
 
 @pytest.fixture(scope="session")

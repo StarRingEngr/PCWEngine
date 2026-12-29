@@ -1,0 +1,62 @@
+{
+  "version": 3,
+  "app": "flight",
+  "bindings": {
+    "next_stage": [
+      "SPACE"
+    ],
+    "throttle_up": [
+      "SHIFT"
+    ],
+    "throttle_down": [
+      "CTRL"
+    ],
+    "throttle_max": [
+      "Z"
+    ],
+    "throttle_zero": [
+      "X"
+    ],
+    "pitch_down": [
+      "W"
+    ],
+    "pitch_up": [
+      "S"
+    ],
+    "yaw_left": [
+      "A"
+    ],
+    "yaw_right": [
+      "D"
+    ],
+    "roll_left": [
+      "Q"
+    ],
+    "roll_right": [
+      "E"
+    ],
+    "camera_reset": [
+      "F"
+    ],
+    "toggle_panels": [
+      "TAB"
+    ],
+    "pause": [
+      "P"
+    ],
+    "reset_flight": [
+      "R"
+    ],
+    "help": [
+      "H",
+      "?"
+    ],
+    "escape": [
+      "ESC"
+    ]
+  },
+  "options": {
+    "rings_visible": true,
+    "ring_radius_scale": 1.0
+  }
+}

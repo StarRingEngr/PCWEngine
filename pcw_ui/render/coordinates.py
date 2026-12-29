@@ -226,7 +226,10 @@ class LaunchSiteFrame:
         up = vec_normalize(p)
         if vec_norm(up) == 0.0:
             up = (1.0, 0.0, 0.0)
-        origin = vec_scale(up, radius)
+        # Local origin = the vehicle's spawn position (v2 scenarios place the entity at
+# R_body + pad elevation, e.g. 6371004.86 m, while the frame radius is 6371000 m).
+        # Legacy scenarios with pos=(0,0,0) fall back to radius * up.
+        origin = p if vec_norm(p) > 1.0 else vec_scale(up, radius)
         ref = (0.0, 0.0, 1.0)
         if abs(vec_dot(up, ref)) > 0.95:
             ref = (1.0, 0.0, 0.0)

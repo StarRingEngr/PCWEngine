@@ -28,6 +28,9 @@ class ScenePart:
     color: str = "#7B8BA0"
     pick_shape: str = "cylinder"  # cylinder | box | sphere
     decorative: bool = False
+    exit_radius_m: float = 0.0  # engine nozzle exit radius (metres)
+    engine: bool = False  # layered engine visuals: fixed mount + gimbal group
+    pivot_from_top_frac: float = 0.5  # gimbal pivot position inside the engine part (core pivot = centre)
 
 
 @dataclass
@@ -64,10 +67,19 @@ class SceneDescription:
 
 @dataclass
 class RenderFrame:
-    """Per-frame state pushed from the controller into the scene view."""
+    """Per-frame state pushed from the controller into the scene view.
+
+    ``rocket_pos`` is the rocket's render-frame position (in *locked* flight mode this is
+    the constant craft anchor, the rocket never moves in render space).  ``craft_pos`` is
+    the physical render-frame position of the craft at this instant; the environment is
+    shifted by ``world_offset`` (= anchor - craft_pos) so every non-craft node follows the
+    vehicle through the world while the vehicle itself stays pinned.
+    """
 
     rocket_pos: Vec3f = (0.0, 0.0, 0.0)
     rocket_quat: Quatf = (1.0, 0.0, 0.0, 0.0)
+    craft_pos: Vec3f = (0.0, 0.0, 0.0)
+    world_offset: Vec3f = (0.0, 0.0, 0.0)
     selected_uid: int = -1
     hovered_uid: int = -1
     flame_level: float = 0.0
@@ -76,6 +88,16 @@ class RenderFrame:
     # rocket-local y of the nozzle relative to COM (from SceneDescription) — stored so the
     # view can keep a single source of truth for effect anchoring.
     nozzle_y: float = -1.0
+    # v3: per-engine gimbal node states (pivot, quaternion, gimbal angles) in rocket-local coords
+    engines: List[Dict[str, Any]] = field(default_factory=list)
+    # v3: layered plume payloads (per engine: pos, rot, shapes, light) in rocket-local coords
+    plumes: List[Dict[str, Any]] = field(default_factory=list)
+    # v2: deployed parachute canopy shapes in rocket-local coords
+    canopy: List[Dict[str, Any]] = field(default_factory=list)
+    # v2: ground smoke intensity 0..1 (gated by plume model smoke)
+    smoke: float = 0.0
+    # v3: 3D attitude gizmo projection (also pushed directly through the render bridge)
+    gizmo: Optional[Dict[str, Any]] = None
 
 
 class SceneView(ABC):
@@ -115,9 +137,18 @@ class SceneView(ABC):
     @abstractmethod
     def set_shake_enabled(self, enabled: bool) -> None: ...
 
+    def set_mode(self, mode: str) -> None:
+        """Switch presentation environment (``"flight"`` launch site / ``"design"`` studio)."""
+        return None
+
+    def set_rings_json(self, payload_json: str) -> None:
+        """Push the projected 3D attitude gizmo payload for the HUD overlay canvas."""
+        return None
+
     @abstractmethod
     def pick(self, x: float, y: float) -> Optional[int]:
         """Return the uid under logical pixel (x, y), or None."""
+        ...
 
     @abstractmethod
     def project_point(self, world_xyz: Vec3f) -> Optional[Tuple[float, float]]: ...

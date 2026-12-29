@@ -1,0 +1,514 @@
+{
+  "stage": "rings_gimbal",
+  "craft": "first_flight_craft.pcwcraft.json",
+  "rings_az0_before": {
+    "state": {
+      "attitude_target": {
+        "azimuth_deg": 0.0,
+        "elevation_deg": 90.0,
+        "frame": "local_enu",
+        "quat_body_to_frame": [
+          2.1648901405887332e-17,
+          0.7071067811865475,
+          0.7071067811865476,
+          -2.1648901405887332e-17
+        ],
+        "roll_deg": 0.0
+      },
+      "gizmo": {
+        "az": 0.0,
+        "el": 90.0,
+        "heading": [
+          0.0,
+          0.0,
+          -1.0
+        ],
+        "blue_normal": [
+          1.0,
+          -0.0,
+          0.0
+        ],
+        "r_px": 124.35,
+        "radius_m": 3.0,
+        "visible": true,
+        "blue_bbox_px": [
+          769.5,
+          296.9,
+          829.7,
+          541.8
+        ],
+        "orange_bbox_px": [
+          644.4,
+          401.6,
+          894.6,
+          447.5
+        ],
+        "anchor_px": [
+          769.5,
+          422.0
+        ]
+      },
+      "camera": {
+        "yaw_deg": 32.0,
+        "pitch_deg": 10.5,
+        "distance_m": 26.5218
+      },
+      "phase": "待发 / 待命"
+    },
+    "screenshot": {
+      "path": "26_rings_az0_before.png",
+      "px": [
+        1924,
+        1055
+      ]
+    }
+  },
+  "orange_drag_az90": {
+    "handle_px": [
+      881.6,
+      434.8
+    ],
+    "target_px": [
+      881.6,
+      434.8
+    ],
+    "state_after": {
+      "attitude_target": {
+        "azimuth_deg": 90.0,
+        "elevation_deg": 90.0,
+        "frame": "local_enu",
+        "quat_body_to_frame": [
+          -2.1648901405887332e-17,
+          0.7071067811865475,
+          0.7071067811865476,
+          -2.1648901405887332e-17
+        ],
+        "roll_deg": 0.0
+      },
+      "gizmo": {
+        "az": 90.0,
+        "el": 90.0,
+        "heading": [
+          1.0,
+          0.0,
+          -0.0
+        ],
+        "blue_normal": [
+          0.0,
+          -0.0,
+          1.0
+        ],
+        "r_px": 124.35,
+        "radius_m": 3.0,
+        "visible": true,
+        "blue_bbox_px": [
+          769.5,
+          297.2,
+          881.6,
+          543.3
+        ],
+        "orange_bbox_px": [
+          644.4,
+          401.6,
+          894.6,
+          447.5
+        ],
+        "anchor_px": [
+          769.5,
+          422.0
+        ]
+      },
+      "camera": {
+        "yaw_deg": 32.0,
+        "pitch_deg": 10.5,
+        "distance_m": 26.5218
+      },
+      "phase": "待发 / 待命"
+    },
+    "screenshot": {
+      "path": "27_rings_az90_after.png",
+      "px": [
+        1924,
+        1055
+      ]
+    }
+  },
+  "blue_drag_el25": {
+    "handle_px": [
+      769.5,
+      297.2
+    ],
+    "target_px": [
+      871.4,
+      378.5
+    ],
+    "state_after": {
+      "attitude_target": {
+        "azimuth_deg": 90.0,
+        "elevation_deg": 25.000000000000036,
+        "frame": "local_enu",
+        "quat_body_to_frame": [
+          -0.3799281965909151,
+          0.5963678105290182,
+          0.5963678105290182,
+          -0.3799281965909151
+        ],
+        "roll_deg": 0.0
+      },
+      "gizmo": {
+        "az": 90.0,
+        "el": 25.0,
+        "heading": [
+          1.0,
+          0.0,
+          -0.0
+        ],
+        "blue_normal": [
+          0.0,
+          -0.0,
+          1.0
+        ],
+        "r_px": 124.35,
+        "radius_m": 3.0,
+        "visible": true,
+        "blue_bbox_px": [
+          769.5,
+          297.2,
+          881.6,
+          543.3
+        ],
+        "orange_bbox_px": [
+          644.4,
+          401.6,
+          894.6,
+          447.5
+        ],
+        "anchor_px": [
+          769.5,
+          422.0
+        ]
+      },
+      "camera": {
+        "yaw_deg": 32.0,
+        "pitch_deg": 10.5,
+        "distance_m": 26.5218
+      },
+      "phase": "待发 / 待命"
+    },
+    "screenshot": {
+      "path": "28_rings_blue_el25.png",
+      "px": [
+        1924,
+        1055
+      ]
+    }
+  },
+  "side_view": {
+    "state": {
+      "attitude_target": {
+        "azimuth_deg": 90.0,
+        "elevation_deg": 25.000000000000036,
+        "frame": "local_enu",
+        "quat_body_to_frame": [
+          -0.3799281965909151,
+          0.5963678105290182,
+          0.5963678105290182,
+          -0.3799281965909151
+        ],
+        "roll_deg": 0.0
+      },
+      "gizmo": {
+        "az": 90.0,
+        "el": 25.0,
+        "heading": [
+          1.0,
+          0.0,
+          -0.0
+        ],
+        "blue_normal": [
+          0.0,
+          -0.0,
+          1.0
+        ],
+        "r_px": 124.35,
+        "radius_m": 3.0,
+        "visible": true,
+        "blue_bbox_px": [
+          769.5,
+          297.2,
+          800.9,
+          546.9
+        ],
+        "orange_bbox_px": [
+          644.4,
+          401.6,
+          894.6,
+          447.5
+        ],
+        "anchor_px": [
+          769.5,
+          422.0
+        ]
+      },
+      "camera": {
+        "yaw_deg": 76.9877,
+        "pitch_deg": 10.5,
+        "distance_m": 26.5218
+      },
+      "phase": "待发 / 待命"
+    },
+    "screenshot": {
+      "path": "29_rings_side_view.png",
+      "px": [
+        1924,
+        1055
+      ]
+    }
+  },
+  "engine_static": {
+    "engines": [
+      {
+        "uid": 3,
+        "pivot": [
+          0.0,
+          -3.41447,
+          0.0
+        ],
+        "exit": [
+          0.0,
+          -4.86447,
+          0.0
+        ],
+        "restExit": [
+          0.0,
+          -4.86447,
+          0.0
+        ],
+        "dir": [
+          -0.0,
+          -1.0,
+          -0.0
+        ],
+        "thrustDir": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "quat": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "gimbal": [
+          0.0,
+          0.0
+        ],
+        "gimbalDeg": 0.0,
+        "source": "core_v3"
+      }
+    ],
+    "plumes": [],
+    "camera": {
+      "mode": "locked",
+      "yaw_deg": 32.0009,
+      "pitch_deg": 10.5,
+      "distance_m": 18.5235,
+      "target": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "locked_target": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "follow": true,
+      "fov_deg": 42.0,
+      "width": 1539,
+      "height": 844,
+      "margins": {
+        "insetLeft": 16.0,
+        "insetRight": 332.0,
+        "insetTop": 68.0,
+        "insetBottom": 156.0
+      },
+      "shake_enabled": false,
+      "position": [
+        9.6518,
+        3.3756,
+        15.4456
+      ],
+      "near": 0.1852,
+      "far": 740.94,
+      "focus_lift": 0.0,
+      "camera_pos": [
+        9.6518,
+        3.3756,
+        15.4456
+      ],
+      "rocket_pos": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "craft_pos": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "anchor": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "anchor_screen": [
+        769.5,
+        422.0
+      ],
+      "craft_fixed": true,
+      "fps": 63.92,
+      "frames": 469,
+      "app": "flight"
+    },
+    "screenshot": {
+      "path": "30_engine_nozzle_static.png",
+      "px": [
+        1924,
+        1055
+      ]
+    },
+    "pivot_to_exit_arm_m": [
+      1.45
+    ],
+    "visible_bell_len_m": 0.78,
+    "rest_exit_y": [
+      -4.8645
+    ],
+    "exit_y": [
+      -4.8645
+    ]
+  },
+  "engine_gimbal": {
+    "max_gimbal_deg_seen": 4.031,
+    "best": {
+      "commanded": true,
+      "t": 3.81,
+      "engines": [
+        {
+          "uid": 3,
+          "pivot": [
+            0.0,
+            -3.41957,
+            0.0
+          ],
+          "exit": [
+            0.10194,
+            -4.86598,
+            0.0
+          ],
+          "restExit": [
+            0.0,
+            -4.86447,
+            0.0
+          ],
+          "dir": [
+            0.0703,
+            -0.99753,
+            0.0
+          ],
+          "thrustDir": [
+            -0.0703,
+            0.99753,
+            -0.0
+          ],
+          "quat": [
+            0.999381,
+            -0.0,
+            0.0,
+            0.035173
+          ],
+          "gimbal": [
+            -0.0,
+            4.031
+          ],
+          "gimbalDeg": 4.031,
+          "source": "core_v3"
+        }
+      ],
+      "plumes": [
+        {
+          "uid": 3,
+          "pos": [
+            0.10194,
+            -4.86598,
+            0.0
+          ],
+          "rot": [
+            0.999381,
+            -0.0,
+            0.0,
+            0.035173
+          ],
+          "shapes": 21
+        }
+      ],
+      "attitude_target": {
+        "azimuth_deg": 0.0,
+        "elevation_deg": 40.00000000000007,
+        "frame": "local_enu",
+        "quat_body_to_frame": [
+          0.29883623873011944,
+          0.6408563820557888,
+          0.6408563820557888,
+          -0.29883623873011944
+        ],
+        "roll_deg": 0.0
+      },
+      "attitude_error_deg": 45.02602765047873,
+      "ambient_pressure_pa": 100772.96957152929,
+      "telemetry": {
+        "phaseKind": "ascent",
+        "phaseLabel": "上升",
+        "altValue": "40.6",
+        "speedText": "18.9",
+        "vsText": "+18.9",
+        "thrustText": "120.8 kN",
+        "engineOn": true,
+        "propText": "6,203"
+      },
+      "gizmo": {
+        "az": 0.0,
+        "el": 40.00000000000007,
+        "heading": [
+          0.0,
+          0.0,
+          -1.0
+        ],
+        "blue_normal": [
+          1.0,
+          -0.0,
+          0.0
+        ],
+        "visible": true
+      },
+      "plume_last": {
+        "3": {
+          "visible": true,
+          "throttle": 1.0,
+          "smoke": 0.4152
+        }
+      },
+      "screenshot": {
+        "path": "31_engine_gimbal_plume.png",
+        "px": [
+          1924,
+          1055
+        ]
+      }
+    },
+    "grabbed": true,
+    "note": "gimbal deflection measured live from core Derived.engines[] while the engine is burning"
+  }
+}

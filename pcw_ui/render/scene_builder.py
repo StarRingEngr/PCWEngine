@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import math
-from typing import List, Optional, Tuple
+from typing import Dict, List, Optional, Tuple
 
 from ..assets import factory
+from ..assets import part_geometry as pg
 from ..model import visual
 from ..model.package import CraftDocument
 from . import coordinates as co
@@ -13,6 +14,22 @@ from .scene import SceneDescription, ScenePart
 
 PAD_THICKNESS = 1.4
 TOWER_OFFSET_XZ: Tuple[float, float] = (-4.35, 2.9)
+ENGINE_DEFAULT_EXIT_RADIUS = 0.17
+
+
+def _exit_radius_for(def_id: str, definitions: Optional[dict] = None) -> float:
+    if definitions:
+        d = definitions.get(def_id)
+        if isinstance(d, dict):
+            try:
+                v = float(d.get("nozzle_exit_radius_m") or 0.0)
+                if v > 0.0:
+                    return v
+            except (TypeError, ValueError):
+                pass
+    if def_id == "engine_chem_m":
+        return 0.12
+    return ENGINE_DEFAULT_EXIT_RADIUS
 
 
 def _rotated_aabb(center, quat, ext) -> Tuple[Tuple[float, float, float], Tuple[float, float, float]]:
@@ -34,6 +51,8 @@ def build_scene_description(
     document: CraftDocument,
     initial_position: Tuple[float, float, float],
     initial_rotation: Tuple[float, float, float, float],
+    *,
+    definitions: Optional[dict] = None,
 ) -> SceneDescription:
     factory.ensure_assets()
     parts: List[ScenePart] = []
@@ -43,9 +62,18 @@ def build_scene_description(
         ext = co.craft_part_extents_local(part.size)
         key = visual.asset_key_for(part.def_id, part.role, part.category, renderable=part.render)
         accent = visual.role_color(part.role)
-        path = factory.part_asset_path(key, part.size.x, part.size.y, part.size.z, accent) if key else None
+        path = factory.part_asset_path(key, (part.size.x, part.size.y, part.size.z), accent=accent) if key else None
         url = factory.file_url(path) if path is not None else ""
         shape = "box" if (key in ("generic_structure", "generic_box") or part.role == "structure") else "cylinder"
+        is_engine = str(part.def_id).startswith("engine") or part.role == "engine"
+        exit_r = _exit_radius_for(part.def_id, definitions) if is_engine else 0.0
+        pivot_frac = pg.ENGINE_PIVOT_DEFAULT_FRAC
+        if is_engine:
+            try:
+                lay = pg.engine_layout((float(part.size.x), float(part.size.y), float(part.size.z)), exit_r)
+                pivot_frac = float(lay["pivot_from_top_frac"])
+            except Exception:
+                pivot_frac = pg.ENGINE_PIVOT_DEFAULT_FRAC
         parts.append(
             ScenePart(
                 uid=part.uid,
@@ -57,6 +85,9 @@ def build_scene_description(
                 size=(ext[0], ext[1], ext[2]),
                 color=accent,
                 pick_shape=shape,
+                exit_radius_m=exit_r,
+                engine=bool(is_engine),
+                pivot_from_top_frac=pivot_frac,
             )
         )
     parts.sort(key=lambda p: p.uid)

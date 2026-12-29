@@ -1,8 +1,6 @@
-"""Regenerate all procedural assets (meshes, textures, HDR sky, manifest).
+"""Regenerate procedural assets (textures, versioned mesh cache GLBs, manifest) — v2.
 
-Usage:
-    py -m pcw_ui.assets.generate_assets                 # canonical sizes
-    py -m pcw_ui.assets.generate_assets --catalog c.json  # use real part_catalog sizes
+Usage: ``py -m pcw_ui.assets.generate_assets [--force-textures]``
 """
 
 from __future__ import annotations
@@ -15,31 +13,21 @@ import time
 from pathlib import Path
 from typing import Any, Dict, Optional, Tuple
 
-if __package__ in (None, ""):  # allow `python pcw_ui/assets/generate_assets.py`
+if __name__ == "__main__":  # allow direct execution
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-    __package__ = "pcw_ui.assets"
 
-from . import builders, textures as tex
-from .factory import ASSET_DIR, CANONICAL, CACHE_DIR, MESH_DIR, TEX_DIR
-from .meshkit import Geom, write_glb
-from .site import build_hills, build_pad, build_terrain, build_tower
+from . import part_geometry as pg
+from . import textures as tex
+from .factory import ASSET_DIR, CANONICAL, CACHE_DIR, MESH_DIR, TEX_DIR, cache_key
 
 
 def _sha(data: bytes) -> str:
-    return hashlib.sha256(data).hexdigest()[:16]
+    return hashlib.sha256(data).hexdigest()
 
 
 def _write_bytes(path: Path, data: bytes) -> Dict[str, Any]:
-    path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(data)
-    return {"bytes": len(data), "sha256": _sha(data)}
-
-
-def _write_mesh(name: str, b, mats, folder: Path = MESH_DIR) -> Dict[str, Any]:
-    path = folder / f"{name}.glb"
-    write_glb(path, b, mats, name=name)
-    data = path.read_bytes()
-    return {"file": str(path.relative_to(ASSET_DIR)).replace("\\", "/"), "bytes": len(data), "sha256": _sha(data), "triangles": b.triangle_count(), "materials": sorted(b.buckets.keys())}
+    return {"file": path.name, "bytes": len(data), "sha256": _sha(data)}
 
 
 def generate_textures(force: bool = False) -> Dict[str, Any]:
@@ -48,22 +36,17 @@ def generate_textures(force: bool = False) -> Dict[str, Any]:
     png_jobs = {
         "concrete.png": lambda: tex.png_bytes(tex.concrete_rgb(512)),
         "grass.png": lambda: tex.png_bytes(tex.grass_rgb(512)),
-        "hazard.png": lambda: tex.png_bytes(tex.hazard_rgb(256)),
         "smoke_puff.png": lambda: tex.png_bytes(tex.smoke_rgba(128), "RGBA"),
         "glow.png": lambda: tex.png_bytes(tex.glow_rgba(64), "RGBA"),
-        "flame.png": lambda: tex.png_bytes(tex.flame_rgba(128, 256), "RGBA"),
-        "ring.png": lambda: tex.png_bytes(tex.ring_rgba(256), "RGBA"),
     }
     for name, maker in png_jobs.items():
         path = TEX_DIR / name
         if path.is_file() and not force:
             data = path.read_bytes()
-            out[name] = {"file": f"textures/{name}", "bytes": len(data), "sha256": _sha(data)}
         else:
             data = maker()
-            info = _write_bytes(path, data)
-            info["file"] = f"textures/{name}"
-            out[name] = info
+            path.write_bytes(data)
+        out[name] = {"file": f"textures/{name}", "bytes": len(data), "sha256": _sha(data)}
     sky = TEX_DIR / "day_sky.hdr"
     if not sky.is_file() or force:
         tex.write_day_sky_hdr(sky, 1024, 512)
@@ -72,42 +55,73 @@ def generate_textures(force: bool = False) -> Dict[str, Any]:
     return out
 
 
-def generate_meshes(force: bool = False, canonical: Optional[Dict[str, Tuple[float, float, float]]] = None, extra: bool = True) -> Dict[str, Any]:
+def purge_stale_cache() -> int:
+    """Delete cached GLBs that do not carry the current geometry version tag."""
+    removed = 0
+    tag = f"__{pg.GEOMETRY_VERSION}__"
+    for folder in (CACHE_DIR, MESH_DIR):
+        if not folder.is_dir():
+            continue
+        for p in folder.glob("*.glb"):
+            if tag not in p.name and not p.name.startswith("adapter_ring__"):
+                try:
+                    p.unlink()
+                    removed += 1
+                except OSError:
+                    pass
+            elif tag not in p.name and p.name.startswith("adapter_ring__"):
+                if f"adapter_ring__{pg.GEOMETRY_VERSION}__" not in p.name:
+                    try:
+                        p.unlink()
+                        removed += 1
+                    except OSError:
+                        pass
+    return removed
+
+
+def generate_meshes(force: bool = False, canonical: Optional[Dict[str, Tuple[float, float, float]]] = None) -> Dict[str, Any]:
     canonical = canonical or CANONICAL
     out: Dict[str, Any] = {}
-    MESH_DIR.mkdir(parents=True, exist_ok=True)
-    for kind, (wx, wz, h) in canonical.items():
-        b, mats = builders.build_part(kind, wx, wz, h)
-        out[kind] = _write_mesh(kind, b, mats)
-        out[kind]["size"] = [wx, wz, h]
-    if extra:
-        # generic fallbacks (canonical 1m cube; runtime regenerates to real sizes)
-        for kind, accent in (("generic_tank", "#41D19A"), ("generic_engine", "#FF9A3D"), ("generic_capsule", "#4DA3FF"), ("generic_structure", "#9FB3CC"), ("generic_box", "#7B8BA0")):
-            b, mats = builders.build_part(kind, 1.0, 1.0, 1.0, accent)
-            out[kind] = _write_mesh(kind, b, mats)
-            out[kind]["size"] = [1.0, 1.0, 1.0]
-        b, mats = builders.build_adapter_ring(1.0, 1.0, 0.5)
-        out["adapter_ring"] = _write_mesh("adapter_ring", b, mats)
-        site_jobs = {"launch_pad": build_pad, "launch_tower": build_tower, "terrain": build_terrain, "horizon_hills": build_hills}
-        for name, fn in site_jobs.items():
-            b, mats = fn()
-            out[name] = _write_mesh(name, b, mats)
-        for fname, fkind in (("flame_core", "core"), ("flame_outer", "outer")):
-            b, mats = builders.build_flame(fkind)
-            out[fname] = _write_mesh(fname, b, mats)
+    CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    try:
+        import trimesh  # type: ignore
+    except Exception:
+        return out
+    exit_r = {"engine_chem_m2": pg.DEFAULT_EXIT_RADIUS, "engine_chem_m": 0.12}
+    for kind, size in canonical.items():
+        key = cache_key(kind, size, exit_r.get(kind))
+        path = CACHE_DIR / f"{key}.glb"
+        if force or not path.is_file():
+            prims = pg.part_primitives(kind, size, exit_radius_m=exit_r.get(kind))
+            verts, faces = pg.tessellate(prims)
+            mesh = trimesh.Trimesh(vertices=verts, faces=faces, process=False)
+            mesh.export(str(path))
+        data = path.read_bytes()
+        out[kind] = {
+            "file": f"cache/{path.name}",
+            "bytes": len(data),
+            "sha256": _sha(data),
+            "size": list(size),
+            "geometry_version": pg.GEOMETRY_VERSION,
+            "cache_key": key,
+        }
     return out
 
 
-def generate_all(force: bool = False, canonical: Optional[Dict[str, Tuple[float, float, float]]] = None, include_site: bool = True) -> Dict[str, Any]:
+def generate_all(force: bool = False, canonical: Optional[Dict[str, Tuple[float, float, float]]] = None) -> Dict[str, Any]:
     t0 = time.perf_counter()
+    removed = purge_stale_cache()
     tex_info = generate_textures(force=force)
-    mesh_info = generate_meshes(force=force, canonical=canonical, extra=include_site)
+    mesh_info = generate_meshes(force=force, canonical=canonical)
     manifest = {
         "generator": "pcw_ui.assets.generate_assets",
-        "format": 1,
+        "format": 2,
+        "geometry_version": pg.GEOMETRY_VERSION,
+        "renderer": "part_geometry primitives (Qt Quick 3D built-ins)",
         "canonical": {k: list(v) for k, v in (canonical or CANONICAL).items()},
         "textures": tex_info,
         "meshes": mesh_info,
+        "purged_stale_glb": removed,
         "generation_seconds": round(time.perf_counter() - t0, 2),
     }
     path = ASSET_DIR / "manifest.json"
@@ -115,41 +129,12 @@ def generate_all(force: bool = False, canonical: Optional[Dict[str, Tuple[float,
     return manifest
 
 
-def _sizes_from_catalog(catalog: Dict[str, Any]) -> Dict[str, Tuple[float, float, float]]:
-    canonical = dict(CANONICAL)
-    for p in catalog.get("parts", []) if isinstance(catalog, dict) else []:
-        pid = str(p.get("id") or "")
-        if pid in canonical:
-            size = p.get("size") or {}
-            try:
-                if isinstance(size, dict):
-                    wx, wz, h = float(size.get("x", 1.0)), float(size.get("y", 1.0)), float(size.get("z", 1.0))
-                else:
-                    wx, wz, h = float(size[0]), float(size[1]), float(size[2])
-                if wx > 0 and wz > 0 and h > 0:
-                    canonical[pid] = (round(wx, 3), round(wz, 3), round(h, 3))
-            except Exception:
-                pass
-    return canonical
-
-
-def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(description="Regenerate PCWEngine procedural assets")
-    ap.add_argument("--catalog", default=None, help="part_catalog JSON (query result) to size native meshes")
+def main(argv: Optional[list] = None) -> int:
+    ap = argparse.ArgumentParser(description="Generate PCWEngine UI assets (v2)")
     ap.add_argument("--force-textures", action="store_true")
-    ap.add_argument("--no-site", action="store_true", help="skip site/extra meshes (parts only)")
     args = ap.parse_args(argv)
-    canonical = None
-    if args.catalog:
-        data = json.loads(Path(args.catalog).read_text(encoding="utf-8"))
-        canonical = _sizes_from_catalog(data)
-    manifest = generate_all(force=args.force_textures, canonical=canonical, include_site=not args.no_site)
-    print(json.dumps({
-        "ok": True,
-        "generation_seconds": manifest["generation_seconds"],
-        "canonical": manifest["canonical"],
-        "meshes": {k: {"bytes": v["bytes"], "triangles": v.get("triangles")} for k, v in manifest["meshes"].items()},
-    }, ensure_ascii=False, indent=1))
+    manifest = generate_all(force=args.force_textures)
+    print(f"assets: geometry {manifest['geometry_version']}, {len(manifest['meshes'])} cached GLBs, {len(manifest['textures'])} textures, purged {manifest['purged_stale_glb']} stale")
     return 0
 
 

@@ -1,0 +1,100 @@
+{
+  "version": 1,
+  "convention": {
+    "frame": "render-local (rocket-local) metres: +Y up = axial, +X right, +Z depth; origin at bounding-box centre",
+    "size": "[x_extent, y_extent(axial), z_extent]",
+    "rules": "Authored GLBs are validated by pcw_ui.assets.authored.validate_authored / geometry_check before use; invalid → warning + procedural fallback. Never generated or overwritten by factory/cache."
+  },
+  "parts": {
+    "probe_core": {
+      "file": "probe_core.glb",
+      "size": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "unit": "m",
+      "up": "y",
+      "axial": "y",
+      "origin": "center",
+      "tol_mm": 1.0,
+      "author": "PCWEngine UI (authored showcase)",
+      "notes": "固定外观展示件：核心舱 + 太阳能翼，全尺寸 1.0 m 立方体内",
+      "anchors": {
+        "top": {
+          "position_m": [
+            0.0,
+            0.5,
+            0.0
+          ],
+          "normal": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "on_boundary": true,
+          "note": "核心 body -Z 顶部接口"
+        },
+        "bottom": {
+          "position_m": [
+            0.0,
+            -0.5,
+            0.0
+          ],
+          "normal": [
+            0.0,
+            -1.0,
+            0.0
+          ],
+          "on_boundary": true,
+          "note": "核心 body +Z 底部接口"
+        }
+      }
+    },
+    "capsule_mk1": {
+      "file": "capsule_mk1.glb",
+      "size": [
+        2.5,
+        3.0,
+        2.5
+      ],
+      "unit": "m",
+      "up": "y",
+      "axial": "y",
+      "origin": "center",
+      "tol_mm": 1.0,
+      "author": "PCWEngine UI (authored showcase)",
+      "notes": "固定外观展示件：指令舱（隔热裙 + 筒段 + 锥形返回体），渲染局部 +Y 轴向高 3.0 m",
+      "anchors": {
+        "top": {
+          "position_m": [
+            0.0,
+            1.5,
+            0.0
+          ],
+          "normal": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "on_boundary": true,
+          "note": "核心 body -Z 顶部接口"
+        },
+        "bottom": {
+          "position_m": [
+            0.0,
+            -1.5,
+            0.0
+          ],
+          "normal": [
+            0.0,
+            -1.0,
+            0.0
+          ],
+          "on_boundary": true,
+          "note": "核心 body +Z 底部接口"
+        }
+      }
+    }
+  }
+}

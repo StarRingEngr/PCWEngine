@@ -83,6 +83,14 @@ class EngineDriver:
         self._scale_applied = 1.0
         self._desired_throttle: Optional[float] = None
         self._throttle_applied: Optional[float] = None
+        # v2: stick axes (held keys) → SendInput.pitch/yaw/roll, always sent together with throttle
+        self._stick = {"pitch": 0.0, "yaw": 0.0, "roll": 0.0}
+        self._stick_applied = {"pitch": 0.0, "yaw": 0.0, "roll": 0.0}
+        self._sent_axes_any = False
+        # v2: attitude target coalescing (set_attitude_target)
+        self._desired_attitude: Optional[Dict[str, Any]] = None
+        self._attitude_applied: Optional[Dict[str, Any]] = None
+        self._pending_commands: List[dict] = []
         self._query_dirty = False
         self._reset_requested = False
         self._notification_events: List[dict] = []
@@ -202,6 +210,72 @@ class EngineDriver:
             self._reset_requested = True
             self._cond.notify_all()
 
+    # ------------------------------------------------------------------ v2 pilot commands
+    def set_stick(self, pitch: Optional[float] = None, yaw: Optional[float] = None, roll: Optional[float] = None, throttle: Optional[float] = None) -> None:
+        """Thread-safe: update held stick axes (-1..1) and/or throttle (0..1)."""
+        with self._cond:
+            changed = False
+            if throttle is not None:
+                th = max(0.0, min(1.0, float(throttle)))
+                if self._desired_throttle is None or abs(th - self._desired_throttle) > 1e-12:
+                    self._desired_throttle = th
+                    changed = True
+            for axis, val in (("pitch", pitch), ("yaw", yaw), ("roll", roll)):
+                if val is not None:
+                    v = max(-1.0, min(1.0, float(val)))
+                    if abs(v - self._stick[axis]) > 1e-9:
+                        self._stick[axis] = v
+                        changed = True
+            if changed:
+                self._query_dirty = True
+                self._cond.notify_all()
+
+    def set_stick_values(self, stick: Dict[str, float]) -> None:
+        self.set_stick(pitch=stick.get("pitch"), yaw=stick.get("yaw"), roll=stick.get("roll"))
+
+    def queue_stage_activate(self) -> None:
+        with self._cond:
+            self._pending_commands.append({"command": "activate_next_stage", "entity": self.entity_id})
+            self._query_dirty = True
+            self._cond.notify_all()
+
+    def set_attitude_target(self, azimuth_deg: float, elevation_deg: float, roll_deg: Optional[float] = None) -> None:
+        """Thread-safe: coalesced into at most one set_attitude_target per exchange."""
+        with self._cond:
+            self._desired_attitude = {
+                "command": "set_attitude_target",
+                "entity": self.entity_id,
+                "frame": "local_enu",
+                "azimuth_deg": float(azimuth_deg),
+                "elevation_deg": float(elevation_deg),
+                "roll_deg": None if roll_deg is None else float(roll_deg),
+            }
+            self._query_dirty = True
+            self._cond.notify_all()
+
+    def query_sync(self, query: Dict[str, Any], timeout: float = 3.0) -> Optional[Dict[str, Any]]:
+        """Blocking read-only query on the worker connection (serialised with frame exchange)."""
+        deadline = time.monotonic() + max(0.1, float(timeout))
+        if not self._lock.acquire(timeout=max(0.1, deadline - time.monotonic())):
+            return None
+        try:
+            conn = self._conn
+            if conn is None:
+                return None
+            try:
+                items = conn.batch([{"op": "query", "query": dict(query)}], source=self.source)
+            except Exception:
+                return None
+            if not isinstance(items, list) or not items:
+                return None
+            item = items[0]
+            if not isinstance(item, dict) or not item.get("ok"):
+                return None
+            res = item.get("result")
+            return res if isinstance(res, dict) else None
+        finally:
+            self._lock.release()
+
     def snapshot_state(self) -> Dict[str, Any]:
         with self._lock:
             return {
@@ -294,11 +368,31 @@ class EngineDriver:
         if abs(self._desired_scale - self._scale_applied) > 1e-12:
             commands.append({"command": "set_time_scale", "scale": self._desired_scale})
             self._scale_applied = self._desired_scale
-        if self._desired_throttle is not None and (
+        # stick / throttle: send the complete held-input state whenever any axis changed
+        stick_changed = any(abs(self._stick[a] - self._stick_applied[a]) > 1e-12 for a in ("pitch", "yaw", "roll"))
+        thr_changed = self._desired_throttle is not None and (
             self._throttle_applied is None or abs(self._desired_throttle - self._throttle_applied) > 1e-12
-        ):
-            commands.append({"command": "send_input", "entity": self.entity_id, "throttle": self._desired_throttle})
-            self._throttle_applied = self._desired_throttle
+        )
+        if stick_changed or thr_changed:
+            payload: Dict[str, Any] = {"command": "send_input", "entity": self.entity_id}
+            thr = self._desired_throttle if self._desired_throttle is not None else (self._throttle_applied if self._throttle_applied is not None else 0.0)
+            payload["throttle"] = thr
+            if thr_changed:
+                self._throttle_applied = thr
+            if stick_changed or self._sent_axes_any:
+                for a in ("pitch", "yaw", "roll"):
+                    payload[a] = self._stick[a]
+                    self._stick_applied[a] = self._stick[a]
+                self._sent_axes_any = any(abs(self._stick[a]) > 1e-12 for a in ("pitch", "yaw", "roll"))
+            commands.append(payload)
+        # queued one-shot commands (activate_next_stage)
+        if self._pending_commands:
+            commands.extend(self._pending_commands)
+            self._pending_commands.clear()
+        # attitude target (coalesced latest value)
+        if self._desired_attitude is not None and self._desired_attitude != self._attitude_applied:
+            commands.append(dict(self._desired_attitude))
+            self._attitude_applied = dict(self._desired_attitude)
         dirty = self._query_dirty
         self._query_dirty = False
         return commands, dirty
@@ -429,6 +523,12 @@ class EngineDriver:
             self._scale_applied = 1.0
             self._desired_throttle = None
             self._throttle_applied = None
+            self._stick = {"pitch": 0.0, "yaw": 0.0, "roll": 0.0}
+            self._stick_applied = {"pitch": 0.0, "yaw": 0.0, "roll": 0.0}
+            self._sent_axes_any = False
+            self._desired_attitude = None
+            self._attitude_applied = None
+            self._pending_commands.clear()
             self._query_dirty = False
             self._first_frame.clear()
             self._generation_event.clear()
