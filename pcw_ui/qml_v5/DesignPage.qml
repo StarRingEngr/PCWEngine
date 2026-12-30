@@ -197,6 +197,7 @@ Item {
                     { "t": "尺寸手柄", "a": "handles", "on": false },
                     { "t": "聚焦", "a": "focus", "on": true },
                     { "t": "保存", "a": "save", "on": true },
+                    { "t": "另存为", "a": "saveas", "on": true },
                     { "t": "试飞", "a": "trial", "on": true }
                 ]
                 delegate: Rectangle {
@@ -227,6 +228,7 @@ Item {
                             else if (tb.act === "handles") page.b.toggleShowHandles()
                             else if (tb.act === "focus") page.b.focusSelected()
                             else if (tb.act === "save") page.b.save()
+                            else if (tb.act === "saveas") page.b.saveAsDialog()
                             else if (tb.act === "trial") page.b.trialFlight()
                         }
                     }
@@ -549,8 +551,20 @@ Item {
         x: 0; y: parent.height - 26; width: parent.width; height: 26
         color: Theme.inkElevated; border.width: 1; border.color: Theme.line; radius: 0
         Rectangle { width: 4; height: parent.height; color: page.b && page.b.statusTone === "error" ? Theme.danger : (page.b && page.b.statusTone === "warning" ? Theme.warning : Theme.accent) }
-        Text { x: 12; anchors.verticalCenter: parent.verticalCenter; width: parent.width * 0.62; text: page.b ? page.b.statusText : ""; color: Theme.textSecondary; font.family: Theme.fontFamily; font.pixelSize: 10; elide: Text.ElideRight }
-        Text { anchors.right: parent.right; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter; text: page.b ? ((page.b.docLabel || "") + " · rev " + page.b.revision + (page.b.dirty ? " · 未保存" : "") + (page.b.mockMode ? " · Mock 核心" : " · 真实核心")) : ""; color: Theme.textTertiary; font.family: Theme.fontNumeric; font.pixelSize: 10 }
+        Text { id: statusMsg; x: 12; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 560; text: page.b ? page.b.statusText : ""; color: Theme.textSecondary; font.family: Theme.fontFamily; font.pixelSize: 10; elide: Text.ElideRight }
+        Text {
+            id: savePathText
+            anchors.right: docMeta.left; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter
+            width: Math.min(300, parent.width * 0.28)
+            horizontalAlignment: Text.AlignRight
+            text: page.b ? (page.b.savedPath ? ("文件：" + page.b.savedPath) : "未保存（默认存到 文档/PCWEngine/designs）") : ""
+            color: savePathMouse.containsMouse ? Theme.accent : Theme.textTertiary
+            font.family: page.b && page.b.savedPath ? Theme.fontNumeric : Theme.fontFamily
+            font.pixelSize: 10
+            elide: Text.ElideMiddle
+            MouseArea { id: savePathMouse; anchors.fill: parent; hoverEnabled: true; onClicked: if (page.b) page.b.openSaveFolder() }
+        }
+        Text { id: docMeta; anchors.right: parent.right; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter; text: page.b ? ((page.b.docLabel || "") + " · rev " + page.b.revision + (page.b.dirty ? " · 未保存" : "") + (page.b.mockMode ? " · Mock 核心" : " · 真实核心")) : ""; color: Theme.textTertiary; font.family: Theme.fontNumeric; font.pixelSize: 10 }
     }
 
     // ---------------- confirm / help overlays handled by shell-level or local minimal confirm

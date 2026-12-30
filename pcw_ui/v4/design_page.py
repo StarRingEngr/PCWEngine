@@ -19,6 +19,28 @@ from . import geometry as v4geo
 from . import scene_adapter as sa
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+SIZE_STEP_M = 0.05
+ARM_LENGTH_M = 0.55
+ARM_RADIUS_M = 0.40
+ARM_MEAN_M = 0.45
+
+
+def _quantized_size(raw: float, *, start: Optional[float] = None, step: float = SIZE_STEP_M) -> float:
+    """Snap a size drag to 0.05 m increments (relative to the drag start when given)."""
+    v = float(raw)
+    if start is None:
+        return round(round(v / step) * step, 6)
+    return round(float(start) + round((v - float(start)) / step) * step, 6)
+
+
+def _is_fixture_path(path: Optional[str | Path]) -> bool:
+    if not path:
+        return False
+    try:
+        p = Path(path).resolve()
+        return (REPO_ROOT / "fixtures").resolve() in p.parents or p == (REPO_ROOT / "fixtures").resolve()
+    except Exception:
+        return False
 
 
 def _user_config_dir() -> Path:
@@ -27,6 +49,12 @@ def _user_config_dir() -> Path:
         return Path(appdata) / "PCWEngine"
     xdg = os.environ.get("XDG_CONFIG_HOME")
     return (Path(xdg) if xdg else (Path.home() / ".config")) / "pcwengine"
+
+
+def _default_save_dir() -> Path:
+    """User-visible save folder (Documents/PCWEngine/designs on Windows)."""
+    docs = Path.home() / "Documents"
+    return docs / "PCWEngine" / "designs"
 
 
 def design_v4_panel_defaults(width: float = 1400.0, height: float = 860.0) -> Dict[str, Dict[str, Any]]:
@@ -254,14 +282,20 @@ class DesignPageController(QObject):
         try:
             if self._open_path_arg:
                 resp = self.client.open_path(self._open_path_arg)
-                self._saved_path = str(self._open_path_arg)
+                # Repository fixtures are read-only examples: never show them as a save target.
+                self._saved_path = None if _is_fixture_path(self._open_path_arg) else str(self._open_path_arg)
                 self._dirty = False
             else:
                 resp = self.client.new("ctrl_uncrewed")
                 self._saved_path = None
                 self._dirty = False
             self._absorb(resp)
-            self._status_text = "核心就绪 · 新建设计" if not self._open_path_arg else "已打开载具（核心返回）"
+            if self._open_path_arg and _is_fixture_path(self._open_path_arg):
+                self._status_text = "已打开仓库示例载具（只读）· 点击「保存」将复制到文档目录"
+            elif not self._open_path_arg:
+                self._status_text = "核心就绪 · 新建设计"
+            else:
+                self._status_text = "已打开载具（核心返回）"
             self._status_tone = "success"
         except Exception as exc:
             self._service_ready = False
@@ -928,91 +962,13 @@ class DesignPageController(QObject):
                         "x": round(xy[0], 2), "y": round(xy[1], 2),
                         "label": f"#{uid}:{node_id}", "occupied": occ, "highlighted": hl,
                     })
-        # selected controller/tank handles: full 360° rings (2D overlay) + height grip on
-        # the movable free end only.  No 3D yellow handle blocks, no stacked highlight shells.
+        # Legacy full-ring / height-grip handles are intentionally retired: v5 shape arrows are the
+        # only resize targets, so touching a part silhouette or a screen edge never edits geometry.
         handles: List[Dict[str, Any]] = []
         rings: List[Dict[str, Any]] = []
         draggable: List[Dict[str, Any]] = []
         height_handle: Optional[Dict[str, Any]] = None
-        if selected_part is not None and str(selected_part.get("kind")) in ("controller", "tank"):
-            pos = fr.vec_as_tuple(selected_part.get("position_local_m"))
-            h = float(selected_part.get("height_m", 1.0))
-            rb = float(selected_part.get("r_bottom_m", 1.0))
-            rt = float(selected_part.get("r_top_m", 1.0))
-            cpos = fr.part_render_position(pos, com)
-            locks = self._part_node_locks(selected_part)
-            top_locked = bool(locks["top"])
-            bottom_locked = bool(locks["bottom"])
-            geom_locked = bool(locks["geometry"]) or (top_locked and bottom_locked)
-            height_locked = bool(locks["height"]) or geom_locked
-            nseg = 96
-            for kind, y_local, rr, col, locked in (
-                ("top", cpos[1] + h * 0.5, rt, "#FF9A3D", top_locked),
-                ("bottom", cpos[1] - h * 0.5, rb, "#38B6FF", bottom_locked),
-            ):
-                pts: List[Any] = []
-                for i in range(nseg + 1):
-                    a = 2.0 * math.pi * (i % nseg) / float(nseg)
-                    world = (cpos[0] + rr * math.cos(a), y_local, cpos[2] + rr * math.sin(a))
-                    try:
-                        xy = sc.camera.project(world)
-                    except Exception:
-                        xy = None
-                    pts.append([round(xy[0], 2), round(xy[1], 2)] if xy is not None else None)
-                rings.append({
-                    "kind": kind, "color": col, "points": pts,
-                    "locked": locked, "available": not locked and not geom_locked,
-                    "center3": [cpos[0], y_local, cpos[2]], "radius": rr, "uid": int(selected_part.get("uid", -1)),
-                })
-                if not locked and not geom_locked:
-                    try:
-                        cxy = sc.camera.project((cpos[0], y_local, cpos[2]))
-                    except Exception:
-                        cxy = None
-                    draggable.append({
-                        "kind": kind, "points": pts, "center3": [cpos[0], y_local, cpos[2]],
-                        "center_xy": [float(cxy[0]), float(cxy[1])] if cxy is not None else None,
-                        "plane_y": float(y_local), "radius": float(rr),
-                        "uid": int(selected_part.get("uid", -1)),
-                    })
-            # height handle: fixed occupied end (or bottom when both ends are free);
-            # the free/movable end is stretched with signed vertical-axis projection.
-            if not height_locked and not geom_locked:
-                anchor = "top" if (top_locked and not bottom_locked) else "bottom"
-                movable = "bottom" if anchor == "top" else "top"
-                movable_sign = 1.0 if movable == "top" else -1.0
-                anchor_sign = 1.0 if anchor == "top" else -1.0
-                face_c = (cpos[0], cpos[1] + movable_sign * h * 0.5, cpos[2])
-                knob = (cpos[0], cpos[1] + movable_sign * (h * 0.5 + 0.42), cpos[2])
-                hxy = None
-                try:
-                    hxy = sc.camera.project(knob)
-                except Exception:
-                    hxy = None
-                line_pts = []
-                for t in (0.0, 0.5, 1.0):
-                    w = (face_c[0], face_c[1] + (knob[1] - face_c[1]) * t, face_c[2])
-                    try:
-                        xy = sc.camera.project(w)
-                    except Exception:
-                        xy = None
-                    line_pts.append([round(xy[0], 2), round(xy[1], 2)] if xy is not None else None)
-                rings.append({
-                    "kind": "height", "color": "#7CFFF2", "points": line_pts,
-                    "locked": False, "available": True, "anchor": anchor, "movable": movable,
-                })
-                if hxy is not None:
-                    handle = {
-                        "kind": "height", "x": round(hxy[0], 2), "y": round(hxy[1], 2),
-                        "color": "#7CFFF2", "label": "高度", "local": list(knob), "value": round(h, 3),
-                        "locked": False, "anchor": anchor, "movable": movable,
-                        "anchor_sign": anchor_sign, "movable_sign": movable_sign,
-                        "center3": [cpos[0], cpos[1], cpos[2]],
-                        "uid": int(selected_part.get("uid", -1)),
-                    }
-                    handles.append(handle)
-                    height_handle = dict(handle)
-        # ---- v5 arrow handles (green length / yellow mean diameter / blue local radius)
+        # ---- v5 arrow handles: green length (2) + blue local radius (right) + orange mean (left)
         v5: List[Dict[str, Any]] = []
         if selected_part is not None and str(selected_part.get("kind")) in ("controller", "tank") and self._show_handles:
             sc_ = self._scene
@@ -1029,48 +985,65 @@ class DesignPageController(QObject):
                     return [round(float(xy[0]), 2), round(float(xy[1]), 2)] if xy is not None else None
                 except Exception:
                     return None
-            # green length arrows top/bottom
+            # Screen-right horizontal direction, derived from the camera projection so the blue
+            # handles always sit on the player's right and the orange mean handle on the left.
+            d_right = (1.0, 0.0)
+            try:
+                cxy0 = sc_.camera.project((cpos[0], cpos[1], cpos[2]))
+                cxy_x = sc_.camera.project((cpos[0] + 1.0, cpos[1], cpos[2]))
+                cxy_z = sc_.camera.project((cpos[0], cpos[1], cpos[2] + 1.0))
+                ax, ay = cxy_x[0] - cxy0[0], cxy_x[1] - cxy0[1]
+                bx, by = cxy_z[0] - cxy0[0], cxy_z[1] - cxy0[1]
+                det = ax * by - ay * bx
+                if abs(det) > 1e-9:
+                    ux, uz = by / det, -ay / det
+                    n = math.hypot(ux, uz)
+                    if n > 1e-9:
+                        d_right = (ux / n, uz / n)
+            except Exception:
+                d_right = (1.0, 0.0)
+            # green length arrows top/bottom (kept: these are the only height handles)
             for end, sign, locked in (("top", 1.0, bool(locks["top"]) or not bool(locks.get("extend_top", True))),
                                       ("bottom", -1.0, bool(locks["bottom"]) or not bool(locks.get("extend_bottom", True)))):
                 y_face = cpos[1] + sign * h * 0.5
                 a0 = proj((cpos[0], y_face, cpos[2]))
-                a1 = proj((cpos[0], y_face + sign * 0.55, cpos[2]))
+                a1 = proj((cpos[0], y_face + sign * ARM_LENGTH_M, cpos[2]))
                 if a0 is not None and a1 is not None:
                     v5.append({
                         "kind": "length_" + end, "color": "#4FC36A" if not locked else "#6B7280",
                         "locked": locked, "x": a1[0], "y": a1[1], "x0": a0[0], "y0": a0[1],
-                        "uid": uid, "movable": end, "sign": sign,
+                        "uid": uid, "movable": end, "sign": sign, "arm": ARM_LENGTH_M,
                         "center3": [cpos[0], cpos[1], cpos[2]],
                         "label": f"长度 {h:.2f} m",
                     })
-            # yellow mean diameter knobs at mid height (4 directions)
-            mid_y = cpos[1]
-            mean_r = (rt + rb) * 0.5
-            for di, (dx, dz) in enumerate(((1, 0), (-1, 0), (0, 1), (0, -1))):
-                w0 = (cpos[0] + dx * mean_r, mid_y, cpos[2] + dz * mean_r)
-                w1 = (cpos[0] + dx * (mean_r + 0.35), mid_y, cpos[2] + dz * (mean_r + 0.35))
+            # blue local radius knobs: one on screen-right at top and one at bottom
+            for end, yy, rr in (("top", cpos[1] + h * 0.5, rt), ("bottom", cpos[1] - h * 0.5, rb)):
+                dx, dz = d_right
+                w0 = (cpos[0] + dx * rr, yy, cpos[2] + dz * rr)
+                w1 = (cpos[0] + dx * (rr + ARM_RADIUS_M), yy, cpos[2] + dz * (rr + ARM_RADIUS_M))
                 p0 = proj(w0); p1 = proj(w1)
                 if p0 is not None and p1 is not None:
                     v5.append({
-                        "kind": "mean", "color": "#F2C84B", "locked": False, "dir": di,
+                        "kind": "radius_" + end, "color": "#3B9EFF", "locked": False, "dir": 0, "side": "right",
                         "x": p1[0], "y": p1[1], "x0": p0[0], "y0": p0[1], "uid": uid,
-                        "center3": [cpos[0], mid_y, cpos[2]], "plane_y": mid_y, "radius": mean_r,
-                        "dir3": [dx, 0.0, dz], "label": f"平均直径 {mean_r * 2:.2f} m",
+                        "center3": [cpos[0], yy, cpos[2]], "plane_y": yy, "radius": rr,
+                        "dir3": [dx, 0.0, dz], "end": end, "arm": ARM_RADIUS_M,
+                        "label": f"{'顶' if end == 'top' else '底'}半径 {rr:.2f} m",
                     })
-            # blue local radius knobs top & bottom (always editable even when connected)
-            for end, yy, rr, sign in (("top", cpos[1] + h * 0.5, rt, 1.0), ("bottom", cpos[1] - h * 0.5, rb, -1.0)):
-                for di, (dx, dz) in enumerate(((1, 0), (-1, 0), (0, 1), (0, -1))):
-                    w0 = (cpos[0] + dx * rr, yy, cpos[2] + dz * rr)
-                    w1 = (cpos[0] + dx * (rr + 0.3), yy, cpos[2] + dz * (rr + 0.3))
-                    p0 = proj(w0); p1 = proj(w1)
-                    if p0 is not None and p1 is not None:
-                        v5.append({
-                            "kind": "radius_" + end, "color": "#3B9EFF", "locked": False, "dir": di,
-                            "x": p1[0], "y": p1[1], "x0": p0[0], "y0": p0[1], "uid": uid,
-                            "center3": [cpos[0], yy, cpos[2]], "plane_y": yy, "radius": rr,
-                            "dir3": [dx, 0.0, dz], "end": end,
-                            "label": f"{'顶' if end == 'top' else '底'}半径 {rr:.2f} m",
-                        })
+            # orange mean-diameter knob: one on screen-left, halfway up the part
+            mid_y = cpos[1]
+            mean_r = (rt + rb) * 0.5
+            dx, dz = -d_right[0], -d_right[1]
+            w0 = (cpos[0] + dx * mean_r, mid_y, cpos[2] + dz * mean_r)
+            w1 = (cpos[0] + dx * (mean_r + ARM_MEAN_M), mid_y, cpos[2] + dz * (mean_r + ARM_MEAN_M))
+            p0 = proj(w0); p1 = proj(w1)
+            if p0 is not None and p1 is not None:
+                v5.append({
+                    "kind": "mean", "color": "#F2A23A", "locked": False, "dir": 0, "side": "left",
+                    "x": p1[0], "y": p1[1], "x0": p0[0], "y0": p0[1], "uid": uid,
+                    "center3": [cpos[0], mid_y, cpos[2]], "plane_y": mid_y, "radius": mean_r,
+                    "dir3": [dx, 0.0, dz], "arm": ARM_MEAN_M, "label": f"平均直径 {mean_r * 2:.2f} m",
+                })
         self._v5_handles = v5
         sc.set_markers(shapes)
         # cache projected overlays
@@ -1195,7 +1168,7 @@ class DesignPageController(QObject):
             self._toast(cp.friendly_v4(exc), "error")
             self.stateChanged.emit()
             return
-        self._saved_path = str(path)
+        self._saved_path = None if _is_fixture_path(path) else str(path)
         self._dirty = False
         self._absorb(resp)
         self._status("已打开载具（核心返回）", "success")
@@ -1729,11 +1702,61 @@ class DesignPageController(QObject):
         return [round(-com[0], 3), round(-com[1], 3), round(-com[2], 3)]
 
     # ---- v5 handle hit / drag
+    def _neighbor_radius_targets(self, uid: int, end: str) -> List[Tuple[int, str]]:
+        """Direct one-hop neighbors sharing *end* of part *uid*: (neighbor_uid, radius_key)."""
+        out: List[Tuple[int, str]] = []
+        for c in self._connections():
+            try:
+                pu, cu = int(c.get("parent_uid", -1)), int(c.get("child_uid", -1))
+            except (TypeError, ValueError):
+                continue
+            pn = str(c.get("parent_node") or "top")
+            cn = self._child_node_of(c)
+            if pu == int(uid) and pn == end:
+                out.append((cu, "r_top_m" if cn == "top" else "r_bottom_m"))
+            if cu == int(uid) and cn == end:
+                out.append((pu, "r_top_m" if pn == "top" else "r_bottom_m"))
+        return out
+
+    def _effective_radius_bounds(self, uid: int, ends: Sequence[str], rmin: float, rmax: float) -> Tuple[float, float]:
+        """Intersect own radius range with auto-resized direct neighbors so the live preview matches
+        the core's atomic commit and never shows geometry that will be rejected on release."""
+        lo, hi = float(rmin), float(rmax)
+        if not self._auto_resize:
+            return lo, hi
+        parts = {int(p.get("uid", -1)): p for p in self._analysis_parts()}
+        for end in ends:
+            for nb_uid, _key in self._neighbor_radius_targets(int(uid), end):
+                nb = parts.get(int(nb_uid))
+                if nb is None:
+                    continue
+                sh = (self._catalog_for_part(nb).get("shape") or {})
+                nb_lo = _num(sh.get("r_min_m"), lo)
+                nb_hi = _num(sh.get("r_max_m"), hi)
+                lo = max(lo, float(nb_lo))
+                hi = min(hi, float(nb_hi))
+        if lo > hi:
+            return float(rmin), float(rmax)
+        return lo, hi
+
+    def _sync_preview_auto_resize(self, uid: int, ends: Sequence[str], rb: float, rt: float) -> None:
+        if not self._auto_resize:
+            return
+        if self._preview_parts is None:
+            self._preview_parts = copy.deepcopy(self._analysis_parts())
+        by_uid = {int(p.get("uid", -1)): p for p in self._preview_parts}
+        for end in ends:
+            target = rt if end == "top" else rb
+            for nb_uid, key in self._neighbor_radius_targets(int(uid), end):
+                nb = by_uid.get(int(nb_uid))
+                if nb is not None:
+                    nb[key] = float(target)
+
     def _hit_v5_handle(self, x: float, y: float) -> Optional[Dict[str, Any]]:
-        best = None; best_d = 16.0
+        best = None; best_d = 12.0
         for h in self._v5_handles:
             d = math.hypot(float(h.get("x", 0.0)) - float(x), float(h.get("y", 0.0)) - float(y))
-            if d >= 16.0:
+            if d >= 12.0:
                 continue
             if best is None or d < best_d - 1e-6:
                 best_d = d; best = h
@@ -1774,9 +1797,12 @@ class DesignPageController(QObject):
             hit = self._ray_plane(float(x), float(y), plane_y)
             d3 = h.get("dir3") or [1.0, 0.0, 0.0]
             r0 = float(h.get("radius", 1.0))
-            # v5: grip is canonical to the knob (not the raw click hit) so pressing the
-            # ring away from the knob never causes an initial jump in radius.
-            s0 = r0
+            # Grip is canonical to the actual knob under the cursor so pressing the arrow does
+            # not jump the radius by the arrow arm length.
+            if hit is not None:
+                s0 = (hit[0] - c3[0]) * float(d3[0]) + (hit[2] - c3[2]) * float(d3[2])
+            else:
+                s0 = r0 + 0.30
             self._drag.update({"center3": c3, "plane_y": plane_y, "d0": [float(d3[0]), 0.0, float(d3[2])],
                                "s0": float(s0), "r0": float(r0), "start_handle_screen": [float(x), float(y)],
                                "start_handle_local": float(h.get("x", x))})
@@ -1810,7 +1836,7 @@ class DesignPageController(QObject):
                 ds = 0.0
             delta_m = ds * (1.0 if movable == "top" else -1.0)
             raw = start_h + delta_m
-            h = max(hmin, min(hmax, raw))
+            h = max(hmin, min(hmax, _quantized_size(raw, start=start_h)))
             if (raw < hmin - 1e-6 or raw > hmax + 1e-6) and not self._drag.get("clamp_notified"):
                 self._drag["clamp_notified"] = True
                 self._status(f"已到高度范围 [{hmin:.2f}, {hmax:.2f}] m", "warning")
@@ -1818,6 +1844,10 @@ class DesignPageController(QObject):
             if self._preview_parts is None:
                 self._preview_parts = copy.deepcopy(self._analysis_parts())
             self._relayout_preview_anchored(uid, anchor, start_h, h)
+            pp = next((q for q in self._preview_parts if int(q.get("uid", -1)) == uid), None)
+            if pp is None:
+                return
+            pp["r_bottom_m"], pp["r_top_m"], pp["height_m"] = rb, rt, h
         else:
             plane_y = float(self._drag.get("plane_y", 0.0))
             c3 = [float(v) for v in self._drag.get("center3") or [0.0, plane_y, 0.0]]
@@ -1827,12 +1857,15 @@ class DesignPageController(QObject):
             if hit is None:
                 return
             proj = (hit[0] - c3[0]) * d0[0] + (hit[2] - c3[2]) * d0[2]
+            start_val = float(self._drag.get("start_val", r0))
             raw = r0 + proj - s0
-            target = max(rmin, min(rmax, raw))
+            ends = ["top", "bottom"] if kind == "mean" else (["top"] if kind == "radius_top" else ["bottom"])
+            rlo, rhi = self._effective_radius_bounds(uid, ends, rmin, rmax)
+            target = max(rlo, min(rhi, _quantized_size(raw, start=start_val)))
             # signed projection + clamp: cannot flip through axis or jump
-            if (raw < rmin - 1e-6 or raw > rmax + 1e-6) and not self._drag.get("clamp_notified"):
+            if (raw < rlo - 1e-6 or raw > rhi + 1e-6) and not self._drag.get("clamp_notified"):
                 self._drag["clamp_notified"] = True
-                self._status(f"已到半径范围 [{rmin:.2f}, {rmax:.2f}] m，已钳制", "warning")
+                self._status(f"已到半径范围 [{rlo:.2f}, {rhi:.2f}] m，已钳制", "warning")
             if kind == "mean":
                 rt = rb = target
             elif kind == "radius_top":
@@ -1845,6 +1878,8 @@ class DesignPageController(QObject):
             if pp is None:
                 return
             pp["r_bottom_m"], pp["r_top_m"], pp["height_m"] = rb, rt, h
+            # auto-resize: directly attached neighbours follow the drag immediately (live preview)
+            self._sync_preview_auto_resize(uid, ends, rb, rt)
         self._drag["lx"] = float(x); self._drag["ly"] = float(y); self._drag["moved"] = True
         self._drag["last_rb"], self._drag["last_rt"], self._drag["last_h"] = rb, rt, h
         # project handle marker
@@ -1871,7 +1906,12 @@ class DesignPageController(QObject):
                     self._drag_handle_point = [round(float(xy[0]), 2), round(float(xy[1]), 2)]
             except Exception:
                 pass
-        self._rebuild_scene(preserve_camera=True)
+        # Fast live preview: rebuild only part nodes (no camera/site reload), then refresh handles.
+        self._scene.refresh_v4_parts(
+            self._render_parts(), self._com_local(),
+            selected_uid=self._selected_uid, hovered_uid=self._hover_uid,
+        )
+        self._push_design_engines()
         self._refresh_overlays()
         if final:
             auto = self._auto_resize
@@ -2020,70 +2060,8 @@ class DesignPageController(QObject):
             if h5 is not None:
                 self._begin_v5_drag(h5, float(x), float(y))
                 return
-            # A ring/height hit always wins over orbit / part picking / node selection.
-            detail = self._hit_handle_detail(float(x), float(y))
-            if detail is not None:
-                kind = str(detail["kind"])
-                p = self._selected_part()
-                if p is not None and str(p.get("kind")) in ("controller", "tank"):
-                    uid = int(p.get("uid", -1))
-                    locks = self._part_node_locks(p)
-                    if kind == "top" and (locks["top"] or locks["geometry"]):
-                        detail = None
-                    elif kind == "bottom" and (locks["bottom"] or locks["geometry"]):
-                        detail = None
-                    elif kind == "height" and (locks["height"] or locks["geometry"]):
-                        detail = None
-                    if detail is not None:
-                        start_rb = float(p.get("r_bottom_m", 1.0))
-                        start_rt = float(p.get("r_top_m", 1.0))
-                        start_h = float(p.get("height_m", 1.0))
-                        self._drag.update({
-                            "mode": "handle", "handle": kind, "uid": uid,
-                            "start_rb": start_rb, "start_rt": start_rt, "start_h": start_h,
-                            "radius_clamped_notified": False, "height_clamped_notified": False,
-                        })
-                        if kind in ("top", "bottom"):
-                            ring = detail["ring"]
-                            c3 = [float(v) for v in ring["center3"]]
-                            plane_y = float(ring["plane_y"])
-                            r0 = float(ring["radius"])
-                            hit = self._ray_plane(float(x), float(y), plane_y)
-                            d0: Tuple[float, float, float]
-                            if hit is not None:
-                                rv = (hit[0] - c3[0], 0.0, hit[2] - c3[2])
-                                d0 = fr.vec_norm(rv)
-                                if fr.vec_len(d0) < 1e-6:
-                                    d0 = (1.0, 0.0, 0.0)
-                                s0 = (hit[0] - c3[0]) * d0[0] + (hit[2] - c3[2]) * d0[2]
-                            else:
-                                d0 = (1.0, 0.0, 0.0)
-                                s0 = r0
-                            self._drag.update({
-                                "center3": c3, "plane_y": plane_y, "d0": d0, "s0": float(s0),
-                                "r0": r0, "start_val": r0 if kind == "top" else start_rb,
-                                "start_handle_local": detail["x"], "start_handle_screen": [detail["x"], detail["y"]],
-                            })
-                            self._drag_handle_point = [round(float(detail["x"]), 2), round(float(detail["y"]), 2)]
-                        else:
-                            hd = detail["handle"]
-                            c3 = [float(v) for v in hd["center3"]]
-                            s_press = self._vertical_axis_s(float(x), float(y), c3)
-                            if s_press is None:
-                                s_press = 0.0
-                            self._drag.update({
-                                "center3": c3, "anchor": str(hd.get("anchor")),
-                                "movable": str(hd.get("movable")),
-                                "movable_sign": float(hd.get("movable_sign", 1.0)),
-                                "start_val": start_h, "press_axis_s": float(s_press),
-                                "press_screen": [float(x), float(y)],
-                            })
-                            self._drag_handle_point = [round(float(hd["x"]), 2), round(float(hd["y"]), 2)]
-                        self._drag_handle_kind = kind
-                        self._hover_handle_kind = ""
-                        self._hover_handle_point = []
-                        self.stateChanged.emit()
-                        return
+            # Legacy 360° ring/height hit testing is retired: a click on the part silhouette or
+            # near a screen edge must select/orbit, never silently start a shape edit.
             # click near node marker selects node (or completes pending move)
             best_m = None
             best_d = 20.0
@@ -2593,26 +2571,36 @@ class DesignPageController(QObject):
         self._settings_open = False
         self.stateChanged.emit()
 
+    def _default_save_path(self) -> Path:
+        raw = str((self._craft or {}).get("name") or "my_craft").strip() or "my_craft"
+        safe = "".join(ch if (ch.isalnum() or ch in ("-", "_", " ")) else "_" for ch in raw)[:48].strip() or "my_craft"
+        return _default_save_dir() / f"{safe}.pcwcraft.json"
+
     @Slot()
     def save(self) -> None:
         if not self._service_ready or self.client is None:
             self._toast("核心编辑服务未就绪，无法保存", "error")
             return
-        target = self._saved_path or str(_user_config_dir() / "MVP_design.pcwcraft.json")
+        writable = self._saved_path if (self._saved_path and not _is_fixture_path(self._saved_path)) else None
+        target = Path(writable) if writable else self._default_save_path()
         try:
-            if self._saved_path:
+            if writable:
                 resp = self.client.save()
             else:
-                resp = self.client.save_as(target)
+                target.parent.mkdir(parents=True, exist_ok=True)
+                resp = self.client.save_as(str(target))
         except Exception as exc:
             msg = cp.friendly_v4(exc)
             self._toast(msg, "error")
             self._status(msg, "error")
             self.stateChanged.emit()
             return
-        self._saved_path = str(getattr(self.client, "saved_path", target))
+        saved = str((resp or {}).get("path") or getattr(self.client, "saved_path", None) or target)
+        self._saved_path = saved
         self._dirty = False
-        self._status(f"已保存：{self._saved_path}", "success")
+        self._status(f"已保存：{saved}", "success")
+        self._toast(f"已保存到 {saved}", "success")
+        self._update_inspector()
         self.stateChanged.emit()
 
     @Slot(str)
@@ -2620,21 +2608,59 @@ class DesignPageController(QObject):
         if not self._service_ready or self.client is None:
             self._toast("核心编辑服务未就绪，无法保存", "error")
             return
-        p = Path(path)
+        p = Path(path).expanduser()
         if not p.is_absolute():
             p = (REPO_ROOT / p).resolve()
+        if p.suffix.lower() != ".json":
+            p = p.with_name(p.name + ".pcwcraft.json")
+        if _is_fixture_path(p):
+            self._toast("仓库 fixtures 目录是只读示例，请保存到文档或项目其他位置", "error")
+            self._status("仓库示例目录只读 · 请另选保存位置", "error")
+            self.stateChanged.emit()
+            return
         try:
-            resp = self.client.save_as(p)
+            p.parent.mkdir(parents=True, exist_ok=True)
+            resp = self.client.save_as(str(p))
         except Exception as exc:
             msg = cp.friendly_v4(exc)
             self._toast(msg, "error")
             self._status(msg, "error")
             self.stateChanged.emit()
             return
-        self._saved_path = str("path" in resp and resp.get("path") or p)
+        self._saved_path = str((resp or {}).get("path") or getattr(self.client, "saved_path", None) or p)
         self._dirty = False
         self._status(f"已另存为：{self._saved_path}", "success")
+        self._toast(f"已另存为 {self._saved_path}", "success")
         self.stateChanged.emit()
+
+    @Slot()
+    def saveAsDialog(self) -> None:
+        try:
+            from PySide6.QtWidgets import QFileDialog
+            cur = Path(self._saved_path) if (self._saved_path and not _is_fixture_path(self._saved_path)) else self._default_save_path()
+            cur.parent.mkdir(parents=True, exist_ok=True)
+            picked, _ = QFileDialog.getSaveFileName(
+                None, "另存为载具", str(cur), "PCW 载具 (*.pcwcraft.json);;所有文件 (*)",
+            )
+        except Exception as exc:
+            self._toast(f"无法打开保存对话框：{exc}", "error")
+            return
+        if picked:
+            self.saveAs(picked)
+
+    @Slot()
+    def openSaveFolder(self) -> None:
+        try:
+            from PySide6.QtCore import QUrl
+            from PySide6.QtGui import QDesktopServices
+            if self._saved_path and not _is_fixture_path(self._saved_path):
+                folder = Path(self._saved_path).parent
+            else:
+                folder = _default_save_dir()
+            folder.mkdir(parents=True, exist_ok=True)
+            QDesktopServices.openUrl(QUrl.fromLocalFile(str(folder)))
+        except Exception as exc:
+            self._toast(f"无法打开保存文件夹：{exc}", "error")
 
     @Slot()
     def trialFlight(self) -> None:
@@ -2642,7 +2668,8 @@ class DesignPageController(QObject):
             self._toast("核心编辑服务未就绪，无法试飞", "error")
             return
         # save first (never launch a second window)
-        if self._saved_path:
+        writable = self._saved_path if (self._saved_path and not _is_fixture_path(self._saved_path)) else None
+        if writable:
             try:
                 self.client.save()
                 self._dirty = False
@@ -2651,10 +2678,12 @@ class DesignPageController(QObject):
                 return
             path = self._saved_path
         else:
-            path = str(_user_config_dir() / "v4_trial_craft.pcwcraft.json")
+            target = self._default_save_path()
+            path = str(target)
             try:
+                target.parent.mkdir(parents=True, exist_ok=True)
                 resp = self.client.save_as(path)
-                self._saved_path = str(getattr(self.client, "saved_path", path))
+                self._saved_path = str((resp or {}).get("path") or getattr(self.client, "saved_path", path))
                 self._dirty = False
             except Exception as exc:
                 self._toast(cp.friendly_v4(exc), "error")

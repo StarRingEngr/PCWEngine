@@ -194,8 +194,11 @@ def test_v5_design_shape_handles_colors_commit_and_camera_static(qapp, tmp_path:
         c.mousePress(mean_h["x"], mean_h["y"], "left")
         assert c._drag.get("mode") == "handle" and c._drag.get("v5") and c._drag.get("handle") == "mean"
         c3 = c._drag["center3"]; d0 = c._drag["d0"]; r0 = c._drag["r0"]; rmin, rmax = 0.2, 5.0
-        target = 0.8
-        w = (c3[0] + d0[0] * target, c3[1], c3[2] + d0[2] * target)
+        # mock engine neighbour clamps auto-resize to 0.46 m; stay inside that shared range
+        target = 0.45
+        # cursor holds the arrow tip (radius + arm); move it by (target - r0)
+        arm = float(mean_h.get("arm", 0.45))
+        w = (c3[0] + d0[0] * (target + arm), c3[1], c3[2] + d0[2] * (target + arm))
         sp = c._scene.camera.project(w)
         c.mouseMove(sp[0], sp[1])
         pv = next(p for p in c._preview_parts if p["uid"] == tank)

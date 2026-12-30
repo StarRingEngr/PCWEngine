@@ -51,7 +51,8 @@ class HomeController(QObject):
         self._recent: List[str] = []
         self._load_recent()
         self._jno_default = str(REPO_ROOT / "fixtures" / "jno" / "__new__.xml")
-        self._default_path = str(_user_config_dir() / "MVP_v4_craft.pcwcraft.json")
+        trainer = REPO_ROOT / "fixtures" / "crafts" / "trainer_v5.pcwcraft.json"
+        self._default_path = str(trainer if trainer.is_file() else (_user_config_dir() / "MVP_v4_craft.pcwcraft.json"))
 
     # ---- props
     def _p_mock(self): return self._mock

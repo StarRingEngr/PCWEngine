@@ -83,7 +83,7 @@ def test_design_catalog_three_demo_parts_properties_stage_undo(qapp, tmp_path: P
 
 
 def test_design_handles_drag_commit_bounds_and_rollback(qapp, tmp_path: Path):
-    """v4.1: connected ends are locked; free end rings/height drag through core with bounds + rollback."""
+    """v5: simplified screen-facing handles; free end length drag + radius drag through core, bounds + rollback."""
     ctrl = DesignPageController(None, mock=True, width=1280, height=720,
                                 layout_path=tmp_path / "layout.json")
     try:
@@ -91,17 +91,16 @@ def test_design_handles_drag_commit_bounds_and_rollback(qapp, tmp_path: Path):
         tank_uid = next(p["uid"] for p in ctrl.partsModel if p["def"] == "tank_steel_kerolox")
         ctrl.selectPart(tank_uid)
         ctrl._refresh_overlays()
-        # tank has both ends occupied -> whole geometry locked, no free handles, no draggable rings
+        # tank has both ends occupied -> length locked, radii still editable; no legacy rings
         info = ctrl.selectedInfo
         assert info.get("geometry_locked") is True and info.get("lock_message")
-        assert ctrl.handlesModel == []
-        assert {r["kind"] for r in ctrl.handleRings} == {"top", "bottom"}
-        # v5: radii editable even when occupied; length/height locked when both ends occupied
+        assert ctrl.handlesModel == [] and ctrl.handleRings == []
+        assert all(h["locked"] for h in ctrl.shapeHandles if h["kind"].startswith("length_"))
+        assert any(h["kind"] == "radius_bottom" and not h["locked"] for h in ctrl.shapeHandles)
         rev_locked = ctrl.revision
         ctrl.setGeometry(tank_uid, "1.0", "1.0", "4.2")
         assert ctrl.revision == rev_locked
-        ctrl._show_handles = False  # legacy ring/height paths tested below
-        # detach engine -> tank bottom becomes free and draggable
+        # detach engine -> tank bottom becomes free
         eng_uid = next(p["uid"] for p in ctrl.partsModel if p["def"] == "engine_kerolox_liquid")
         ctrl.selectPart(eng_uid)
         ctrl.removeSelected()
@@ -110,66 +109,72 @@ def test_design_handles_drag_commit_bounds_and_rollback(qapp, tmp_path: Path):
         info = ctrl.selectedInfo
         assert info.get("extend_top") is False and info.get("extend_bottom") is True
         assert info.get("height_locked") is False
-        ring = next(r for r in ctrl.handleRings if r["kind"] == "bottom")
-        assert ring["available"] is True and len([p for p in ring["points"] if p]) >= 96
-        top_ring = next(r for r in ctrl.handleRings if r["kind"] == "top")
-        assert top_ring["locked"] is True and not top_ring["available"]
-        def hxy(kind):
-            h = next(q for q in ctrl.handlesModel if q.get("kind") == kind)
-            return float(h["x"]), float(h["y"])
-        assert [h["kind"] for h in ctrl.handlesModel] == ["height"]
-        # drag bottom ring outward from its rightmost projected point -> r_bottom increases, commits via core
+        hs = ctrl.shapeHandles
+        assert next(h for h in hs if h["kind"] == "length_bottom")["locked"] is False
+        assert next(h for h in hs if h["kind"] == "length_top")["locked"] is True
+        # drag bottom radius arrow outward -> r_bottom increases, commits via core (0.05 m snapping)
         p0 = next(p for p in ctrl._analysis["parts"] if p["uid"] == tank_uid)
         rb0, h0 = float(p0["r_bottom_m"]), float(p0["height_m"])
         rev0 = ctrl.revision
-        pts = [p for p in ring["points"] if p]
-        start = max(pts, key=lambda q: q[0])
-        ctrl.mousePress(start[0], start[1], "left")
-        assert ctrl._drag.get("mode") == "handle" and ctrl._drag.get("handle") == "bottom"
-        ctrl.mouseMove(start[0] + 36.0, start[1])
-        ctrl.mouseRelease(start[0] + 36.0, start[1], "left")
+        hrad = next(h for h in ctrl.shapeHandles if h["kind"] == "radius_bottom")
+        ctrl.mousePress(hrad["x"], hrad["y"], "left")
+        assert ctrl._drag.get("mode") == "handle" and ctrl._drag.get("handle") == "radius_bottom"
+        c3 = ctrl._drag["center3"]; d0 = ctrl._drag["d0"]; r0 = ctrl._drag["r0"]
+        arm = float(hrad.get("arm", 0.40))
+        w = (c3[0] + d0[0] * (r0 + arm + 0.30), c3[1], c3[2] + d0[2] * (r0 + arm + 0.30))
+        sp = ctrl._scene.camera.project(w)
+        ctrl.mouseMove(sp[0], sp[1])
+        pv = next(p for p in ctrl._preview_parts if p["uid"] == tank_uid)
+        assert pv["r_bottom_m"] == pytest.approx(rb0 + 0.30, abs=0.03)
+        ctrl.mouseRelease(sp[0], sp[1], "left")
         p1 = next(p for p in ctrl._analysis["parts"] if p["uid"] == tank_uid)
         assert ctrl.revision > rev0
-        assert float(p1["r_bottom_m"]) > rb0
-        # drag height downward (bottom movable, top anchored) -> height increases and commits
+        assert float(p1["r_bottom_m"]) == pytest.approx(rb0 + 0.30, abs=0.03)
+        # drag bottom length arrow downward (top anchored) -> height increases and commits
         rev1 = ctrl.revision
-        hx, hy = hxy("height")
-        ctrl.mousePress(hx, hy, "left")
-        assert ctrl._drag.get("mode") == "handle" and ctrl._drag.get("handle") == "height"
-        ctrl.mouseMove(hx, hy + 36.0)
-        ctrl.mouseRelease(hx, hy + 36.0, "left")
+        hlen = next(h for h in ctrl.shapeHandles if h["kind"] == "length_bottom")
+        C3 = tuple(hlen["center3"])
+        knob_y = C3[1] - h0 * 0.5 - float(hlen.get("arm", 0.55))
+        ctrl.mousePress(hlen["x"], hlen["y"], "left")
+        assert ctrl._drag.get("mode") == "handle" and ctrl._drag.get("handle") == "length_bottom"
+        sl = ctrl._scene.camera.project((C3[0], knob_y - 0.6, C3[2]))
+        ctrl.mouseMove(sl[0], sl[1])
+        ctrl.mouseRelease(sl[0], sl[1], "left")
         p2 = next(p for p in ctrl._analysis["parts"] if p["uid"] == tank_uid)
         assert ctrl.revision > rev1
         assert float(p2["height_m"]) > h0
-        # anchored: top plane stays fixed while height grows
+        # anchored: top plane stays fixed while height grows downward
         assert float(p2["position_local_m"][1]) + float(p2["height_m"]) * 0.5 == pytest.approx(
             float(p0["position_local_m"][1]) + h0 * 0.5, abs=1e-3)
         # absurd drag beyond catalog max is clamped to catalog bounds (r <= r_max) and committed
         ctrl._refresh_overlays()
-        ring = next(r for r in ctrl.handleRings if r["kind"] == "bottom")
-        pts = [p for p in ring["points"] if p]
-        start = max(pts, key=lambda q: q[0])
-        ctrl._ghost_active = False
-        ctrl.mousePress(start[0], start[1], "left")
-        ctrl.mouseMove(start[0] + 4000.0, start[1])
-        ctrl.mouseRelease(start[0] + 4000.0, start[1], "left")
+        hrad = next(h for h in ctrl.shapeHandles if h["kind"] == "radius_bottom")
+        c3 = list(hrad["center3"]); d0 = hrad["dir3"]
+        arm = float(hrad.get("arm", 0.40))
+        ctrl.mousePress(hrad["x"], hrad["y"], "left")
+        wmax = (c3[0] + d0[0] * (5.0 + arm + 1.0), c3[1], c3[2] + d0[2] * (5.0 + arm + 1.0))
+        smax = ctrl._scene.camera.project(wmax)
+        ctrl.mouseMove(smax[0], smax[1])
+        ctrl.mouseRelease(smax[0], smax[1], "left")
         after_max = next(p for p in ctrl._analysis["parts"] if p["uid"] == tank_uid)
         assert after_max["r_bottom_m"] <= 5.0 + 1e-6
         # if core rejects a drag commit, UI must roll the preview back to last core geometry
         from pcw_ui.design.craft_client import CraftServeError
         ctrl._refresh_overlays()
-        ring = next(r for r in ctrl.handleRings if r["kind"] == "bottom")
-        pts = [p for p in ring["points"] if p]
-        start = max(pts, key=lambda q: q[0])
+        hrad = next(h for h in ctrl.shapeHandles if h["kind"] == "radius_bottom")
+        c3 = list(hrad["center3"]); d0 = hrad["dir3"]
         before = next(p for p in ctrl._analysis["parts"] if p["uid"] == tank_uid)
         orig = ctrl.client.set_geometry
         def _reject(*a, **k):
             raise CraftServeError("invalid_geometry", "forced core rejection (test)")
         ctrl.client.set_geometry = _reject
         try:
-            ctrl.mousePress(start[0], start[1], "left")
-            ctrl.mouseMove(start[0] - 40.0, start[1])
-            ctrl.mouseRelease(start[0] - 40.0, start[1], "left")
+            ctrl.mousePress(hrad["x"], hrad["y"], "left")
+            wneg = (c3[0] + d0[0] * (float(before["r_bottom_m"]) - 0.4), c3[1],
+                    c3[2] + d0[2] * (float(before["r_bottom_m"]) - 0.4))
+            sr = ctrl._scene.camera.project(wneg)
+            ctrl.mouseMove(sr[0], sr[1])
+            ctrl.mouseRelease(sr[0], sr[1], "left")
         finally:
             ctrl.client.set_geometry = orig
         after = next(p for p in ctrl._analysis["parts"] if p["uid"] == tank_uid)

@@ -133,6 +133,10 @@ def test_native_stage_flow_ignition_ascent_parachute_and_reset(native_driver):
     assert float(p0.get("canopy_area_m2", 0.0)) > 0.0
 
     kinds = col.event_kinds()
+    if "EngineCutoff" not in kinds:
+        # stage events can arrive on the frame right after derived state flips; wait for the event frame
+        _wait(lambda: "EngineCutoff" in col.event_kinds(), 2.0)
+        kinds = col.event_kinds()
     for kind in ("EngineIgnition", "Liftoff", "EngineCutoff", "ParachuteDeployed", "StageActivated", "StagePlanCompleted"):
         assert kind in kinds, (kind, sorted(kinds))
 

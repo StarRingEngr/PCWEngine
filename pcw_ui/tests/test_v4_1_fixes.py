@@ -193,50 +193,36 @@ def test_u3_scene_adapter_uses_single_mesh_no_yellow_handle_shapes(qapp, tmp_pat
 
 
 # ---------------------------------------------------------------------- U4
-def test_u4_all_360_ring_points_hit_by_polyline_distance(qapp, tmp_path: Path):
-    ctrl = _demo_ctrl(tmp_path, build=False)  # single controller: both ends free
+def test_u4_simplified_handles_player_facing_and_legacy_edge_edit_removed(qapp, tmp_path: Path):
+    ctrl = _demo_ctrl(tmp_path, build=False)  # single controller, both ends free
     try:
-        ctrl._show_handles = False  # legacy 360° ring regression: isolate from v5 square-handle knobs
         ctrl.selectPart(0)
         ctrl._refresh_overlays()
-        for kind in ("top", "bottom"):
-            ring, pts = _ring_pts(ctrl, kind)
-            assert ring["available"] is True and len(pts) == 97
-            assert _dist_to_polyline(pts[0], pts) == pytest.approx(0.0, abs=1e-6)
-            # 8 azimuths around the full circle all hit the correct ring
-            for ang in range(0, 360, 45):
-                i = int(ang / 360.0 * 96)
-                p = pts[i]
-                ctrl.mousePress(p[0], p[1], "left")
-                assert ctrl._drag.get("mode") == "handle" and ctrl._drag.get("handle") in (kind, "radius_" + kind), (kind, ang)
-                ctrl.cancelDrag(rebuild=False)
-                ctrl._refresh_overlays()
-                # a point 8 px outside the nearest projected ring point still hits (polyline proximity, not single dot)
-                ring2, pts2 = _ring_pts(ctrl, kind)
-                cxy = ctrl._scene.camera.project(_ring_center3(ctrl, kind))
-                px, py = pts2[i]
-                dx, dy = px - cxy[0], py - cxy[1]
-                L = math.hypot(dx, dy) or 1.0
-                ox, oy = px + 8.0 * dx / L, py + 8.0 * dy / L
-                assert _dist_to_polyline((ox, oy), pts2) <= 12.0
-                ctrl.mousePress(ox, oy, "left")
-                assert ctrl._drag.get("mode") == "handle" and ctrl._drag.get("handle") in (kind, "radius_" + kind)
-                ctrl.cancelDrag(rebuild=False)
-                ctrl._refresh_overlays()
-            # 20 px outside the projected ring is NOT a handle grab
-            ring3, pts3 = _ring_pts(ctrl, kind)
-            cxy = ctrl._scene.camera.project(_ring_center3(ctrl, kind))
-            px, py = pts3[0]
-            dx, dy = px - cxy[0], py - cxy[1]
-            L = math.hypot(dx, dy) or 1.0
-            ctrl._show_handles = False  # isolate legacy ring hit test from v5 square-handle knobs
-            ctrl._refresh_overlays()
-            ctrl.mousePress(px + 20.0 * dx / L, py + 20.0 * dy / L, "left")
-            assert not ctrl._drag.get("handle")
-            ctrl.mouseRelease(px + 20.0 * dx / L, py + 20.0 * dy / L, "left")
-            ctrl._show_handles = False
-            ctrl.selectPart(0)
-            ctrl._refresh_overlays()
+        # legacy 360° rings / height grip are gone from both data and hit-testing
+        assert ctrl.handleRings == [] and ctrl.handlesModel == []
+        hs = ctrl.shapeHandles
+        kinds = [h["kind"] for h in hs]
+        assert sorted(kinds) == ["length_bottom", "length_top", "mean", "radius_bottom", "radius_top"]
+        c3 = [0.0, 0.0, 0.0]
+        p0 = next(p for p in ctrl._analysis["parts"] if int(p["uid"]) == 0)
+        c3 = fr.part_render_position(fr.vec_as_tuple(p0["position_local_m"]), ctrl._com_local())
+        cxy = ctrl._scene.camera.project(c3)
+        blue = [h for h in hs if h["kind"].startswith("radius_")]
+        orange = next(h for h in hs if h["kind"] == "mean")
+        assert all(h["side"] == "right" and float(h["x"]) > cxy[0] for h in blue)
+        assert orange["side"] == "left" and float(orange["x"]) < cxy[0]
+        # touching a silhouette/edge (away from the actual arrow tip) never edits geometry
+        dx = float(blue[0]["dir3"][0]); dz = float(blue[0]["dir3"][2])
+        r = float(p0["r_bottom_m"])
+        edge_w = (c3[0] - dx * r, c3[1], c3[2] - dz * r)
+        ex, ey = ctrl._scene.camera.project(edge_w)
+        rev0 = ctrl.revision
+        ctrl.mousePress(ex, ey, "left")
+        assert not ctrl._drag.get("handle")
+        ctrl.mouseMove(ex + 24.0, ey + 8.0)
+        ctrl.mouseRelease(ex + 24.0, ey + 8.0, "left")
+        assert ctrl.revision == rev0
+        assert float(next(p for p in ctrl._analysis["parts"] if int(p["uid"]) == 0)["r_bottom_m"]) == pytest.approx(r)
     finally:
         ctrl.shutdown()
 
@@ -247,13 +233,10 @@ def test_u4_radial_drag_signed_projection_cross_axis_clamps_no_flip_no_camera_mo
         tank_uid = 0
         ctrl.selectPart(tank_uid)
         ctrl._refresh_overlays()
-        ring, pts = _ring_pts(ctrl, "bottom")
-        center3 = _ring_center3(ctrl, "bottom")
-        ring_cxy0 = ctrl._scene.camera.project(center3)
-        before_px = max(math.hypot(p[0] - ring_cxy0[0], p[1] - ring_cxy0[1]) for p in pts)
-        start = max(pts, key=lambda q: q[0])
+        h = next(q for q in ctrl.shapeHandles if q["kind"] == "radius_bottom")
+        start = [float(h["x"]), float(h["y"])]
         ctrl.mousePress(start[0], start[1], "left")
-        assert ctrl._drag.get("mode") == "handle" and ctrl._drag.get("handle") in ("bottom", "radius_bottom")
+        assert ctrl._drag.get("mode") == "handle" and ctrl._drag.get("handle") == "radius_bottom"
         C3 = tuple(ctrl._drag["center3"])
         d0 = tuple(ctrl._drag["d0"])
         r0 = float(ctrl._drag["r0"])
@@ -261,11 +244,12 @@ def test_u4_radial_drag_signed_projection_cross_axis_clamps_no_flip_no_camera_mo
         cam0 = _cam_state(cam)
         axis0 = ctrl._scene.camera.project(C3)
         r_min, r_max = 0.15, 5.0
+        arm = float(h.get("arm", 0.40))
         raw_samples = [r0, 0.8, 0.5, 0.3, 0.1, 0.0, -0.2, -0.5]
         trace = []
         side_dir = (start[0] - axis0[0], start[1] - axis0[1])
         for k, raw in enumerate(raw_samples):
-            w = (C3[0] + d0[0] * raw, C3[1] + d0[1] * raw, C3[2] + d0[2] * raw)
+            w = (C3[0] + d0[0] * (raw + arm), C3[1] + d0[1] * (raw + arm), C3[2] + d0[2] * (raw + arm))
             sp = ctrl._scene.camera.project(w)
             ctrl.mouseMove(sp[0], sp[1])
             pv = next(p for p in ctrl._preview_parts if int(p["uid"]) == tank_uid) if ctrl._preview_parts else None
@@ -280,36 +264,31 @@ def test_u4_radial_drag_signed_projection_cross_axis_clamps_no_flip_no_camera_mo
             assert r_min - 1e-4 <= float(pv["r_bottom_m"]) <= r_max + 1e-4
             assert _cam_state(cam) == pytest.approx(cam0, abs=1e-9)
         rs = [t["r"] for t in trace]
-        # monotonically decreasing until clamped at r_min, then constant
+        # monotonic until clamped at r_min, then constant; every value is on the 0.05 m grid
         assert all(rs[i + 1] <= rs[i] + 1e-4 for i in range(len(rs) - 1))
+        assert all(abs(round(v / 0.05) * 0.05 - v) <= 1e-4 for v in rs)
         assert rs[0] == pytest.approx(r0, abs=1e-3)
-        # monotonic clamp: all later samples equal r_min while raw is negative
         neg_vals = [t["r"] for t in trace if t["raw"] <= 0.1]
         assert all(v == pytest.approx(r_min, abs=1e-4) for v in neg_vals)
-        # marker screen position matches projected clamped radial world point C + d0*r_min
         last = trace[-1]
         exp_mk = ctrl._scene.camera.project((C3[0] + d0[0] * r_min, C3[1] + d0[1] * r_min, C3[2] + d0[2] * r_min))
         assert last["marker"] == pytest.approx([exp_mk[0], exp_mk[1]], abs=0.05)
-        # release commits once to core; preview/core/overlay marker agree
+        # release commits once to core
         ctrl.mouseRelease(sp[0], sp[1], "left")
         core_part = next(p for p in ctrl._analysis["parts"] if int(p["uid"]) == tank_uid)
         assert core_part["r_bottom_m"] == pytest.approx(r_min, abs=1e-4)
         assert ctrl._preview_parts is None
-        ctrl._refresh_overlays()
-        ring_after, pts_after = _ring_pts(ctrl, "bottom")
-        # every new projected ring point is at the clamped radius (distance from axis consistent with r_min)
-        cxy = ctrl._scene.camera.project(_ring_center3(ctrl, "bottom"))
-        max_px = max(math.hypot(p[0] - cxy[0], p[1] - cxy[1]) for p in pts_after)
-        assert max_px < before_px * 0.6, "overlay ring must visually shrink to the clamped radius"
         # dragged beyond catalog max is clamped to r_max
         ctrl._refresh_overlays()
-        ring2, pts2 = _ring_pts(ctrl, "bottom")
-        s2 = max(pts2, key=lambda q: q[0])
+        h2 = next(q for q in ctrl.shapeHandles if q["kind"] == "radius_bottom")
+        s2 = [float(h2["x"]), float(h2["y"])]
         ctrl.mousePress(s2[0], s2[1], "left")
-        ctrl.mouseMove(s2[0] + 5000.0, s2[1])
+        far = (C3[0] + d0[0] * (r_max + arm + 20.0), C3[1], C3[2] + d0[2] * (r_max + arm + 20.0))
+        sf = ctrl._scene.camera.project(far)
+        ctrl.mouseMove(sf[0], sf[1])
         pv = next(p for p in ctrl._preview_parts if int(p["uid"]) == tank_uid)
         assert pv["r_bottom_m"] == pytest.approx(r_max, abs=1e-3)
-        ctrl.mouseRelease(s2[0] + 5000.0, s2[1], "left")
+        ctrl.mouseRelease(sf[0], sf[1], "left")
         assert next(p for p in ctrl._analysis["parts"] if int(p["uid"]) == tank_uid)["r_bottom_m"] == pytest.approx(r_max, abs=1e-3)
     finally:
         ctrl.shutdown()
@@ -318,23 +297,21 @@ def test_u4_radial_drag_signed_projection_cross_axis_clamps_no_flip_no_camera_mo
 def test_u4_height_handle_signed_clamp_anchor_and_no_camera_move(qapp, tmp_path: Path):
     ctrl = _demo_ctrl(tmp_path, build=False)
     try:
-        ctrl._show_handles = False  # exercise legacy U4 height-handle regression path without v5 arrow interception
         ctrl.selectPart(0)
         ctrl._refresh_overlays()
         p0 = next(p for p in ctrl._analysis["parts"] if int(p["uid"]) == 0)
         h0 = float(p0["height_m"])
         c0 = tuple(float(v) for v in p0["position_local_m"])
         bottom_plane = c0[1] - h0 * 0.5
-        hs = ctrl.handlesModel
-        assert len(hs) == 1 and hs[0]["kind"] == "height"
-        assert hs[0]["movable"] == "top" and hs[0]["anchor"] == "bottom"
-        hx, hy = float(hs[0]["x"]), float(hs[0]["y"])
-        C3 = tuple(hs[0]["center3"])
-        knob_y = C3[1] + h0 * 0.5 + 0.42
+        hs = next(h for h in ctrl.shapeHandles if h["kind"] == "length_top")
+        assert not hs["locked"] and hs["movable"] == "top"
+        hx, hy = float(hs["x"]), float(hs["y"])
+        C3 = tuple(hs["center3"])
+        knob_y = C3[1] + h0 * 0.5 + float(hs.get("arm", 0.55))
         cam = ctrl._scene.camera
         cam0 = _cam_state(cam)
         ctrl.mousePress(hx, hy, "left")
-        assert ctrl._drag.get("mode") == "handle" and ctrl._drag.get("handle") == "height"
+        assert ctrl._drag.get("mode") == "handle" and ctrl._drag.get("handle") == "length_top"
         h_min, h_max = 0.3, 12.0
         deltas = [1.0, 0.4, -0.8, -6.0, 0.0, 12.0]
         trace = []
@@ -348,19 +325,17 @@ def test_u4_height_handle_signed_clamp_anchor_and_no_camera_move(qapp, tmp_path:
             cy = float(pv["position_local_m"][1])
             assert cy - h * 0.5 == pytest.approx(bottom_plane, abs=1e-3), "anchored bottom plane must remain fixed"
             assert h_min - 1e-3 <= h <= h_max + 1e-3
+            assert abs(round(h / 0.05) * 0.05 - h) <= 1e-4, "height drag must snap to 0.05 m"
             assert _cam_state(cam) == pytest.approx(cam0, abs=1e-9)
             trace.append((d, round(h, 4), round(cy, 4)))
-        # delta +1.0 -> h0+1, +0.4 -> h0+0.4, -0.8 -> h0-0.8, -6 -> clamp h_min, 0 -> h0, +12 -> clamp h_max
         assert trace[0][1] == pytest.approx(min(h_max, h0 + 1.0), abs=1e-3)
         assert trace[1][1] == pytest.approx(min(h_max, h0 + 0.4), abs=1e-3)
         assert trace[2][1] == pytest.approx(max(h_min, h0 - 0.8), abs=1e-3)
         assert trace[3][1] == pytest.approx(h_min, abs=1e-3)
         assert trace[4][1] == pytest.approx(h0, abs=1e-3)
         assert trace[5][1] == pytest.approx(h_max, abs=1e-3)
-        # marker stays on the projected axis column (no horizontal drift)
         mk_axis = ctrl._scene.camera.project(C3)
         assert ctrl.dragHandlePoint[0] == pytest.approx(mk_axis[0], abs=0.5)
-        # release commits once; core matches final preview and bottom anchor
         last_sp = ctrl._scene.camera.project((C3[0], knob_y + deltas[-1], C3[2]))
         ctrl.mouseRelease(last_sp[0], last_sp[1], "left")
         pc = next(p for p in ctrl._analysis["parts"] if int(p["uid"]) == 0)
@@ -418,8 +393,9 @@ def test_u5_connected_end_locked_core_fields_compat_and_detach_unlock(qapp, tmp_
         ctrl._refresh_overlays()
         info = ctrl.selectedInfo
         assert info["extend_top"] is False and info["extend_bottom"] is True and info["height_locked"] is False
-        hh = ctrl.handlesModel
-        assert len(hh) == 1 and hh[0]["movable"] == "bottom" and hh[0]["anchor"] == "top"
+        hh = ctrl.shapeHandles
+        assert next(h for h in hh if h["kind"] == "length_bottom")["locked"] is False
+        assert next(h for h in hh if h["kind"] == "length_top")["locked"] is True
         # UI precheck blocks extending into the still-occupied top end without bumping revision
         rev1 = ctrl.revision
         p_now = next(p for p in ctrl._analysis["parts"] if p["uid"] == tank)
@@ -437,8 +413,9 @@ def test_u5_connected_end_locked_core_fields_compat_and_detach_unlock(qapp, tmp_
         assert info["occupancy_source"] == "core"
         assert info["r_top_locked"] is False and info["r_bottom_locked"] is False
         assert info["extend_top"] is True and info["extend_bottom"] is False
-        hh = ctrl.handlesModel
-        assert len(hh) == 1 and hh[0]["movable"] == "top" and hh[0]["anchor"] == "bottom"
+        hh = ctrl.shapeHandles
+        assert next(h for h in hh if h["kind"] == "length_top")["locked"] is False
+        assert next(h for h in hh if h["kind"] == "length_bottom")["locked"] is True
     finally:
         ctrl.shutdown()
 
@@ -501,10 +478,9 @@ def test_u1_teardown_cancel_drag_and_frame_callback_flag(qapp, tmp_path: Path):
     try:
         ctrl.selectPart(0)
         ctrl._refresh_overlays()
-        ring, pts = _ring_pts(ctrl, "bottom")
-        start = max(pts, key=lambda q: q[0])
-        ctrl.mousePress(start[0], start[1], "left")
-        ctrl.mouseMove(start[0] + 30.0, start[1])
+        h = next(q for q in ctrl.shapeHandles if q["kind"] == "radius_bottom")
+        ctrl.mousePress(h["x"], h["y"], "left")
+        ctrl.mouseMove(h["x"] + 30.0, h["y"])
         assert ctrl._preview_parts is not None
         rev = ctrl.revision
         ctrl.cancelDrag(rebuild=True)

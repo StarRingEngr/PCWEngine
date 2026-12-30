@@ -1303,20 +1303,23 @@ class FlightPageController(QObject):
         self._telemetry_rows = rows
 
     def _update_hp_colors_refresh(self) -> None:
-        """Refresh scene parts with HP-tinted colors (only on HP change or com shift)."""
+        """Refresh scene parts with HP-tinted colors; destroyed parts are removed from 3D."""
         if self._scene is None:
             return
-        parts = self._scene_parts_with_free()
-        for p in parts:
+        parts = []
+        for p in self._scene_parts_with_free():
             uid = int(p.get("uid", 0))
             rec = self._hp_state.get(uid)
             if rec and rec.get("destroyed"):
-                p["color"] = "#4B5058"
-            elif rec:
+                # Destroyed parts are gone from the world: keep their HP row in the panel,
+                # but never leave a grey corpse glued to the live rocket.
+                continue
+            if rec:
                 max_hp = max(1e-6, _num(rec.get("max_hp"), 100.0))
                 frac = _num(rec.get("hp"), max_hp) / max_hp
                 if frac < 0.7:
                     p["color"] = "#C96A4A" if frac >= 0.35 else "#A8483F"
+            parts.append(p)
         com = self._com_render
         self._scene.refresh_v4_parts(parts, com, pad_top_y=self._pad_top_y, ground_y=self._ground_y)
         self._last_scene_com = list(com)
@@ -1948,8 +1951,7 @@ class FlightPageController(QObject):
         elif action == "camera_reset":
             self.reset_camera()
         elif action == "toggle_panels":
-            if self.shell is not None:
-                self.shell.togglePanels()
+            self.togglePanels()
         elif action == "pause":
             self.togglePause()
         elif action == "reset_flight":
@@ -2134,6 +2136,13 @@ class FlightPageController(QObject):
     def togglePanels(self) -> None:
         self._panels_visible = not self._panels_visible
         self.stateChanged.emit()
+
+    @Slot()
+    def showPanels(self) -> None:
+        """Ensure the floating-panel master switch is on before opening an individual panel."""
+        if not self._panels_visible:
+            self._panels_visible = True
+            self.stateChanged.emit()
 
     @Slot()
     def toggleHelp(self) -> None:

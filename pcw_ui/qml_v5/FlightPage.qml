@@ -120,6 +120,7 @@ Item {
                     width: parent.width; spacing: 5
                     Text { text: modelData[0]; width: 80; color: Theme.textSecondary; font.family: Theme.fontFamily; font.pixelSize: 11; anchors.verticalCenter: parent.verticalCenter }
                     SquareButton { width: 40; height: 21; text: "显示"; onClicked: {
+                        backend.showPanels()
                         if (modelData[1] === "telemetry") telemetryPanel.showPanel()
                         else if (modelData[1] === "data") dataPanel.showPanel()
                         else if (modelData[1] === "hp") hpPanel.showPanel()
@@ -138,7 +139,7 @@ Item {
                 }
             }
             Row { spacing: 5
-                SquareButton { width: 96; height: 23; text: "全部显示"; onClicked: { telemetryPanel.showPanel(); dataPanel.showPanel(); hpPanel.showPanel(); stagePanel.showPanel(); eventsPanel.showPanel(); freeAsmPanel.showPanel() } }
+                SquareButton { width: 96; height: 23; text: "全部显示"; onClicked: { backend.showPanels(); telemetryPanel.showPanel(); dataPanel.showPanel(); hpPanel.showPanel(); stagePanel.showPanel(); eventsPanel.showPanel(); freeAsmPanel.showPanel() } }
                 SquareButton { width: 70; height: 23; text: "重置布局"; onClicked: layout.resetLayout() }
             }
         }
@@ -149,7 +150,7 @@ Item {
         id: telemetryPanel
         panelId: "v5_telemetry"; title: "遥测"; subtitle: "Derived · core"
         fallback: ({ "x": 14, "y": 58, "w": 268, "h": 300, "collapsed": true, "visible": true, "z": 4 })
-        forceHidden: !backend.panelsVisible || backend.isPlanetView
+        forceHidden: !backend.panelsVisible
         minW: 220; minH: 120
         Flickable { anchors.fill: parent; anchors.margins: 8; clip: true; contentWidth: width; contentHeight: telCol.implicitHeight
             Column { id: telCol; width: parent.width; spacing: 3
@@ -166,7 +167,7 @@ Item {
         id: dataPanel
         panelId: "v5_data"; title: "飞行数据"; subtitle: "核心 Derived"
         fallback: ({ "x": 14, "y": 366, "w": 268, "h": 230, "collapsed": true, "visible": true, "z": 5 })
-        forceHidden: !backend.panelsVisible || backend.isPlanetView
+        forceHidden: !backend.panelsVisible
         minW: 220; minH: 110
         Column { x: 8; y: 8; width: parent.width - 16; spacing: 4
             Text { width: parent.width; text: "速度 " + (tel.speedText || "—") + " · 垂直 " + (tel.verticalSpeedSignedText || "—"); color: Theme.text; font.family: Theme.fontNumeric; font.pixelSize: 10; wrapMode: Text.Wrap }
@@ -181,7 +182,7 @@ Item {
         id: hpPanel
         panelId: "v5_hp"; title: "部件 HP"; subtitle: "Derived.parts · core"
         fallback: ({ "x": 14, "y": 58, "w": 286, "h": 246, "collapsed": true, "visible": true, "z": 7, "snap": "left" })
-        forceHidden: !backend.panelsVisible || backend.isPlanetView
+        forceHidden: !backend.panelsVisible
         minW: 230; minH: 110
         Flickable { anchors.fill: parent; anchors.margins: 8; clip: true; contentWidth: width; contentHeight: hpCol.implicitHeight
             Column { id: hpCol; width: parent.width; spacing: 6
@@ -204,7 +205,7 @@ Item {
         id: stagePanel
         panelId: "v5_stage"; title: "分级"; subtitle: "核心返回"
         fallback: ({ "x": 14, "y": 58, "w": 258, "h": 240, "collapsed": true, "visible": true, "z": 8, "snap": "left" })
-        forceHidden: !backend.panelsVisible || backend.isPlanetView
+        forceHidden: !backend.panelsVisible
         minW: 200; minH: 100
         Column { x: 8; y: 8; width: parent.width - 16; spacing: 5
             Text { width: parent.width; text: backend.stageText; color: Theme.text; font.family: Theme.fontFamily; font.pixelSize: 12; font.weight: Font.DemiBold; wrapMode: Text.Wrap }
@@ -218,7 +219,7 @@ Item {
         id: eventsPanel
         panelId: "v5_events"; title: "事件流"; subtitle: "核心真实事件"
         fallback: ({ "x": 14, "y": 58, "w": 292, "h": 246, "collapsed": true, "visible": true, "z": 9, "snap": "left" })
-        forceHidden: !backend.panelsVisible || backend.isPlanetView
+        forceHidden: !backend.panelsVisible
         minW: 230; minH: 110
         Flickable { anchors.fill: parent; anchors.margins: 8; clip: true; contentWidth: width; contentHeight: evCol.implicitHeight
             Column { id: evCol; width: parent.width; spacing: 4
@@ -236,7 +237,7 @@ Item {
         id: freeAsmPanel
         panelId: "v5_freeAsm"; title: "自由集合体"; subtitle: "不并入主 HUD"
         fallback: ({ "x": 14, "y": 372, "w": 268, "h": 168, "collapsed": true, "visible": true, "z": 6 })
-        forceHidden: !backend.panelsVisible || backend.isPlanetView || (backend.freeAssemblies || []).length === 0
+        forceHidden: !backend.panelsVisible || (backend.freeAssemblies || []).length === 0
         minW: 220; minH: 100
         Flickable { anchors.fill: parent; anchors.margins: 8; clip: true; contentWidth: width; contentHeight: faCol.implicitHeight
             Column { id: faCol; width: parent.width; spacing: 4
