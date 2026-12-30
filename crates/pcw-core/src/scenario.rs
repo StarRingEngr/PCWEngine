@@ -1,6 +1,6 @@
 //! Scenario definition (frames, domains, entities, scripted commands) and instantiation helpers.
 
-use crate::builder::{build_assembly, PartCatalog, PartPlacement};
+use crate::builder::{build_assembly, current_part_mass, PartCatalog, PartPlacement};
 use crate::command::{Command, Permission};
 use crate::domain::propulsion::EngineSpec;
 use crate::frames::FrameGraph;
@@ -8,11 +8,12 @@ use crate::math::{Mat3, Quat, Vec3};
 use crate::scheduler::TimeMode;
 use crate::stage::{validate_stage_plan, StageDef, StageRuntimeState};
 use crate::state::{
-    EngineRuntimeState, Entity, HistoryConfig, ResourceState, RigidBody,
+    EngineRuntimeState, Entity, FreeAssemblyRuntime, FreePartRuntime, HistoryConfig, ResourceState, RigidBody,
 };
+use crate::v4;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 fn default_root_name() -> String {
     "GalacticBarycenter".to_string()
@@ -93,6 +94,9 @@ pub struct EntityDef {
     /// Optional placed-part graph; when present the assembly aggregates mass/COM/inertia/resources.
     #[serde(default)]
     pub parts: Option<Vec<PartPlacement>>,
+    /// v5 primary controller part uid (for multi-assembly crafts); None infers controller/first root.
+    #[serde(default)]
+    pub primary_uid: Option<u32>,
     #[serde(default)]
     pub engine: Option<EngineSpec>,
     /// Optional normative staged activation plan (same schema as craft.stage_plan[]).
@@ -241,17 +245,106 @@ impl Scenario {
         }
         let mut entity;
         if let Some(parts) = &def.parts {
-            let mut asm = build_assembly(parts, catalog)
+            let mut full_asm = build_assembly(parts, catalog)
                 .map_err(|e| format!("entity '{}': {e}", def.name))?;
             // Scenario-level engine override (legacy single-engine scenarios / tests): apply it
             // to the first engine part so the assembly remains the single source of truth.
             if let Some(eng) = &def.engine {
-                if let Some(part) = asm.parts.iter_mut().find(|p| p.engine.is_some()) {
+                if let Some(part) = full_asm.parts.iter_mut().find(|p| p.engine.is_some()) {
                     part.engine = Some(eng.clone());
                 }
             }
-            if asm.total_mass <= 0.0 {
+            let n = parts.len();
+            let uid_at = |i: usize| parts[i].uid.unwrap_or(i as u32);
+            // v5 connected components (undirected) over the placement parent graph.
+            let mut adj: Vec<Vec<usize>> = vec![Vec::new(); n];
+            for (i, p) in parts.iter().enumerate() {
+                if let Some(par) = p.parent {
+                    if par >= n {
+                        return Err(format!("entity '{}': part parent index out of range", def.name));
+                    }
+                    adj[i].push(par);
+                    adj[par].push(i);
+                }
+            }
+            let mut comp_of = vec![usize::MAX; n];
+            let mut comps: Vec<Vec<usize>> = Vec::new();
+            for start in 0..n {
+                if comp_of[start] != usize::MAX { continue; }
+                let ci = comps.len();
+                let mut stack = vec![start];
+                comp_of[start] = ci;
+                let mut members = Vec::new();
+                while let Some(cur) = stack.pop() {
+                    members.push(cur);
+                    for &nxt in &adj[cur] {
+                        if comp_of[nxt] == usize::MAX {
+                            comp_of[nxt] = ci;
+                            stack.push(nxt);
+                        }
+                    }
+                }
+                comps.push(members);
+            }
+            let primary_uid = def
+                .primary_uid
+                .or_else(|| {
+                    // Prefer a parentless ctrl_uncrewed / controller part, then any controller/root.
+                    parts
+                        .iter()
+                        .enumerate()
+                        .find(|(i, p)| p.parent.is_none() && full_asm.parts.get(*i).map(|x| x.def == "ctrl_uncrewed").unwrap_or(false))
+                        .map(|(i, _)| uid_at(i))
+                        .or_else(|| {
+                            parts
+                                .iter()
+                                .enumerate()
+                                .find(|(i, p)| p.parent.is_none() && full_asm.parts.get(*i).map(|x| x.kind == "controller" || x.kind == "command").unwrap_or(false))
+                                .map(|(i, _)| uid_at(i))
+                        })
+                        .or_else(|| parts.iter().enumerate().find(|(_, p)| p.parent.is_none()).map(|(i, _)| uid_at(i)))
+                })
+                .ok_or_else(|| format!("entity '{}': parts have no root", def.name))?;
+            let primary_idx = (0..n)
+                .find(|&i| uid_at(i) == primary_uid)
+                .ok_or_else(|| format!("entity '{}': primary_uid {primary_uid} not found in parts", def.name))?;
+            let primary_ci = comp_of[primary_idx];
+            // Stable assembly id ordering: primary component gets id 0, other components sorted by
+            // minimum part uid ascending.
+            let mut comp_order: Vec<(usize, u32)> = comps
+                .iter()
+                .enumerate()
+                .filter(|(ci, _)| *ci != primary_ci)
+                .map(|(ci, members)| {
+                    let min_uid = members.iter().map(|&i| uid_at(i)).min().unwrap_or(0);
+                    (ci, min_uid)
+                })
+                .collect();
+            comp_order.sort_by_key(|&(_, min_uid)| min_uid);
+            let mut comp_id: Vec<u32> = vec![0; comps.len()];
+            comp_id[primary_ci] = 0;
+            for (ord, (ci, _)) in comp_order.iter().enumerate() {
+                comp_id[*ci] = (ord + 1) as u32;
+            }
+            let primary_keep: BTreeSet<u32> = comps[primary_ci].iter().map(|&i| uid_at(i)).collect();
+            let craft_origin_legacy = parts[primary_idx]
+                .position_local_m
+                .map(v4::v4_to_legacy)
+                .unwrap_or(parts[primary_idx].pos);
+            full_asm.craft_origin_legacy = craft_origin_legacy;
+            if full_asm.total_mass <= 0.0 {
                 return Err(format!("entity '{}' assembly has zero mass", def.name));
+            }
+            let multi = comps.len() > 1;
+            let asm = if multi {
+                let mut sub = full_asm.subset(&primary_keep);
+                sub.craft_origin_legacy = craft_origin_legacy;
+                sub
+            } else {
+                full_asm.clone()
+            };
+            if asm.total_mass <= 0.0 {
+                return Err(format!("entity '{}' primary assembly has zero mass", def.name));
             }
             let mut body = RigidBody::with_inertia(asm.total_mass, asm.dry_mass, asm.inertia);
             body.pos = def.pos;
@@ -266,13 +359,119 @@ impl Scenario {
                     .parts
                     .iter()
                     .find(|p| p.engine.is_some())
-                    .map(|p| p.pos_local)
+                    .map(|p| p.pos_local + p.engine_pivot_offset)
                     .unwrap_or(Vec3::ZERO);
             } else if let Some((spec, mount)) = asm.engine_mount_and_spec() {
                 entity.engine = Some(spec);
                 entity.engine_mount = mount;
             }
             entity.assembly = Some(asm);
+            if multi {
+                // Build the lightweight free assembly states from the full craft part graph.
+                let part_by_uid: BTreeMap<u32, &crate::builder::AssemblyPart> =
+                    full_asm.parts.iter().map(|p| (p.uid, p)).collect();
+                let pos_legacy = |i: usize| -> Vec3 {
+                    parts[i].position_local_m.map(v4::v4_to_legacy).unwrap_or(parts[i].pos)
+                };
+                let comp_mass_com = |members: &[usize]| -> (f64, Vec3) {
+                    let mut msum = 0.0;
+                    let mut wsum = Vec3::ZERO;
+                    for &i in members {
+                        let uid = uid_at(i);
+                        let mass = part_by_uid.get(&uid).map(|p| current_part_mass(p)).unwrap_or(0.0);
+                        msum += mass;
+                        wsum += pos_legacy(i) * mass;
+                    }
+                    let com = if msum > 0.0 { wsum / msum } else { Vec3::ZERO };
+                    (msum, com)
+                };
+                let (_primary_mass, primary_com_legacy) = comp_mass_com(&comps[primary_ci]);
+                let mut map = BTreeMap::new();
+                let mut free_states = Vec::new();
+                for (ci, members) in comps.iter().enumerate() {
+                    let aid = comp_id[ci];
+                    for &i in members {
+                        map.insert(uid_at(i), aid);
+                    }
+                    if ci == primary_ci { continue; }
+                    let (_fmass, fcom_legacy) = comp_mass_com(members);
+                    let offset_legacy = fcom_legacy - primary_com_legacy;
+                    let world_pos = def.pos + def.attitude.normalize().rotate_vec(offset_legacy);
+                    let fcom_v4 = v4::legacy_to_v4(fcom_legacy);
+                    let mut part_states = Vec::new();
+                    let mut offsets = Vec::new();
+                    let mut dry_sum = 0.0;
+                    let mut mass_sum = 0.0;
+                    let mut uids = Vec::new();
+                    for &i in members {
+                        let uid = uid_at(i);
+                        let Some(p) = part_by_uid.get(&uid).copied() else { continue };
+                        let place_v4 = v4::legacy_to_v4(pos_legacy(i));
+                        let local = place_v4 - fcom_v4;
+                        let rmax = p.r_bottom_m.max(p.r_top_m).max(0.05);
+                        let hh = (p.height_m.max(0.05)) * 0.5;
+                        for &sx in &[-1.0_f64, 1.0] {
+                            for &sy in &[-1.0_f64, 1.0] {
+                                for &sz in &[-1.0_f64, 1.0] {
+                                    offsets.push(local + Vec3::new(sx * rmax, sy * hh, sz * rmax));
+                                }
+                            }
+                        }
+                        let mut prop_mass = 0.0;
+                        let mut prop_cap = 0.0;
+                        for r in p.resources.values() {
+                            if r.density > 0.0 {
+                                prop_mass += r.amount.max(0.0) * r.density;
+                                prop_cap += r.capacity.max(0.0) * r.density;
+                            }
+                        }
+                        let cur_mass = current_part_mass(p);
+                        mass_sum += cur_mass;
+                        dry_sum += if p.destroyed { 0.0 } else { p.dry_mass };
+                        uids.push(uid);
+                        part_states.push(FreePartRuntime {
+                            uid,
+                            def: p.def.clone(),
+                            name: p.name.clone(),
+                            hp: p.hp,
+                            max_hp: p.max_hp,
+                            destroyed: p.destroyed,
+                            dry_mass_kg: p.dry_mass,
+                            propellant_mass_kg: prop_mass,
+                            propellant_capacity_kg: prop_cap,
+                            local_position_craft_m: local,
+                            r_bottom_m: p.r_bottom_m,
+                            r_top_m: p.r_top_m,
+                            height_m: p.height_m,
+                        });
+                    }
+                    uids.sort_unstable();
+                    let alive = part_states.iter().any(|p| !p.destroyed && p.hp > 0.0);
+                    free_states.push(FreeAssemblyRuntime {
+                        id: aid,
+                        part_uids: uids,
+                        mass_kg: mass_sum,
+                        dry_mass_kg: dry_sum,
+                        alive,
+                        frame,
+                        position_frame_m: world_pos,
+                        velocity_frame_m_s: def.vel,
+                        attitude: Quat::IDENTITY,
+                        orientation_legacy: def.attitude.normalize(),
+                        min_altitude_m: 0.0,
+                        on_ground: false,
+                        contact_reported: false,
+                        parts: part_states,
+                        collision_offsets_craft_m: offsets,
+                        last_ground_event_tick: 0,
+                    });
+                }
+                free_states.sort_by_key(|f| f.id);
+                entity.craft_parts = full_asm.parts.clone();
+                entity.craft_assembly_ids = map;
+                entity.primary_uid = Some(primary_uid);
+                entity.free_assemblies = free_states;
+            }
         } else {
             let mut resources = BTreeMap::new();
             let mut res_mass = 0.0;

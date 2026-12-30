@@ -127,4 +127,10 @@ QtObject {
     function clamp01(v) {
         return Math.max(0, Math.min(1, Number(v)))
     }
+
+    // Canvas 2D font strings must quote family names containing spaces.
+    function canvasFont(px, numeric) {
+        var fam = numeric === true ? fontNumeric : fontFamily
+        return String(px) + "px '" + fam + "'"
+    }
 }

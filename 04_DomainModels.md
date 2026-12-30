@@ -66,3 +66,24 @@
 - **降落伞卸载**：rigid 模式下接地（`landed || in_ground_contact || launch_clamp`）跳过伞阻力，
   `Derived.parachutes[].loaded=deployed&&!grounded`；触地后不被重新拉起。
 - 详细参数/事件/实测见 `06_AIAgent_Protocol.md`、`reports/core/{ground_collision.md,flight_control.md,benchmark.md,engine_nozzle.md}`。
+
+---
+
+## v4 域模型补充（地面 HP/爆炸/残骸、无自动干预、推进/飞控、地球与轨迹）
+
+### 1. 地面碰撞/HP/爆炸/残骸
+- v4 MVP 允许 `rigid_body` 多接触点碰撞并启用部件 HP/损伤/爆炸（仅当装配中存在 `mvp_visible` 部件；旧夹具保持 v3 兼容行为）。`GroundContact.points[]` 暴露 `part_uid/part_def/position_local_m`（+legacy `position_body_frame_m`）、法向/切向冲量、法向接近速度、穿透量。
+- 损伤：单次接触法向冲量对应的 `0.5·J_n·v_n0` / `damage_energy_per_hp_j`（默认 180 J/HP）转为 HP 伤害；仅当法向接近速度 > `damage_min_impact_speed_m_s`（默认 1.0 m/s）才计损，避免静止支撑/单步重力接触累计损伤。超过 HP 发 `PartDamaged`→`PartDestroyed`；destroyed 部件质量归零并从供料/控制权限中剔除。
+- 储罐爆炸：储罐（或带资源容量部件）destroyed 且剩余推进剂 >1e-6 kg 时发 `Explosion`；**实际采用参数**：`explosion_energy_per_kg_j=2.0e7 J/kg`（剩余推进剂），`E=remaining_prop*2e7`，`radius_m=clamp(2*(E/1e6)^(1/3),0.5,500)`，`blast_impulse_n_s=6e-5*sqrt(2*m*E)`，近场对其它实体/零件施加径向冲量（等效 dv 上限 30 m/s）与衰减二次伤害（0.35·max_hp·falloff）；链式爆炸上限 4 次/实体、间隔 2 tick，队列 guard 256 防环。
+- 全毁/结构断裂：`structure.rs` 对 destroyed 端点强制断关节；存活连通分量成为独立实体（继承原实体 id 的为最重分量，其余新 id）；仅含零质量（全毁）部件的连通分量不生成自由刚体；当整个实体所有部件均 destroyed 时标记 `inert_debris=true`、速度/角速度清零并冻结，不参与 orbit/ground 求解（避免零质量除零、NaN、光速钳制或穿地）。
+- 实测（25 m/-45 m/s）：PartDamaged 4、PartDestroyed 2（engine/tank）、Explosion 1（E=2.216e11 J，r=121.03 m，J=4204.94 N·s）、ComponentSeparated/StructuralBreakup 各1；幸存控制舱残骸（522.447 kg，hp≈292.2）受重力落稳 `landed=true/speed=0`；全毁组件 inert 冻结；无 SpeedLimitClamped、无反复静止接触损伤。
+
+### 2. 自动干预移除与飞控/推进职责
+- 触地、`Landed`、`crashed`、`structure_failed` 不再被 ground/propulsion/flight_control 用作关发动机、锁姿态、关控制或复位条件；发射台夹具仅在首次飞行前（未 liftoff 的接地阶段）捕获/释放，释放后不再重新捕获。
+- 推进：每发动机关联自身 HP/存活、与供料 tank 的 joints BFS 连通性、stage gate（有 stage_plan 时由点火事件打开）及玩家油门；v4 无 stage gate 时不做隐式关车；destroyed 发动机关闭并清推力。默认三件套喷管模型含外部压力项，海平面全推力 91.28 kN、真空 187.57 kN；喷管长度同时改变质量、外观、`eta_div`、有效 Isp/推力与方向/枢轴/喷口输出。
+- 飞控：v4 controller-only 权限（MVP 无存活且连接 controller → `control_authority=false`）；TVC 按发动机枢轴 `pos_local+pivot_offset` 的 `r_pivot_from_com × F` 产生力矩（每步用实时 COM 力臂）；RCS/陀螺力矩上限限制为 body 轴 `(600,600,300) N·m`（不耗推进剂假设，显著小于满 8° 摆管力矩 ~1539 N·m 实测）；`actuators.rcs_torque_body_nm/tvc_torque_body_nm` 输出实际力矩；`crashed/structure_failed/Landed` 不改姿态目标/不切推力，仅 `control_authority` 反映控制舱状态。
+- 质量/惯量：每步由 builder 按剩余推进剂刷新装配质量、COM、惯量；摆管力臂按瞬时 COM；实测 30 s 飞行（fill=0.55）高度增益 1243.42 m、速度 94.93 m/s、质量 7755.18→5905.91 kg、COM y -3.13360→-3.11281 m、最大姿态误差 2.66°、倾斜后 1.06°、TVC 最大 1538.85 N·m、RCS 最大 45.11 N·m。
+
+### 3. 轨迹与地球物理
+- 地球：`R=6371000 m`，`mu=3.986004418e14 m³/s²`；trajectory 查询提供 ECI 位置/速度、高度/速度、二体轨道根数（apo/peri/ecc/半长轴/周期）与 0.25 s 采样历史（cap 24000/实体，`history_seconds` 过滤）；预测采用两体 RK4、撞地表截断并抽稀 ≤241 点；历史/预测时间严格递增。
+- 实测亚轨道（fill=0.5，5 km 高、径向 500 m/s，80 s）：alt=13707.51 m、speed=282.04 m/s、apo=17777.69 m、peri=-6371000 m、ecc≈1.0、semi_major=3194388.85 m、period=1796.77 s；history len=321、predicted len=36、全部有限且单调。地球自转/扁率等扰动仍由 scenario orbit 域处理，trajectory 作为行星视图查询接口保持轻量两体模型。

@@ -5,6 +5,7 @@ use crate::command::{AuditLog, Command, Permission, PermissionSet, Query};
 use crate::derived::derived_for;
 use crate::domain::atmosphere::AtmosphereConfig;
 use crate::domain::flight_control;
+use crate::domain::ground::GroundConfig;
 use crate::domain::propulsion::{operating_point, full_throttle_vacuum_point, STANDARD_GRAVITY};
 use crate::domain::{build_domains, DomainModel};
 use crate::event::kinds;
@@ -38,6 +39,8 @@ pub struct Simulation {
     /// Most recently completed recording.
     pub last_recording: Option<Recording>,
     pub delta_baseline: BTreeMap<EntityId, Entity>,
+    /// v5: optional ground config used by lightweight free assembly collision/damage.
+    pub free_ground: Option<GroundConfig>,
 }
 
 impl Simulation {
@@ -77,16 +80,33 @@ impl Simulation {
                 e.proper_time = 0.0;
             }
         }
+        let free_ground: Option<GroundConfig> = scenario.domains.get("ground").and_then(|v| {
+            if v.get("enabled").and_then(|e| e.as_bool()) == Some(false) {
+                None
+            } else {
+                serde_json::from_value::<GroundConfig>(v.clone()).ok()
+            }
+        });
         // New flight control is enabled per scenario: presence of the domain enables it for all
         // existing entities and gives each a local-ENU zenith default target.
-        if domain_ids.iter().any(|d| d == "flight_control") {
-            let ids: Vec<EntityId> = world.state.entities.keys().copied().collect();
-            for id in ids {
-                if let Some(mut e) = world.state.entities.remove(&id) {
-                    flight_control::init_runtime(&world, &mut e);
-                    world.state.entities.insert(id, e);
+        let has_fc = domain_ids.iter().any(|d| d == "flight_control");
+        let ids: Vec<EntityId> = world.state.entities.keys().copied().collect();
+        for id in ids {
+            let Some(mut e) = world.state.entities.remove(&id) else { continue };
+            if has_fc {
+                flight_control::init_runtime(&world, &mut e);
+            }
+            if !e.free_assemblies.is_empty() {
+                let q_v4 = flight_control::quat_body_to_enu(&world, &e);
+                let q_att_v4 = crate::v4::attitude_legacy_to_v4(q_v4);
+                for f in e.free_assemblies.iter_mut() {
+                    f.attitude = q_att_v4;
+                    f.orientation_legacy = e.body.attitude;
+                    f.min_altitude_m = free_min_altitude_with_cfg(&world.frames, free_ground.as_ref(), f)
+                        .unwrap_or(0.0);
                 }
             }
+            world.state.entities.insert(id, e);
         }
         let mut perms = PermissionSet::default();
         for p in &scenario.granted {
@@ -124,6 +144,7 @@ impl Simulation {
             recording: None,
             last_recording: None,
             delta_baseline,
+            free_ground,
         })
     }
 
@@ -287,6 +308,9 @@ impl Simulation {
             }
         }
 
+        // 2.5 v5 lightweight free-assembly motion / ground collision (independent of primary).
+        self.step_free_assemblies(dt_core);
+
         // 3. Rigid body attitude kinematics.
         let ids: Vec<EntityId> = self.world.state.entities.keys().copied().collect();
         for id in &ids {
@@ -349,6 +373,7 @@ impl Simulation {
         // 6. Frame SOI switches and local origin rebasing.
         self.update_frames();
         self.rebase_locals();
+        self.world.record_trajectory_sample();
 
         // 7. Scheduler wall-clock accounting and budget throttling (never drops steps).
         let wall_us = start.elapsed().as_secs_f64() * 1.0e6;
@@ -391,6 +416,236 @@ impl Simulation {
             }
         }
         Ok(())
+    }
+
+    /// v5: step lightweight free assemblies (gravity + spherical ground contact/HP/explosion).
+    /// No propulsion, aerodynamics, attitude control, fuel burn, staging or inter-assembly
+    /// collision is applied to these bodies.
+    fn step_free_assemblies(&mut self, dt_core: f64) {
+        let Some(cfg) = self.free_ground.clone() else { return; };
+        let ids: Vec<EntityId> = self.world.state.entities.keys().copied().collect();
+        let tick = self.world.tick;
+        let mut pending_events: Vec<(EntityId, String, String, Value)> = Vec::new();
+        for id in ids {
+            let Some(mut e) = self.world.state.entities.remove(&id) else { continue };
+            if e.free_assemblies.is_empty() {
+                self.world.state.entities.insert(id, e);
+                continue;
+            }
+            for f in e.free_assemblies.iter_mut() {
+                if !f.alive {
+                    f.min_altitude_m = free_min_altitude_with_cfg(&self.world.frames, Some(&cfg), f)
+                        .unwrap_or(f.min_altitude_m);
+                    continue;
+                }
+                if f.on_ground {
+                    f.velocity_frame_m_s = Vec3::ZERO;
+                    f.min_altitude_m = 0.0;
+                    continue;
+                }
+                let Some(cid) = self.world.frames.central_body(f.frame) else { continue };
+                let r_surf = if cfg.surface_radius > 0.0 {
+                    cfg.surface_radius
+                } else {
+                    self.world.frames.get(cid).map(|n| n.radius).unwrap_or(0.0)
+                };
+                if r_surf <= 0.0 { continue; }
+                let accel = self.world.frames.gravity_two_body(f.frame, f.position_frame_m);
+                let v_new = f.velocity_frame_m_s + accel * dt_core;
+                let mut p_new = f.position_frame_m + v_new * dt_core;
+                let min_alt = free_min_altitude_at(f, p_new, r_surf);
+                if min_alt <= 1e-4 {
+                    let rmag = p_new.norm();
+                    let radial = if rmag > 1e-9 { p_new / rmag } else { Vec3::new(1.0, 0.0, 0.0) };
+                    let penetration = (-min_alt).max(0.0);
+                    if penetration > 0.0 {
+                        p_new = p_new + radial * penetration;
+                    }
+                    let impact_speed = (-v_new.dot(radial)).max(0.0);
+                    f.position_frame_m = p_new;
+                    f.velocity_frame_m_s = Vec3::ZERO;
+                    f.on_ground = true;
+                    f.min_altitude_m = 0.0;
+                    if !f.contact_reported {
+                        f.contact_reported = true;
+                        f.last_ground_event_tick = tick;
+                        let base_data = json!({
+                            "assembly_id": f.id,
+                            "part_uids": f.part_uids,
+                            "free_assembly": true,
+                            "impact_speed_m_s": impact_speed,
+                            "position_frame_m": p_new.to_array(),
+                            "min_altitude_m": 0.0,
+                        });
+                        pending_events.push((
+                            id,
+                            kinds::GROUND_CONTACT.to_string(),
+                            format!("free assembly {} contacted ground at {:.2} m/s", f.id, impact_speed),
+                            base_data.clone(),
+                        ));
+                        if impact_speed > cfg.damage_min_impact_speed_m_s {
+                            let total_hp_max: f64 = f
+                                .parts
+                                .iter()
+                                .filter(|p| !p.destroyed && p.hp > 0.0)
+                                .map(|p| p.max_hp.max(1.0))
+                                .sum();
+                            let energy = 0.5 * f.mass_kg.max(0.0) * impact_speed * impact_speed;
+                            let dmg_total = energy / cfg.damage_energy_per_hp_j;
+                            let n_parts = f.parts.len();
+                            for pi in 0..n_parts {
+                                let (uid, share, p_max_hp) = {
+                                    let p = &f.parts[pi];
+                                    if p.destroyed || p.hp <= 0.0 { continue; }
+                                    let share = if total_hp_max > 0.0 {
+                                        dmg_total * (p.max_hp.max(1.0) / total_hp_max)
+                                    } else {
+                                        dmg_total
+                                    };
+                                    (p.uid, share.max(0.0), p.max_hp)
+                                };
+                                if share <= 0.0 { continue; }
+                                let (destroyed_now, hp_after, prop_left) = {
+                                    let p = &mut f.parts[pi];
+                                    p.hp = (p.hp - share).max(0.0);
+                                    if p.hp <= 0.0 {
+                                        p.destroyed = true;
+                                        p.hp = 0.0;
+                                        (true, 0.0, p.propellant_mass_kg)
+                                    } else {
+                                        (false, p.hp, p.propellant_mass_kg)
+                                    }
+                                };
+                                pending_events.push((
+                                    id,
+                                    kinds::PART_DAMAGED.to_string(),
+                                    format!("free assembly {} part {} damaged by {:.1} HP (impact {:.2} m/s)", f.id, uid, share, impact_speed),
+                                    json!({
+                                        "assembly_id": f.id,
+                                        "part_uids": f.part_uids,
+                                        "uid": uid,
+                                        "damage": share,
+                                        "hp": hp_after,
+                                        "max_hp": p_max_hp,
+                                        "impact_speed_m_s": impact_speed,
+                                        "free_assembly": true,
+                                    }),
+                                ));
+                                if destroyed_now {
+                                    pending_events.push((
+                                        id,
+                                        kinds::PART_DESTROYED.to_string(),
+                                        format!("free assembly {} part {} destroyed on impact", f.id, uid),
+                                        json!({
+                                            "assembly_id": f.id,
+                                            "part_uids": f.part_uids,
+                                            "uid": uid,
+                                            "impact_speed_m_s": impact_speed,
+                                            "free_assembly": true,
+                                        }),
+                                    ));
+                                    if prop_left > 0.0 {
+                                        let blast_energy = prop_left * cfg.explosion_energy_per_kg_j;
+                                        let radius = (2.0 * (blast_energy / 1.0e6).powf(1.0 / 3.0)).clamp(0.5, 500.0);
+                                        {
+                                            let p = &mut f.parts[pi];
+                                            p.propellant_mass_kg = 0.0;
+                                            p.propellant_capacity_kg = 0.0;
+                                        }
+                                        pending_events.push((
+                                            id,
+                                            kinds::EXPLOSION.to_string(),
+                                            format!("free assembly {} tank part {} exploded (radius {:.1} m)", f.id, uid, radius),
+                                            json!({
+                                                "assembly_id": f.id,
+                                                "part_uids": f.part_uids,
+                                                "uid": uid,
+                                                "energy_j": blast_energy,
+                                                "radius_m": radius,
+                                                "free_assembly": true,
+                                            }),
+                                        ));
+                                        // One-pass nearby blast damage inside this free assembly.
+                                        let blast_damage = (0.25 * blast_energy / cfg.damage_energy_per_hp_j).max(1.0);
+                                        let center_local = f.parts[pi].local_position_craft_m;
+                                        for qi in 0..n_parts {
+                                            if qi == pi { continue; }
+                                            let (quid, qdist) = {
+                                                let q = &f.parts[qi];
+                                                if q.destroyed || q.hp <= 0.0 { continue; }
+                                                (q.uid, (q.local_position_craft_m - center_local).norm())
+                                            };
+                                            if qdist <= radius {
+                                                let (qdestroyed, qhp) = {
+                                                    let q = &mut f.parts[qi];
+                                                    q.hp = (q.hp - blast_damage).max(0.0);
+                                                    if q.hp <= 0.0 {
+                                                        q.destroyed = true;
+                                                        q.hp = 0.0;
+                                                        (true, 0.0)
+                                                    } else {
+                                                        (false, q.hp)
+                                                    }
+                                                };
+                                                pending_events.push((
+                                                    id,
+                                                    kinds::PART_DAMAGED.to_string(),
+                                                    format!("free assembly {} part {} hit by blast {:.1} HP", f.id, quid, blast_damage),
+                                                    json!({
+                                                        "assembly_id": f.id,
+                                                        "part_uids": f.part_uids,
+                                                        "uid": quid,
+                                                        "damage": blast_damage,
+                                                        "hp": qhp,
+                                                        "free_assembly": true,
+                                                    }),
+                                                ));
+                                                if qdestroyed {
+                                                    pending_events.push((
+                                                        id,
+                                                        kinds::PART_DESTROYED.to_string(),
+                                                        format!("free assembly {} part {} destroyed by blast", f.id, quid),
+                                                        json!({
+                                                            "assembly_id": f.id,
+                                                            "part_uids": f.part_uids,
+                                                            "uid": quid,
+                                                            "free_assembly": true,
+                                                        }),
+                                                    ));
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            let alive_parts: Vec<&crate::state::FreePartRuntime> = f
+                                .parts
+                                .iter()
+                                .filter(|p| !p.destroyed && p.hp > 0.0)
+                                .collect();
+                            if alive_parts.is_empty() {
+                                f.alive = false;
+                                f.mass_kg = 0.0;
+                                f.dry_mass_kg = 0.0;
+                            } else {
+                                let dry: f64 = alive_parts.iter().map(|p| p.dry_mass_kg).sum();
+                                let prop: f64 = alive_parts.iter().map(|p| p.propellant_mass_kg.max(0.0)).sum();
+                                f.dry_mass_kg = dry;
+                                f.mass_kg = dry + prop;
+                            }
+                        }
+                    }
+                } else {
+                    f.velocity_frame_m_s = v_new;
+                    f.position_frame_m = p_new;
+                    f.min_altitude_m = min_alt.max(0.0);
+                }
+            }
+            self.world.state.entities.insert(id, e);
+        }
+        for (ent, kind, msg, data) in pending_events {
+            self.world.emit(&kind, "ground", Some(ent), msg, data);
+        }
     }
 
     fn central_distance(&self, e: &Entity) -> (f64, f64) {
@@ -1047,15 +1302,19 @@ impl Simulation {
                 Ok(json!({"loaded": loaded, "builtin": builtin}))
             }
             Query::PartCatalog => {
-                let catalog = crate::builder::PartCatalog::builtin();
-                let parts: Vec<&crate::builder::PartDef> = catalog.parts.values().collect();
+                let cj = crate::builder::PartCatalog::builtin().catalog_json();
+                let parts = cj.get("parts").cloned().unwrap_or_else(|| json!([]));
+                let count = parts.as_array().map(|a| a.len()).unwrap_or(0);
                 Ok(json!({
                     "catalog": "builtin",
-                    "count": parts.len(),
+                    "count": count,
                     "parts": parts,
                 }))
             }
             Query::CraftAnalysis { entity } => self.craft_analysis(entity),
+            Query::Trajectory { entity, history_seconds } => {
+                self.trajectory_query(entity.unwrap_or(1), history_seconds)
+            }
             Query::StagePlan { entity } => {
                 let e = self
                     .world
@@ -1090,6 +1349,202 @@ impl Simulation {
     /// - `stages[]` = per-stage analysis from `stage_plan` (or one legacy stage when absent);
     ///   because physical separation is not implemented yet, all propellant is assigned to the
     ///   earliest ignition stage and later stages carry zero propellant/delta-v.
+    /// v4 ECI trajectory history + two-body prediction and osculating orbit summary.
+    fn trajectory_query(&self, entity: EntityId, history_seconds: f64) -> Result<Value, String> {
+        let e = self
+            .world
+            .state
+            .get(entity)
+            .ok_or_else(|| format!("entity {entity} does not exist"))?;
+        let frames = &self.world.frames;
+        let body_id = self
+            .world
+            .ambient_body_for(e)
+            .or_else(|| frames.central_body(e.frame))
+            .unwrap_or(e.frame);
+        let body = frames.get(body_id).map_err(|_| format!("central body {body_id} not found"))?;
+        let radius = if body.radius > 0.0 { body.radius } else { crate::v4::EARTH_RADIUS_M };
+        let mu = if body.mu > 0.0 { body.mu } else { crate::v4::EARTH_MU_M3_S2 };
+        let body_name = body.name.clone();
+        let (r0, v0) = frames.transform_state(e.frame, body_id, e.frame_pos(), e.body.vel);
+        if !r0.is_finite() || !v0.is_finite() || r0.norm() <= 1e-6 {
+            return Err("trajectory: entity state is not finite".to_string());
+        }
+        let rmag = r0.norm();
+        let speed = v0.norm();
+        let altitude = rmag - radius;
+        let energy = 0.5 * v0.norm_sq() - mu / rmag;
+        let evec = (r0 * (v0.norm_sq() - mu / rmag) - v0 * r0.dot(v0)) / mu;
+        let ecc = evec.norm();
+        let a = if energy.abs() > 1e-18 { -mu / (2.0 * energy) } else { f64::INFINITY };
+        let period = if energy < 0.0 && a.is_finite() && a > 0.0 {
+            std::f64::consts::TAU * (a * a * a / mu).sqrt()
+        } else {
+            f64::INFINITY
+        };
+        let (apo_alt, peri_alt) = if ecc < 1.0 && a.is_finite() && a > 0.0 {
+            (Some(a * (1.0 + ecc) - radius), Some(a * (1.0 - ecc) - radius))
+        } else {
+            (None, None)
+        };
+        let now = self.world.coord_time;
+
+        // ---- History ----
+        let hist_secs = if history_seconds.is_finite() && history_seconds > 0.0 {
+            history_seconds.min(100_000.0)
+        } else {
+            600.0
+        };
+        let mut history: Vec<Value> = Vec::new();
+        let mut last_t: Option<f64> = None;
+        if let Some(samples) = self.world.trajectory_history.get(&entity) {
+            for smp in samples {
+                if smp.t < now - hist_secs - 1e-9 {
+                    continue;
+                }
+                let (pb, _) = frames.transform_state(frames.root, body_id, smp.pos_root, smp.vel_root);
+                if !pb.is_finite() {
+                    continue;
+                }
+                let trel = smp.t - now;
+                if let Some(lt) = last_t {
+                    if trel <= lt {
+                        continue;
+                    }
+                }
+                history.push(json!({
+                    "t_rel_s": trel,
+                    "position_eci_m": pb.to_array(),
+                }));
+                last_t = Some(trel);
+            }
+        }
+        // Ensure the instantaneous state terminates history at t_rel = 0.
+        if last_t.map(|lt| lt < -1e-9).unwrap_or(true) {
+            history.push(json!({"t_rel_s": 0.0, "position_eci_m": r0.to_array()}));
+        } else if let Some(last) = history.last_mut() {
+            last["t_rel_s"] = json!(0.0);
+            last["position_eci_m"] = json!(r0.to_array());
+        }
+        // Sparse sample cap to keep planet-view payloads bounded while preserving both ends.
+        if history.len() > 3000 {
+            let stride = (history.len() / 1500).max(1);
+            let mut sampled: Vec<Value> = history.iter().step_by(stride).cloned().collect();
+            if let Some(last) = history.last() {
+                if sampled.last().map(|v| v.get("t_rel_s") != last.get("t_rel_s")).unwrap_or(true) {
+                    sampled.push(last.clone());
+                }
+            }
+            history = sampled;
+        }
+
+        // ---- Two-body prediction (RK4) ----
+        let mut predicted: Vec<Value> = Vec::new();
+        predicted.push(json!({
+            "t_rel_s": 0.0,
+            "position_eci_m": r0.to_array(),
+            "velocity_eci_m_s": v0.to_array(),
+            "altitude_m": altitude,
+        }));
+        let radial_dot_v = r0.dot(v0);
+        let start_on_ground = altitude <= 1.0 && radial_dot_v <= 0.0;
+        if !start_on_ground {
+            let bound_orbit = ecc < 1.0 && a.is_finite() && a > 0.0 && peri_alt.unwrap_or(-1.0) > 0.0;
+            let target_t = if bound_orbit {
+                period.min(100_000.0)
+            } else if energy < 0.0 && a.is_finite() && a > 0.0 {
+                period.min(100_000.0)
+            } else {
+                60_000.0
+            };
+            let target_t = if target_t.is_finite() && target_t > 0.0 { target_t } else { 60_000.0 };
+            let dt_nom = if period.is_finite() && period > 0.0 {
+                (period / 2000.0).clamp(0.2, 20.0)
+            } else {
+                0.5
+            };
+            let accel = |r: Vec3| -> Vec3 {
+                let rm = r.norm();
+                if rm <= 1e-6 { Vec3::ZERO } else { r * (-mu / (rm * rm * rm)) }
+            };
+            let mut r = r0;
+            let mut v = v0;
+            let mut t = 0.0_f64;
+            let mut raw: Vec<(f64, Vec3, Vec3, f64)> = Vec::new();
+            let max_steps = 120_000usize;
+            for _ in 0..max_steps {
+                if t >= target_t {
+                    break;
+                }
+                let h = dt_nom.min(target_t - t).max(1e-4);
+                let k1r = v;
+                let k1v = accel(r);
+                let k2r = v + k1v * (h * 0.5);
+                let k2v = accel(r + k1r * (h * 0.5));
+                let k3r = v + k2v * (h * 0.5);
+                let k3v = accel(r + k2r * (h * 0.5));
+                let k4r = v + k3v * h;
+                let k4v = accel(r + k3r * h);
+                let r_new = r + (k1r + k2r * 2.0 + k3r * 2.0 + k4r) * (h / 6.0);
+                let v_new = v + (k1v + k2v * 2.0 + k3v * 2.0 + k4v) * (h / 6.0);
+                if !r_new.is_finite() || !v_new.is_finite() || r_new.norm() <= 1e-6 {
+                    break;
+                }
+                t += h;
+                r = r_new;
+                v = v_new;
+                let alt = r.norm() - radius;
+                raw.push((t, r, v, alt));
+                if alt <= 0.0 && r.dot(v) < 0.0 && (t > 0.5 || altitude > 1.0) {
+                    // Clamp final predicted point onto the surface along the radial.
+                    let rn = r.norm();
+                    if rn > 1e-6 {
+                        let r_surf = r * (radius / rn);
+                        if let Some(last) = raw.last_mut() {
+                            last.1 = r_surf;
+                            last.3 = 0.0;
+                        }
+                    }
+                    break;
+                }
+            }
+            if !raw.is_empty() {
+                let stride = (raw.len() / 240).max(1);
+                for (idx, (tt, rr, vv, alt)) in raw.iter().enumerate() {
+                    if idx % stride != 0 && idx + 1 != raw.len() {
+                        continue;
+                    }
+                    predicted.push(json!({
+                        "t_rel_s": tt,
+                        "position_eci_m": rr.to_array(),
+                        "velocity_eci_m_s": vv.to_array(),
+                        "altitude_m": alt,
+                    }));
+                }
+            }
+        }
+
+        Ok(json!({
+            "entity": entity,
+            "body": body_name,
+            "earth_radius_m": radius,
+            "mu_m3_s2": mu,
+            "frame": "eci",
+            "position_eci_m": r0.to_array(),
+            "velocity_eci_m_s": v0.to_array(),
+            "altitude_m": altitude,
+            "speed_m_s": speed,
+            "apoapsis_altitude_m": apo_alt,
+            "periapsis_altitude_m": peri_alt,
+            "eccentricity": ecc,
+            "semi_major_axis_m": if a.is_finite() { json!(a) } else { Value::Null },
+            "period_s": if period.is_finite() { json!(period) } else { Value::Null },
+            "history_sample_interval_s": self.world.trajectory_sample_interval_s,
+            "history": history,
+            "predicted": predicted,
+        }))
+    }
+
     pub fn craft_analysis(&self, entity: EntityId) -> Result<Value, String> {
         let e = self
             .world
@@ -1104,7 +1559,33 @@ impl Simulation {
         }
         let g0 = STANDARD_GRAVITY;
         let sea_pa = self.world.sea_level_pressure_pa();
-        let part_count = e.assembly.as_ref().map(|a| a.parts.len()).unwrap_or(1);
+        let parts_all: &[crate::builder::AssemblyPart] = if !e.craft_parts.is_empty() {
+            &e.craft_parts
+        } else {
+            match &e.assembly {
+                Some(a) => &a.parts,
+                None => &[],
+            }
+        };
+        let primary_uid = e
+            .primary_uid
+            .or_else(|| {
+                parts_all
+                    .iter()
+                    .find(|p| p.def == "ctrl_uncrewed")
+                    .or_else(|| parts_all.iter().find(|p| p.kind == "controller" || p.kind == "command"))
+                    .or_else(|| parts_all.iter().find(|p| p.parent_uid.is_none()))
+                    .map(|p| p.uid)
+            })
+            .unwrap_or(0);
+        let (assembly_id_map, assembly_groups_list) = assembly_groups(parts_all, primary_uid);
+        let part_count = if let Some((_, members)) = assembly_groups_list.iter().find(|(id, _)| *id == 0) {
+            members.len()
+        } else if let Some(a) = &e.assembly {
+            a.parts.len()
+        } else {
+            1
+        };
         let dry_mass = e
             .assembly
             .as_ref()
@@ -1126,16 +1607,60 @@ impl Simulation {
             }
         }
 
-        // Per-part mass / propellant budget.
+        // Per-part mass / propellant budget (v4 craft-local geometry + v3 legacy aliases).
         let mut parts_json: Vec<Value> = Vec::new();
+        let mut validation_warnings: Vec<Value> = Vec::new();
+        let mut com_local_m = [0.0_f64; 3];
+        let mut inertia_local = crate::math::Mat3::ZERO;
+        let mut assemblies_json: Vec<Value> = Vec::new();
         if let Some(asm) = &e.assembly {
+            // Primary assembly root (used for top-level com_local_m, which stays primary-only).
+            let root_pos_primary = asm
+                .parts
+                .iter()
+                .find(|p| p.uid == primary_uid)
+                .or_else(|| asm.parts.iter().find(|p| p.parent_uid.is_none()))
+                .or_else(|| asm.parts.iter().find(|p| p.kind == "controller"))
+                .map(|p| p.pos_local)
+                .unwrap_or(Vec3::ZERO);
+            // For multi-assembly craft, all parts are expressed in the full graph COM frame;
+            // convert using the primary root's position in that same frame, then craft_origin.
+            let full_root_pos_legacy = parts_all
+                .iter()
+                .find(|p| p.uid == primary_uid)
+                .or_else(|| parts_all.iter().find(|p| p.parent_uid.is_none()))
+                .map(|p| p.pos_local)
+                .unwrap_or(Vec3::ZERO);
+            let craft_origin = asm.craft_origin_legacy;
+            com_local_m = crate::v4::legacy_to_v4(-root_pos_primary + craft_origin).to_array();
+            inertia_local = crate::v4::inertia_legacy_to_v4(&asm.inertia);
+            let to_craft = |p_com_rel: Vec3| -> Vec3 {
+                crate::v4::legacy_to_v4(p_com_rel - full_root_pos_legacy + craft_origin)
+            };
             let mut children_by_parent: BTreeMap<u32, Vec<u32>> = BTreeMap::new();
-            for p in &asm.parts {
+            for p in parts_all {
                 if let Some(parent) = p.parent_uid {
                     children_by_parent.entry(parent).or_default().push(p.uid);
                 }
             }
-            for p in &asm.parts {
+            // U5 machine-readable node occupancy derived from the exact same connection endpoints
+            // as `connections`: parent's node (`parent_node`) and child's node (`attachment_node`).
+            let mut node_occ: BTreeMap<u32, (bool, bool)> = BTreeMap::new();
+            for p in parts_all {
+                if let Some(pu) = p.parent_uid {
+                    match p.attachment_node.as_deref() {
+                        Some("top") => node_occ.entry(p.uid).or_default().0 = true,
+                        Some("bottom") => node_occ.entry(p.uid).or_default().1 = true,
+                        _ => {}
+                    }
+                    match p.parent_node.as_deref() {
+                        Some("top") => node_occ.entry(pu).or_default().0 = true,
+                        Some("bottom") => node_occ.entry(pu).or_default().1 = true,
+                        _ => {}
+                    }
+                }
+            }
+            for p in parts_all {
                 let mut prop_mass = 0.0;
                 let mut prop_cap = 0.0;
                 for r in p.resources.values() {
@@ -1145,20 +1670,126 @@ impl Simulation {
                     }
                 }
                 let children = children_by_parent.get(&p.uid).cloned().unwrap_or_default();
-                parts_json.push(json!({
+                let (top_occ, bottom_occ) = node_occ.get(&p.uid).copied().unwrap_or((false, false));
+                let pos_craft = to_craft(p.pos_local);
+                let com_rel_craft = crate::v4::legacy_to_v4(p.pos_local);
+                let assembly_id = assembly_id_map.get(&p.uid).copied().unwrap_or(0);
+                let mut part_json = json!({
                     "uid": p.uid,
                     "def": p.def,
                     "name": p.name,
                     "category": p.category,
+                    "kind": p.kind,
+                    "mvp_visible": p.mvp_visible,
+                    "assembly_id": assembly_id,
                     "position_m": p.pos_local.to_array(),
+                    "com_relative_local_m": com_rel_craft.to_array(),
+                    "position_local_m": pos_craft.to_array(),
+                    "r_bottom_m": p.r_bottom_m,
+                    "r_top_m": p.r_top_m,
+                    "height_m": p.height_m,
+                    "color": p.color,
+                    "hp": p.hp,
+                    "max_hp": p.max_hp,
+                    "destroyed": p.destroyed,
+                    "alive": !p.destroyed && p.hp > 0.0,
                     "attach_parent": p.parent_uid,
                     "attach_node": p.parent_node,
                     "attach_self_node": p.attachment_node,
                     "attach_children": children,
+                    "node_occupancy": {
+                        "top": if top_occ { "occupied" } else { "free" },
+                        "bottom": if bottom_occ { "occupied" } else { "free" },
+                    },
+                    "geometry_locks": {
+                        "top": top_occ,
+                        "bottom": bottom_occ,
+                        "height": top_occ && bottom_occ,
+                    },
+                    "geometry_editability": {
+                        "r_top": true,
+                        "r_bottom": true,
+                        "extend_top": !top_occ,
+                        "extend_bottom": !bottom_occ,
+                        "height": !(top_occ && bottom_occ),
+                        "mean_diameter": true,
+                    },
                     "dry_mass_kg": p.dry_mass,
                     "propellant_mass_kg": prop_mass,
                     "propellant_capacity_kg": prop_cap,
                     "wet_mass_kg": p.dry_mass + prop_mass,
+                });
+                if let Some(g) = &p.engine_geometry {
+                    if let Some(obj) = part_json.as_object_mut() {
+                        obj.insert("engine_geometry".into(), serde_json::to_value(g).unwrap_or(Value::Null));
+                    }
+                }
+                parts_json.push(part_json);
+            }
+            // Non-blocking interface radius mismatch warnings on axial stack connections.
+            for p in parts_all {
+                let Some(pu) = p.parent_uid else { continue };
+                let Some(par) = parts_all.iter().find(|x| x.uid == pu) else { continue };
+                let p_node = p.parent_node.as_deref().unwrap_or("bottom");
+                let c_node = p.attachment_node.as_deref().unwrap_or("top");
+                let parent_r = match p_node {
+                    "bottom" => Some(par.r_bottom_m),
+                    "top" => Some(par.r_top_m),
+                    _ => None,
+                };
+                let child_r = match c_node {
+                    "bottom" => Some(p.r_bottom_m),
+                    "top" => Some(p.r_top_m),
+                    _ => None,
+                };
+                if let (Some(rp), Some(rc)) = (parent_r, child_r) {
+                    if rp > 0.0 && rc > 0.0 && (rp - rc).abs() > 0.02 {
+                        validation_warnings.push(json!({
+                            "code": "interface_radius_mismatch",
+                            "severity": "warning",
+                            "message": format!("连接面半径不同：uid {} {} {:.3} m / uid {} {} {:.3} m，相差 {:.3} m；请匹配两端半径或开启 auto_resize=true", par.uid, p_node, rp, p.uid, c_node, rc, (rp - rc).abs()),
+                            "parent_uid": par.uid,
+                            "child_uid": p.uid,
+                            "parent_node": p_node,
+                            "child_node": c_node,
+                            "parent_radius_m": rp,
+                            "child_radius_m": rc,
+                            "diff_m": (rp - rc).abs(),
+                        }));
+                    }
+                }
+            }
+            // v5 assemblies summary: each connected component with current wet mass and craft-local COM.
+            for (aid, members) in &assembly_groups_list {
+                let mut part_uids = members.clone();
+                part_uids.sort_unstable();
+                let mut mass = 0.0;
+                let mut dry = 0.0;
+                let mut weighted = Vec3::ZERO;
+                let mut has_controller = false;
+                for uid in &part_uids {
+                    if let Some(p) = parts_all.iter().find(|x| x.uid == *uid) {
+                        let pm = crate::builder::current_part_mass(p);
+                        mass += pm;
+                        dry += if p.destroyed { 0.0 } else { p.dry_mass };
+                        weighted += to_craft(p.pos_local) * pm;
+                        if p.def == "ctrl_uncrewed" || p.kind == "controller" || p.kind == "command" || p.category == "command" {
+                            has_controller = true;
+                        }
+                    }
+                }
+                let com = if mass > 0.0 { weighted / mass } else { Vec3::ZERO };
+                let primary = *aid == 0;
+                assemblies_json.push(json!({
+                    "id": aid,
+                    "part_uids": part_uids,
+                    "part_count": part_uids.len(),
+                    "primary": primary,
+                    "has_controller": has_controller,
+                    "controllable": primary && has_controller,
+                    "mass_kg": mass,
+                    "dry_mass_kg": dry,
+                    "com_local_m": com.to_array(),
                 }));
             }
         } else {
@@ -1177,6 +1808,17 @@ impl Simulation {
                 "propellant_mass_kg": prop_mass,
                 "propellant_capacity_kg": prop_cap,
                 "wet_mass_kg": e.body.dry_mass + prop_mass,
+            }));
+            assemblies_json.push(json!({
+                "id": 0,
+                "part_uids": [0],
+                "part_count": 1,
+                "primary": true,
+                "has_controller": true,
+                "controllable": true,
+                "mass_kg": e.body.mass,
+                "dry_mass_kg": e.body.dry_mass,
+                "com_local_m": [0.0, 0.0, 0.0],
             }));
         }
 
@@ -1389,7 +2031,16 @@ impl Simulation {
 
         Ok(json!({
             "entity": entity,
+            "coordinate_system": "craft_local",
+            "primary_uid": primary_uid,
+            "assemblies": assemblies_json,
             "part_count": part_count,
+            "total_mass_kg": e.body.mass,
+            "com_local_m": com_local_m,
+            "inertia_local_kg_m2": inertia_local.m,
+            "validation": {
+                "warnings": validation_warnings,
+            },
             "wet_mass_kg": wet_mass_kg,
             "dry_mass_kg": dry_mass,
             "propellant_kg": propellant_kg,
@@ -1408,10 +2059,122 @@ impl Simulation {
                 "surface_gravity_m_s2": self.world.environment_surface_gravity(e),
                 "sea_level_pressure_pa": sea_pa,
             },
+            "launch_site": {
+                "ground_altitude_m": 0.0,
+                "pad_top_altitude_m": 0.0,
+                "earth_radius_m": self
+                    .world
+                    .frames
+                    .central_body(e.frame)
+                    .and_then(|cid| self.world.frames.get(cid).ok().map(|n| n.radius))
+                    .unwrap_or(6_371_000.0),
+            },
         }))
     }
 
     pub fn audit_entries(&self) -> &[crate::command::AuditEntry] {
         &self.audit.entries
     }
+}
+
+/// v5: connected components of a part list (undirected parent links), with stable assembly ids:
+/// the component containing `primary_uid` is id 0; other components sorted by minimum part uid.
+fn assembly_groups(
+    parts: &[crate::builder::AssemblyPart],
+    primary_uid: u32,
+) -> (BTreeMap<u32, u32>, Vec<(u32, Vec<u32>)>) {
+    let mut adj: BTreeMap<u32, Vec<u32>> = BTreeMap::new();
+    for p in parts {
+        adj.entry(p.uid).or_default();
+    }
+    for p in parts {
+        if let Some(pu) = p.parent_uid {
+            if adj.contains_key(&pu) {
+                adj.entry(p.uid).or_default().push(pu);
+                adj.entry(pu).or_default().push(p.uid);
+            }
+        }
+    }
+    let mut visited: BTreeSet<u32> = BTreeSet::new();
+    let mut comps: Vec<Vec<u32>> = Vec::new();
+    for p in parts {
+        if visited.contains(&p.uid) { continue; }
+        let mut stack = vec![p.uid];
+        visited.insert(p.uid);
+        let mut members = Vec::new();
+        while let Some(cur) = stack.pop() {
+            members.push(cur);
+            if let Some(ns) = adj.get(&cur) {
+                for &n in ns {
+                    if visited.insert(n) {
+                        stack.push(n);
+                    }
+                }
+            }
+        }
+        members.sort_unstable();
+        comps.push(members);
+    }
+    let primary_comp: Vec<u32> = comps
+        .iter()
+        .find(|c| c.contains(&primary_uid))
+        .or_else(|| comps.first())
+        .cloned()
+        .unwrap_or_default();
+    let mut others: Vec<Vec<u32>> = comps
+        .into_iter()
+        .filter(|c| *c != primary_comp)
+        .collect();
+    others.sort_by_key(|c| c.first().copied().unwrap_or(u32::MAX));
+    let mut groups: Vec<Vec<u32>> = Vec::new();
+    if !primary_comp.is_empty() {
+        groups.push(primary_comp);
+    }
+    groups.extend(others);
+    let mut map = BTreeMap::new();
+    let mut out = Vec::new();
+    for (idx, members) in groups.into_iter().enumerate() {
+        let id = idx as u32;
+        for &uid in &members {
+            map.insert(uid, id);
+        }
+        out.push((id, members));
+    }
+    (map, out)
+}
+
+fn free_min_altitude_with_cfg(
+    frames: &crate::frames::FrameGraph,
+    cfg: Option<&GroundConfig>,
+    f: &crate::state::FreeAssemblyRuntime,
+) -> Option<f64> {
+    let cid = frames.central_body(f.frame)?;
+    let body = frames.get(cid).ok()?;
+    let r_surf = match cfg {
+        Some(c) if c.surface_radius > 0.0 => c.surface_radius,
+        _ => body.radius,
+    };
+    if r_surf <= 0.0 {
+        return None;
+    }
+    Some(free_min_altitude_at(f, f.position_frame_m, r_surf))
+}
+
+fn free_min_altitude_at(
+    f: &crate::state::FreeAssemblyRuntime,
+    p: Vec3,
+    surface_radius: f64,
+) -> f64 {
+    if f.collision_offsets_craft_m.is_empty() {
+        return p.norm() - surface_radius;
+    }
+    let mut min_alt = f64::INFINITY;
+    for off in &f.collision_offsets_craft_m {
+        let world_off = f.orientation_legacy.rotate_vec(crate::v4::v4_to_legacy(*off));
+        let d = (p + world_off).norm() - surface_radius;
+        if d < min_alt {
+            min_alt = d;
+        }
+    }
+    if min_alt.is_finite() { min_alt } else { p.norm() - surface_radius }
 }

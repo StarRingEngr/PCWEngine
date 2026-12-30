@@ -282,12 +282,19 @@ def build_gizmo(
     for i in range(half + 1):
         ph = -math.pi * 0.5 + math.pi * i / half
         front_pts.append(_add(c, _add(_mul(h, R * math.cos(ph)), _mul(WORLD_UP, R * math.sin(ph)))))
+    # v5: back half is the exact complement of the front half (-pi/2..+pi/2):
+    # +pi/2..+3pi/2, closing back at -pi/2 so the blue ring is a full 360° circle.
+    back_pts: List[Vec3] = []
+    for i in range(half + 1):
+        ph = math.pi * 0.5 + math.pi * i / half
+        back_pts.append(_add(c, _add(_mul(h, R * math.cos(ph)), _mul(WORLD_UP, R * math.sin(ph)))))
     g.blue = _project_polyline(front_pts, camera)
-    g.blue_back = _project_polyline(blue_pts[half:] + blue_pts[:1], camera)
+    g.blue_back = _project_polyline(back_pts, camera)
     g.blue_ok = len(g.blue) >= 4 or len(g.blue_back) >= 8
 
-    # ---- handles
-    oh_world = _add(c, _add(_mul(EAST, R * math.cos(math.radians(g.az_deg))), _mul(NORTH, R * math.sin(math.radians(g.az_deg)))))
+    # ---- handles (v5: orange handle uses the unified heading_world convention:
+    # az=0 -> north -Z, az=90 -> east +X; never EAST*cos+NORTH*sin)
+    oh_world = _add(c, _mul(g.heading, R))
     g.orange_handle = camera.project(oh_world)
     tp = _add(c, _add(_mul(h, R * math.cos(math.radians(g.el_deg))), _mul(WORLD_UP, R * math.sin(math.radians(g.el_deg)))))
     g.target_point = tp

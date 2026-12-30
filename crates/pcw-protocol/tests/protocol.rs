@@ -828,3 +828,36 @@ fn derived_clearance_respects_contact_radius_tag() {
     assert!(resp["result"]["altitude_m"].is_null());
     assert!(resp["result"]["clearance_m"].is_null());
 }
+
+
+#[test]
+fn v4_trajectory_query_json_contract_and_capabilities() {
+    let mut s = EngineSession::from_scenario_json(include_str!("../../../scenarios/rocket_first_flight.json")).unwrap();
+    let (hello, _) = parse_responses(&s.handle_line(&req(1, "human:pcw_ui", json!({
+        "op": "hello", "protocol_version": 1, "client": "v4-test"
+    }))));
+    assert_eq!(hello["ok"], true, "{hello}");
+    let caps = hello["result"]["capabilities"].as_array().unwrap();
+    for c in ["coords:craft_local_v4", "parts:mvp_v4", "damage:hp_explosion", "query:trajectory", "craft-serve:catalog/new/set_geometry"] {
+        assert!(caps.iter().any(|v| v == c), "missing capability {c}");
+    }
+    let (resp, _) = parse_responses(&s.handle_line(&req(2, "human:pcw_ui", json!({
+        "op": "query", "query": {"query": "trajectory", "entity": 1, "history_seconds": 30.0}
+    }))));
+    assert_eq!(resp["ok"], true, "{resp}");
+    let r = &resp["result"];
+    assert_eq!(r["frame"], "eci");
+    assert_eq!(r["body"], "Earth");
+    assert!(r["earth_radius_m"].as_f64().unwrap() > 6_300_000.0);
+    assert!(r["mu_m3_s2"].as_f64().unwrap() > 3.0e14);
+    assert_eq!(r["position_eci_m"].as_array().unwrap().len(), 3);
+    assert_eq!(r["velocity_eci_m_s"].as_array().unwrap().len(), 3);
+    assert!(r["history"].is_array());
+    assert!(r["predicted"].is_array());
+    assert!(r["history_sample_interval_s"].as_f64().unwrap() > 0.0);
+    // Default history_seconds is accepted when omitted.
+    let (resp2, _) = parse_responses(&s.handle_line(&req(3, "human:pcw_ui", json!({
+        "op": "query", "query": {"query": "trajectory", "entity": 1}
+    }))));
+    assert_eq!(resp2["ok"], true, "{resp2}");
+}

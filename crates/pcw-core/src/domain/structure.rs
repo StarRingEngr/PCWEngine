@@ -155,17 +155,27 @@ impl StructureModel {
             if asm.joints.is_empty() {
                 continue;
             }
-            let accel = match world.load_accel.get(&id) {
-                Some(a) => *a,
-                None => continue,
-            };
+            let accel = world.load_accel.get(&id).copied().unwrap_or(Vec3::ZERO);
             let a_mag = accel.norm() * self.cfg.joint_load_factor;
-            if a_mag <= 0.0 || !a_mag.is_finite() {
+            if a_mag < 0.0 || !a_mag.is_finite() {
                 continue;
             }
             let engine_uid = asm.parts.iter().find(|p| p.engine.is_some()).map(|p| p.uid);
+            let destroyed_uids: BTreeSet<u32> = asm
+                .parts
+                .iter()
+                .filter(|p| p.destroyed || (p.hp <= 0.0 && p.max_hp > 0.0))
+                .map(|p| p.uid)
+                .collect();
             let mut broken_idx: Vec<usize> = Vec::new();
             for (ji, j) in asm.joints.iter().enumerate() {
+                if destroyed_uids.contains(&j.a) || destroyed_uids.contains(&j.b) {
+                    broken_idx.push(ji);
+                    continue;
+                }
+                if a_mag <= 0.0 {
+                    continue;
+                }
                 let side = loaded_side(&asm, j, engine_uid);
                 let m_side: f64 = asm
                     .parts
@@ -190,10 +200,36 @@ impl StructureModel {
                 .map(|(_, j)| j.clone())
                 .collect();
 
-            // Split the original entity into connected components.
-            let comps = components(&asm.parts, &surviving);
+            // Split the original entity into connected components; components that consist only
+            // of destroyed (zero-mass) parts are not spawned as free debris.
+            let raw_comps = components(&asm.parts, &surviving);
+            let comp_mass = |c: &BTreeSet<u32>| -> f64 {
+                asm.parts
+                    .iter()
+                    .filter(|p| c.contains(&p.uid))
+                    .map(current_part_mass)
+                    .sum()
+            };
+            let comps: Vec<BTreeSet<u32>> = raw_comps
+                .into_iter()
+                .filter(|c| comp_mass(c) > 1e-9)
+                .collect();
+            if comps.is_empty() {
+                // Every part is destroyed (zero live mass): keep the wreck as inert debris
+                // with no velocity and zero-mass guard tag, never as a free-flying body.
+                if let Some(e) = world.state.get_mut(id) {
+                    if let Some(a) = e.assembly.as_mut() {
+                        a.joints = surviving;
+                    }
+                    e.body.vel = Vec3::ZERO;
+                    e.body.ang_vel = Vec3::ZERO;
+                    e.tags.insert("inert_debris".to_string(), "true".to_string());
+                }
+                self.state.joints_broken_total += broken_idx.len() as u64;
+                continue;
+            }
             if comps.len() <= 1 {
-                // Remove the joints anyway; it did not actually separate the vehicle.
+                // Remove the joints anyway; it did not actually separate live components.
                 if let Some(e) = world.state.get_mut(id) {
                     if let Some(a) = e.assembly.as_mut() {
                         a.joints = surviving;

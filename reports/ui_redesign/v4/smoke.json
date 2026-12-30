@@ -1,0 +1,103 @@
+{
+  "ok": true,
+  "steps": [
+    "home_loaded",
+    "design_loaded",
+    "flight_loaded",
+    "planet_view",
+    "home_return"
+  ],
+  "windows": [
+    {
+      "visible_windows": 1,
+      "windows": [
+        {
+          "type": "QQuickView",
+          "title": "PCWEngine · v4",
+          "width": 1440,
+          "height": 900
+        }
+      ],
+      "visible_top_level_widgets": 0,
+      "widgets": [],
+      "label": "home_loaded",
+      "page": "home"
+    },
+    {
+      "visible_windows": 1,
+      "windows": [
+        {
+          "type": "QQuickView",
+          "title": "PCWEngine · v4",
+          "width": 1440,
+          "height": 900
+        }
+      ],
+      "visible_top_level_widgets": 0,
+      "widgets": [],
+      "label": "design_loaded",
+      "page": "design"
+    },
+    {
+      "visible_windows": 1,
+      "windows": [
+        {
+          "type": "QQuickView",
+          "title": "PCWEngine · v4",
+          "width": 1440,
+          "height": 900
+        }
+      ],
+      "visible_top_level_widgets": 0,
+      "widgets": [],
+      "label": "flight_loaded",
+      "page": "flight"
+    },
+    {
+      "visible_windows": 1,
+      "windows": [
+        {
+          "type": "QQuickView",
+          "title": "PCWEngine · v4",
+          "width": 1440,
+          "height": 900
+        }
+      ],
+      "visible_top_level_widgets": 0,
+      "widgets": [],
+      "label": "planet_view",
+      "page": "flight"
+    },
+    {
+      "visible_windows": 1,
+      "windows": [
+        {
+          "type": "QQuickView",
+          "title": "PCWEngine · v4",
+          "width": 1440,
+          "height": 900
+        }
+      ],
+      "visible_top_level_widgets": 0,
+      "widgets": [],
+      "label": "home_return",
+      "page": "home"
+    }
+  ],
+  "design_service_ready": true,
+  "design_service_status": "核心编辑服务就绪 · craft-serve",
+  "design_parts": 3,
+  "saved_path": "C:\\Users\\Administrator\\AppData\\Roaming\\PCWEngine\\smoke_v4_craft.pcwcraft.json",
+  "flight_service_ready": true,
+  "flight_service_status": "Mock 飞行核心（非物理，仅测试/演示）",
+  "planet_mode": "planet",
+  "trajectory_ready": true,
+  "single_top_level_window": true,
+  "visible_window_counts": [
+    1,
+    1,
+    1,
+    1,
+    1
+  ]
+}

@@ -1,0 +1,66 @@
+{
+  "label": "mock_adapter_v5, real window",
+  "levels": {
+    "l0": "<50 m",
+    "l1": "<5000 m",
+    "l2": "<300000 m",
+    "l3": ">=300000 m"
+  },
+  "shots": [
+    {
+      "shot": "planet_l0",
+      "altitude_m": 10.0,
+      "lod": "l0"
+    },
+    {
+      "shot": "planet_l1",
+      "altitude_m": 2000.0,
+      "lod": "l1"
+    },
+    {
+      "shot": "planet_l2",
+      "altitude_m": 80000.0,
+      "lod": "l2"
+    },
+    {
+      "shot": "planet_l3",
+      "altitude_m": 400000.0,
+      "lod": "l3"
+    }
+  ],
+  "sequence": [
+    [
+      10.0,
+      "l0"
+    ],
+    [
+      12.0,
+      "l0"
+    ],
+    [
+      9.0,
+      "l0"
+    ],
+    [
+      2000.0,
+      "l1"
+    ],
+    [
+      2010.0,
+      "l1"
+    ],
+    [
+      80000.0,
+      "l2"
+    ],
+    [
+      400000.0,
+      "l3"
+    ],
+    [
+      390000.0,
+      "l3"
+    ]
+  ],
+  "shared_renderer": "pcw_ui/qml_v5/PlanetRenderer.qml used by both ship card and planet view"
+}

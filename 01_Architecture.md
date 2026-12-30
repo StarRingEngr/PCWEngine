@@ -84,3 +84,13 @@
   `tools/pcwformats/tests`（35）作为门禁；不引入新外部依赖（requirements.txt 不变）。
 - **兼容边界**：v3 新字段全部 serde default/可选，协议仍 `pcw/1`；旧场景与旧包可继续打开/运行，
   新 `serve` 能力字符串为增量发现项。UI 相关文件与文档不在核心层修改范围。
+
+---
+
+## v4 架构补充（MVP 原生数据链路与新增模块）
+- 新增 `crates/pcw-core/src/v4.rs`：唯一 v4 坐标转换（legacy `pcw_body_z_down` ↔ craft-local +X右/+Y上/+Z后）、四元数/惯量变换、圆台体积/斜高、控制舱/储罐/喷管质量-容量-发散效率公式、地球常数与 `EngineGeometryInfo`；`builder/derived/simulation/craft_edit/ground/flight_control/propulsion` 全部复用该模块，禁止各域自行交换坐标或重复几何公式。
+- 默认新建设计链路：`craft-serve catalog` → `new {"controller":"ctrl_uncrewed"}` → `add_part`/`set_geometry`/`set_property`（参数化圆台/喷管）→ `save_as` 产出 `pcw.craft/1` package（已是自带 scenario/单级 stage_plan 的自包含载具）→ `pcw-headless` 运行/验证；`fixtures/crafts/mvp_v4.pcwcraft.json` 由真实 craft-serve 生成，旧 `fixtures/crafts/new.pcwcraft.json` 继续回归。外部 JNO XML 仍仅导入桥接，不主导目录/几何/协议。
+- 运行/质检链路：`Builder resolve_v4_part` 在目录/分析/运行共享几何与质量真源；每步刷新质量/COM/惯量；`ground` 产生 HP/损伤/爆炸/残骸并写事件；`structure` 处理断关节与惰性全毁残骸；`orbit`/`ground` 跳过 inert/零质量实体；`Derived` 统一输出 craft-local 与 legacy 别名，`CraftAnalysis` 统一输出目录/MVP/告警/质量预算。
+- 轨迹查询由 `Simulation::trajectory_query`（两体轨道要素 + RK4 预测 + `world.record_trajectory_sample` 0.25 s 历史）实现，`Query::Trajectory` JSON 名 `trajectory`，协议仍 `pcw/1` 且为增量 capability。
+- 测试/报告：Rust `crates/pcw-core/tests/v4_engine.rs`（7 项覆盖公式/目录/craft-serve/COM+摆管/喷管/碰撞爆炸残骸/无自动干预/轨迹）、`v3_engine.rs`（12）、`v2_engine.rs`（11）、core 单元（18）、`pcw-protocol`（12）、`pcw-verify`（15）、`pcw-render-host`（2），Python `pytest`（36）；`tools/pcwformats/{schema.py,benchmark.py,mvp_v4_report.py}` 与 `fixtures/crafts/mvp_v4.pcwcraft.json`；所有实测报告在 `reports/core/`（`mvp_v4.{md,json}`、`benchmark.*`、`engine_nozzle.md`、`flight_control.md`、`ground_collision.md`、`craft_edit_service.md`、`verify_core_engine/`）。
+- 约束边界：核心只修改 `crates/**`、`tools/pcwformats/**`、`fixtures/**`、`scenarios/**`、根 `docs/*.md`（非 agent_docs）与 `reports/core/**`；不触碰 `pcw_ui/**`、`agent_docs/**`、`reports/ui_redesign/**`、`docs/UI_DESIGN.md`、原 JNO XML、`requirements.txt/README/HUMAN_TEST_GUIDE/根 reports/verification_report.*`。

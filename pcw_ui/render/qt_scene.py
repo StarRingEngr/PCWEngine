@@ -483,8 +483,13 @@ class QtSceneView(SceneView):
         title: str = "PCWEngine",
         layout: Optional[QObject] = None,
         qml_dir: Optional[Path | str] = None,
+        external_view: Any = None,
+        load_root: bool = True,
+        set_context: bool = True,
     ) -> None:
         self.app = app if app in APP_ROOTS else FLIGHT_APP
+        self._owns_view = external_view is None
+        self._external_view = external_view
         self.bridge = RenderBridge()
         self.camera = OrbitCamera(width=int(width), height=int(height))
         self.scene: Optional[SceneDescription] = None
@@ -501,44 +506,60 @@ class QtSceneView(SceneView):
         self._frame_times: Deque[float] = deque(maxlen=240)
         self._swapped_times: Deque[float] = deque(maxlen=240)
         self._metrics: Dict[str, float] = {}
+        # Keep the exact bound slot used for connect so disconnect() always matches it.
+        self._frame_slot = self._on_frame_swapped
+        self._frame_connected = False
 
-        self.view = QQuickView()
-        self.view.setResizeMode(QQuickView.SizeRootObjectToView)
-        self.view.setTitle(title)
-        self.view.resize(int(width), int(height))
-        self.view.setMinimumSize(QSize(960, 600))
-        try:
-            self.view.statusChanged.connect(self._on_status)
-        except Exception:
-            pass
-        try:
-            self.view.frameSwapped.connect(self._on_frame_swapped)
-        except Exception:
-            pass
+        if external_view is not None:
+            # v4 single-window host: reuse the host QQuickView without creating a window.
+            self.view = external_view
+            try:
+                self.view.frameSwapped.connect(self._frame_slot)
+                self._frame_connected = True
+            except Exception:
+                pass
+        else:
+            self.view = QQuickView()
+            self.view.setResizeMode(QQuickView.SizeRootObjectToView)
+            self.view.setTitle(title)
+            self.view.resize(int(width), int(height))
+            self.view.setMinimumSize(QSize(960, 600))
+            try:
+                self.view.statusChanged.connect(self._on_status)
+            except Exception:
+                pass
+            try:
+                self.view.frameSwapped.connect(self._frame_slot)
+                self._frame_connected = True
+            except Exception:
+                pass
 
         ctx = self.view.rootContext()
-        ctx.setContextProperty("bridge", self.bridge)
-        if backend is not None:
-            ctx.setContextProperty("backend", backend)
-        if layout is not None:
-            ctx.setContextProperty("layout", layout)
-        self._metrics = self._compute_metrics(width, height)
+        if set_context:
+            ctx.setContextProperty("bridge", self.bridge)
+            if backend is not None:
+                ctx.setContextProperty("backend", backend)
+            if layout is not None:
+                ctx.setContextProperty("layout", layout)
+        self._metrics = self._compute_metrics(max(1, int(self.view.width())), max(1, int(self.view.height())))
         self.camera.margins = {
             "insetLeft": self._metrics.get("insetLeft", 0.0),
             "insetRight": self._metrics.get("insetRight", 0.0),
             "insetTop": self._metrics.get("insetTop", 0.0),
             "insetBottom": self._metrics.get("insetBottom", 0.0),
         }
-        ctx.setContextProperty("metrics", self._metrics)
-        ctx.setContextProperty("assetBase", asset_factory.file_url(asset_factory.ASSET_DIR) + "/")
+        if set_context:
+            ctx.setContextProperty("metrics", self._metrics)
+            ctx.setContextProperty("assetBase", asset_factory.file_url(asset_factory.ASSET_DIR) + "/")
 
-        qdir = Path(qml_dir) if qml_dir is not None else APP_ROOTS[self.app][0]
-        root_file = APP_ROOTS[self.app][1]
-        url = QUrl.fromLocalFile(str((qdir / root_file).resolve()))
-        self.view.setSource(url)
-        if self.view.status() == QQuickView.Error:
-            errs = "; ".join(e.toString() for e in self.view.errors())
-            raise RuntimeError(f"QML load error ({url}): {errs}")
+        if load_root and external_view is None:
+            qdir = Path(qml_dir) if qml_dir is not None else APP_ROOTS[self.app][0]
+            root_file = APP_ROOTS[self.app][1]
+            url = QUrl.fromLocalFile(str((qdir / root_file).resolve()))
+            self.view.setSource(url)
+            if self.view.status() == QQuickView.Error:
+                errs = "; ".join(str(e.toString()) for e in self.view.errors())
+                raise RuntimeError(f"QML load error ({url}): {errs}")
 
     # ------------------------------------------------------------------ QML / window plumbing
     def _on_status(self, status: Any) -> None:
@@ -550,8 +571,16 @@ class QtSceneView(SceneView):
                 pass
 
     def _on_frame_swapped(self) -> None:
-        self._swapped_times.append(time.monotonic())
+        # A late frameSwapped delivered after page teardown/destruction must be a harmless no-op.
+        times = getattr(self, "_swapped_times", None)
+        if times is None:
+            return
+        times.append(time.monotonic())
         self._rendered_frames = getattr(self, "_rendered_frames", 0) + 1
+
+    @property
+    def frame_callback_connected(self) -> bool:
+        return bool(getattr(self, "_frame_connected", False))
 
     @property
     def rendered_frames(self) -> int:
@@ -698,14 +727,29 @@ class QtSceneView(SceneView):
         self.camera.locked_target = self._anchor
         self.camera.tgt_local_offset = self._anchor
 
-        prev = self.camera.info() if preserve_camera else None
+        keep = None
+        if preserve_camera and not self._craft_fixed:
+            c = self.camera
+            keep = {k: getattr(c, k) for k in (
+                "yaw", "pitch", "dist", "tgt_yaw", "tgt_pitch", "tgt_dist",
+                "focus_lift", "tgt_focus_lift", "tgt_local_offset", "tgt_pan_world",
+                "world_frozen_target", "cur_target", "follow", "ground_y",
+            )}
+            if isinstance(keep.get("tgt_local_offset"), list):
+                keep["tgt_local_offset"] = tuple(keep["tgt_local_offset"])
+            if isinstance(keep.get("tgt_pan_world"), list):
+                keep["tgt_pan_world"] = tuple(keep["tgt_pan_world"])
+            if isinstance(keep.get("world_frozen_target"), list):
+                keep["world_frozen_target"] = tuple(keep["world_frozen_target"])
+            if isinstance(keep.get("cur_target"), list):
+                keep["cur_target"] = tuple(keep["cur_target"])
         w, h = max(1, self.view.width()), max(1, self.view.height())
         self.camera.configure(scene, w, h, self.camera.margins, mode="locked" if self._craft_fixed else "free", anchor=self._anchor)
-        if prev is not None and not self._craft_fixed:
-            self.camera.tgt_yaw = float(prev["yaw_deg"])
-            self.camera.tgt_pitch = max(-5.0, min(84.0, float(prev["pitch_deg"])))
-            self.camera.tgt_dist = max(3.0, min(160.0, float(prev["distance_m"])))
-            self.camera.snap()
+        if keep is not None:
+            # v4.1 U4: an in-progress handle drag must not move the design camera at all
+            # (not even re-centering on a newly stretched vehicle bounds).
+            for k, v in keep.items():
+                setattr(self.camera, k, v)
         self.bridge.set_mode(not self._craft_fixed)
         self.bridge.set_craft_fixed(self._craft_fixed)
         self.bridge.set_scene(
@@ -952,14 +996,21 @@ class QtSceneView(SceneView):
         self.view.show()
 
     def close(self) -> None:
-        try:
-            self.view.close()
-        except Exception:
-            pass
-        try:
-            self.view.setSource(QUrl())
-        except Exception:
-            pass
+        if getattr(self, "_frame_connected", False):
+            try:
+                self.view.frameSwapped.disconnect(self._frame_slot)
+            except Exception:
+                pass
+            self._frame_connected = False
+        if self._owns_view:
+            try:
+                self.view.close()
+            except Exception:
+                pass
+            try:
+                self.view.setSource(QUrl())
+            except Exception:
+                pass
 
     def grab(self, path: Optional[str | Path] = None) -> Any:
         img = self.view.grabWindow()

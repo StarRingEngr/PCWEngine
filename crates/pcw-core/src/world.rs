@@ -80,6 +80,14 @@ impl AmbientModel {
     }
 }
 
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct TrajectorySample {
+    pub t: f64,
+    /// Root-frame inertial position/velocity (m, m/s).
+    pub pos_root: Vec3,
+    pub vel_root: Vec3,
+}
+
 pub struct World {
     pub state: StateStore,
     pub frames: FrameGraph,
@@ -96,6 +104,10 @@ pub struct World {
     pub rebase_threshold: f64,
     /// Shared ambient atmosphere model built from scenario domains/frames.
     pub ambient: AmbientModel,
+    /// v4 fixed-interval trajectory history per entity in root inertial coordinates.
+    pub trajectory_history: BTreeMap<EntityId, Vec<TrajectorySample>>,
+    /// Sampling interval for trajectory history (s).
+    pub trajectory_sample_interval_s: f64,
 }
 
 impl World {
@@ -113,6 +125,8 @@ impl World {
             load_accel: BTreeMap::new(),
             rebase_threshold,
             ambient: AmbientModel::default(),
+            trajectory_history: BTreeMap::new(),
+            trajectory_sample_interval_s: 0.25,
         }
     }
 
@@ -218,6 +232,34 @@ impl World {
         let id = e.id;
         self.state.insert(e);
         id
+    }
+
+    /// Append a fixed-interval root-inertial trajectory sample for every live entity.
+    pub fn record_trajectory_sample(&mut self) {
+        let ids: Vec<EntityId> = self.state.entities.keys().copied().collect();
+        let t = self.coord_time;
+        let interval = self.trajectory_sample_interval_s.max(1e-6);
+        for id in ids {
+            let Some(e) = self.state.get(id) else { continue };
+            let due = match self.trajectory_history.get(&id).and_then(|v| v.last()) {
+                Some(last) => t - last.t >= interval - 1e-9,
+                None => true,
+            };
+            if !due {
+                continue;
+            }
+            let (pos_root, vel_root) = self.frames.transform_state(e.frame, self.frames.root, e.frame_pos(), e.body.vel);
+            if !pos_root.is_finite() || !vel_root.is_finite() {
+                continue;
+            }
+            let hist = self.trajectory_history.entry(id).or_default();
+            hist.push(TrajectorySample { t, pos_root, vel_root });
+            let max_len = 24_000usize;
+            if hist.len() > max_len {
+                let drop_n = hist.len() - max_len;
+                hist.drain(0..drop_n);
+            }
+        }
     }
 
     /// Root-frame absolute position/velocity helpers.

@@ -1,0 +1,298 @@
+{
+  "label": "mock core controller (single root, both ends free) in real window",
+  "ring_hit_threshold_px": 12.0,
+  "rings": {
+    "top": {
+      "available": true,
+      "locked": false,
+      "sample_points": 97,
+      "segments": 96,
+      "azimuth_8_hits": [
+        {
+          "azimuth_deg": 0,
+          "sample_index": 0,
+          "screen": [
+            701.65,
+            334.71
+          ],
+          "polyline_distance_px": 0.0,
+          "entered_handle_mode": true,
+          "hit_kind": "top",
+          "drag_mode": "handle",
+          "outer_8px_still_hits": true,
+          "outer_20px_hit_kind": "",
+          "outer_20px_misses": true,
+          "outer_20px_hits_other_handle": false
+        },
+        {
+          "azimuth_deg": 45,
+          "sample_index": 12,
+          "screen": [
+            671.28,
+            337.4
+          ],
+          "polyline_distance_px": 0.0,
+          "entered_handle_mode": true,
+          "hit_kind": "top",
+          "drag_mode": "handle",
+          "outer_8px_still_hits": true,
+          "outer_20px_hit_kind": "",
+          "outer_20px_misses": true,
+          "outer_20px_hits_other_handle": false
+        },
+        {
+          "azimuth_deg": 90,
+          "sample_index": 24,
+          "screen": [
+            633.58,
+            336.63
+          ],
+          "polyline_distance_px": 0.0,
+          "entered_handle_mode": true,
+          "hit_kind": "top",
+          "drag_mode": "handle",
+          "outer_8px_still_hits": true,
+          "outer_20px_hit_kind": "",
+          "outer_20px_misses": true,
+          "outer_20px_hits_other_handle": false
+        },
+        {
+          "azimuth_deg": 135,
+          "sample_index": 36,
+          "screen": [
+            612.81,
+            332.93
+          ],
+          "polyline_distance_px": 0.0,
+          "entered_handle_mode": true,
+          "hit_kind": "top",
+          "drag_mode": "handle",
+          "outer_8px_still_hits": true,
+          "outer_20px_hit_kind": "",
+          "outer_20px_misses": true,
+          "outer_20px_hits_other_handle": false
+        },
+        {
+          "azimuth_deg": 180,
+          "sample_index": 48,
+          "screen": [
+            620.3,
+            328.73
+          ],
+          "polyline_distance_px": 0.0,
+          "entered_handle_mode": true,
+          "hit_kind": "top",
+          "drag_mode": "handle",
+          "outer_8px_still_hits": true,
+          "outer_20px_hit_kind": "",
+          "outer_20px_misses": true,
+          "outer_20px_hits_other_handle": false
+        },
+        {
+          "azimuth_deg": 225,
+          "sample_index": 60,
+          "screen": [
+            649.67,
+            326.38
+          ],
+          "polyline_distance_px": 0.0,
+          "entered_handle_mode": true,
+          "hit_kind": "top",
+          "drag_mode": "handle",
+          "outer_8px_still_hits": true,
+          "outer_20px_hit_kind": "height",
+          "outer_20px_misses": true,
+          "outer_20px_hits_other_handle": true
+        },
+        {
+          "azimuth_deg": 270,
+          "sample_index": 72,
+          "screen": [
+            684.47,
+            327.04
+          ],
+          "polyline_distance_px": 0.0,
+          "entered_handle_mode": true,
+          "hit_kind": "top",
+          "drag_mode": "handle",
+          "outer_8px_still_hits": true,
+          "outer_20px_hit_kind": "",
+          "outer_20px_misses": true,
+          "outer_20px_hits_other_handle": false
+        },
+        {
+          "azimuth_deg": 315,
+          "sample_index": 84,
+          "screen": [
+            706.24,
+            330.39
+          ],
+          "polyline_distance_px": 0.0,
+          "entered_handle_mode": true,
+          "hit_kind": "top",
+          "drag_mode": "handle",
+          "outer_8px_still_hits": true,
+          "outer_20px_hit_kind": "",
+          "outer_20px_misses": true,
+          "outer_20px_hits_other_handle": false
+        }
+      ],
+      "all_8_azimuths_hit": true,
+      "all_8px_outer_hit": true,
+      "all_20px_outer_miss": true
+    },
+    "bottom": {
+      "available": true,
+      "locked": false,
+      "sample_points": 97,
+      "segments": 96,
+      "azimuth_8_hits": [
+        {
+          "azimuth_deg": 0,
+          "sample_index": 0,
+          "screen": [
+            700.64,
+            472.96
+          ],
+          "polyline_distance_px": 0.0,
+          "entered_handle_mode": true,
+          "hit_kind": "bottom",
+          "drag_mode": "handle",
+          "outer_8px_still_hits": true,
+          "outer_20px_hit_kind": "",
+          "outer_20px_misses": true,
+          "outer_20px_hits_other_handle": false
+        },
+        {
+          "azimuth_deg": 45,
+          "sample_index": 12,
+          "screen": [
+            671.0,
+            478.41
+          ],
+          "polyline_distance_px": 0.0,
+          "entered_handle_mode": true,
+          "hit_kind": "bottom",
+          "drag_mode": "handle",
+          "outer_8px_still_hits": true,
+          "outer_20px_hit_kind": "",
+          "outer_20px_misses": true,
+          "outer_20px_hits_other_handle": false
+        },
+        {
+          "azimuth_deg": 90,
+          "sample_index": 24,
+          "screen": [
+            634.23,
+            476.84
+          ],
+          "polyline_distance_px": 0.0,
+          "entered_handle_mode": true,
+          "hit_kind": "bottom",
+          "drag_mode": "handle",
+          "outer_8px_still_hits": true,
+          "outer_20px_hit_kind": "",
+          "outer_20px_misses": true,
+          "outer_20px_hits_other_handle": false
+        },
+        {
+          "azimuth_deg": 135,
+          "sample_index": 36,
+          "screen": [
+            613.94,
+            469.34
+          ],
+          "polyline_distance_px": 0.0,
+          "entered_handle_mode": true,
+          "hit_kind": "bottom",
+          "drag_mode": "handle",
+          "outer_8px_still_hits": true,
+          "outer_20px_hit_kind": "",
+          "outer_20px_misses": true,
+          "outer_20px_hits_other_handle": false
+        },
+        {
+          "azimuth_deg": 180,
+          "sample_index": 48,
+          "screen": [
+            621.22,
+            460.79
+          ],
+          "polyline_distance_px": 0.0,
+          "entered_handle_mode": true,
+          "hit_kind": "bottom",
+          "drag_mode": "handle",
+          "outer_8px_still_hits": true,
+          "outer_20px_hit_kind": "",
+          "outer_20px_misses": true,
+          "outer_20px_hits_other_handle": false
+        },
+        {
+          "azimuth_deg": 225,
+          "sample_index": 60,
+          "screen": [
+            649.91,
+            456.01
+          ],
+          "polyline_distance_px": 0.0,
+          "entered_handle_mode": true,
+          "hit_kind": "bottom",
+          "drag_mode": "handle",
+          "outer_8px_still_hits": true,
+          "outer_20px_hit_kind": "",
+          "outer_20px_misses": true,
+          "outer_20px_hits_other_handle": false
+        },
+        {
+          "azimuth_deg": 270,
+          "sample_index": 72,
+          "screen": [
+            683.91,
+            457.35
+          ],
+          "polyline_distance_px": 0.0,
+          "entered_handle_mode": true,
+          "hit_kind": "bottom",
+          "drag_mode": "handle",
+          "outer_8px_still_hits": true,
+          "outer_20px_hit_kind": "",
+          "outer_20px_misses": true,
+          "outer_20px_hits_other_handle": false
+        },
+        {
+          "azimuth_deg": 315,
+          "sample_index": 84,
+          "screen": [
+            705.15,
+            464.17
+          ],
+          "polyline_distance_px": 0.0,
+          "entered_handle_mode": true,
+          "hit_kind": "bottom",
+          "drag_mode": "handle",
+          "outer_8px_still_hits": true,
+          "outer_20px_hit_kind": "",
+          "outer_20px_misses": true,
+          "outer_20px_hits_other_handle": false
+        }
+      ],
+      "all_8_azimuths_hit": true,
+      "all_8px_outer_hit": true,
+      "all_20px_outer_miss": true
+    }
+  },
+  "hover_45deg": {
+    "hover_active": true,
+    "hover_kind": "bottom",
+    "hover_point": [
+      671.0,
+      478.41
+    ],
+    "ring_point_screen": [
+      671.0,
+      478.41
+    ],
+    "cursor_near_ring": true
+  },
+  "screenshot_hover_highlighted": true
+}

@@ -69,3 +69,23 @@
 - **惯量**：`Assembly.inertia` 为各件自身箱体惯量（`own_inertia`）加质心平移项
   `add_point_mass(m, d)` 的完整 3×3 张量，随燃料消耗/质量变化重算；rigid 地面求解直接使用完整 `I⁻¹`。
 - 原生格式仍以 `pcw.craft/1` 为唯一第一方格式；JNO 仅临时桥接，不参与上述模型长期演化。
+
+---
+
+## v4 原生参数化零件与质量模型（MVP 三件套）
+
+### 1. 参数化零件定义（`PartCatalog` / `mvp_visible=true`）
+- `ctrl_uncrewed`（controller/command，圆台）：默认 `r_bottom=r_top=1.0 m, height=2.9 m`，范围 `r:0.15..5, h:0.30..20`，`editable_geometry=true`；默认干重 `522.446685 kg`，`max_hp=600`，`color=#8a9099`。壁厚 2 mm、端盖 3 mm、加强系数 1.10、航电 45 kg 的薄壁钢壳近似；`fill` 不适用；质心按圆台壳+端盖体积分布解析。
+- `tank_steel_kerolox`（tank）：默认 `r_bottom=r_top=1.0 m, height=3.5 m`，范围 `r:0.20..5, h:0.40..20`，`editable_geometry=true`；默认干重 `678.191314 kg`，容量 `11080.979169 kg`，`max_hp=900`，`color=#c7d0da`。钢密度 7850 kg/m³、许用应力 120 MPa、设计内压 0.30 MPa、最小壁厚 2.5 mm、端盖 1.5t、附件系数 1.10、煤油+液氧密度 1015 kg/m³；`fill` 默认 1.0，可 0..1。
+- `engine_kerolox_liquid`（engine）：固定基座 `base_height_m=0.75 m` + 可摆动喷管钟形；默认 `nozzle_length_m=0.78 m`，范围 0.30..2.0（步长 0.01）；默认干重 460 kg（基座 280 kg + 喷管 180 kg @ L=0.78/r_exit=0.55），`max_hp=700`，`color=#4b5563`；`editable_geometry=false`，但 `property_schema` 可编辑 `max_gimbal_deg`（默认 8，0..15，步长 0.5）、`nozzle_length_m`、`gimbal_rate_deg_s`（18，0..60）、`min_throttle`（0.05，0..0.8）；只读 `nozzle_exit_radius_m=0.55, vacuum_thrust_n=200000, vacuum_isp_s=330, base_height_m=0.75, pivot_offset_m=0.75, height_m=1.53, dry_mass_kg=460`。
+- 默认 `EngineSpec`：`Kerolox-L`，`thrust_vac=200 kN`，`isp_vac=330 s`，propellant `kerolox`，面积比 `(0.55/0.12)^2=21.006944`，腔压 3.0 MPa，喷管长度 0.78 m，设计高度 3000 m，γ=1.2，min_throttle=0.05，响应 0.10 s，gimbal max 8°/rate 18°/s/响应 0.08 s，joint break_force 700 kN。
+- 默认三件套 v4 craft-local 位置：控制器 `[0,0,0]`，储罐 `[0,-3.2,0]`，发动机 `[0,-5.715,0]`（height 1.53 时）；默认单级 `stages/stage_plan`：stage0 `ignite_engines` engine uid2，名称“第一级”，label“点火 主发动机”；connections kind stack。
+- 旧目录（`capsule_mk1/mk2, crew_member, probe_core, fuel_tank_*, engine_chem_*, engine_electric/ntp/zpinch/ffre, parachute_canister, decoupler, battery, truss`）保留可加载/模拟，但 `mvp_visible=false`，不出现在新建设计目录；原 JNO XML 仅导入桥接。
+
+### 2. 公式、质量预算与实时 COM/惯量
+- 圆台几何：`V = (π h / 3)(r_b² + r_b r_t + r_t²)`，斜高 `s = sqrt(h² + (r_t-r_b)²)`；壳体积/端盖按薄壁近似；质量随几何变化，容量 `= propellant_volume × density`（按半径/高度受限内体积）；干重、容量、高度、枢轴/喷口、`eta_div`、有效推力/Isp 由 `builder::resolve_v4_part` 从几何解析，目录/`CraftAnalysis`/运行同一真源。
+- 喷管长度物理：喷管钟质量随 `nozzle_length_m` 变化（默认基准 L=0.78 m 对应 180 kg，按线性/几何标度）；推力方向发散效率 `eta_div(L)`（当前默认 L=0.78 m 时 `0.937870694`），有效真空 Isp/推力与质量同时受 L 影响；L 同时决定外观 `height_m = base_height + nozzle_length`、枢轴 `pivot_offset=base_height`、喷口 `exit = pivot + L`（沿 -Y 局部）与 `Derived.engines[].nozzle_exit_local_m/thrust_dir_local/exhaust_dir_local`。
+- 每物理步 `build`/`refresh_mass_properties` 按剩余干重 + 各储罐实时推进剂重算 `total_mass/com_local/inertia`（含各件圆台/箱体自身惯量与平移项），`Derived.com_local_m` 与 `CraftAnalysis.com_local_m` 使用同一瞬时 COM；燃烧/爆炸/断裂后自动更新。
+- 推进剂/结构/连接：半径不匹配允许连接并产生 `validation.warnings[].code="interface_radius_mismatch"`，不阻断；连接节点界面半径记录在 `interface_radius_m`。
+- 默认质量预算（真实 `craft-serve` 分析实测）：dry 1660.637999 kg，容量/满载 wet 11080.979169/12741.617168 kg；海平面真空推力 187574.138874 N / 海平面推力 91281.771498 N；Isp 309.497329 s（真空）/150.614923 s（海平面）；Δv_vac 6184.602586 m/s；海平面 TWR 0.730531；COM `[0,-3.15958681,0]` m；惯量对角 `[23817.5258,6237.6848,23817.5258] kg·m²`。
+- 质量/几何假设与限制：薄壁钢壳 + 简化端盖/附件系数为游戏级参数化近似，不是 FEA/真实储箱优化；喷管长度质量标度与发散效率为工程近似；反作用轮不耗推进剂、力矩上限 (600,600,300) N·m；默认满载海平面 TWR<1 是物理喷管出口压力损失结果，不改推力/常数，UI 默认试飞需降低 fill（约 ≤0.69）或选择地面发动机。

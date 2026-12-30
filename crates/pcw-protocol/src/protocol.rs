@@ -230,6 +230,10 @@ impl EngineSession {
                 "ground:rigid_body", "derived:gimbal_geometry",
                 "data:attachment_nodes", "data:craft_connections",
                 "service:craft-serve",
+                "coords:craft_local_v4", "parts:mvp_v4", "damage:hp_explosion",
+                "query:trajectory", "craft-serve:catalog/new/set_geometry",
+                "parts:multi_assembly_v5", "craft-serve:detach_part/auto_resize",
+                "data:node_occupancy", "data:launch_site", "data:controls_throttle",
                 "batch"
             ],
         }))

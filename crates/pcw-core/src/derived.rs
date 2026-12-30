@@ -125,27 +125,47 @@ pub fn derived_for(world: &World, id: EntityId) -> Result<Value, String> {
     let engine_active = world.diag.engine_active.get(&id).copied().unwrap_or(false);
     let ambient_pressure_pa = world.ambient_pressure(e);
 
+    // v4 craft-local origin = root controller geometric center (legacy internal constant offset).
+    let root_pos_legacy = e
+        .assembly
+        .as_ref()
+        .and_then(|a| a.parts.iter().find(|p| p.parent_uid.is_none()).or_else(|| {
+            a.parts.iter().find(|p| p.kind == "controller" || (p.category == "command" && p.name != "Crew Member"))
+        }))
+        .map(|p| p.pos_local)
+        .unwrap_or(Vec3::ZERO);
+
+    let craft_origin = e
+        .assembly
+        .as_ref()
+        .map(|a| a.craft_origin_legacy)
+        .unwrap_or(Vec3::ZERO);
+    let com_local_m = crate::v4::legacy_to_v4(-root_pos_legacy + craft_origin);
+
     // Per-engine derived diagnostics (runtime values written by the propulsion step).
     let mut engines_json: Vec<Value> = Vec::new();
-    let mut engine_list: Vec<(u32, Option<crate::domain::propulsion::EngineSpec>, Vec3, f64)> = Vec::new();
+    let mut engine_list: Vec<(u32, Option<crate::domain::propulsion::EngineSpec>, Vec3, f64, Option<crate::v4::EngineGeometryInfo>)> = Vec::new();
     if let Some(asm) = &e.assembly {
         for pe in &asm.parts {
             if let Some(spec) = &pe.engine {
-                // Engine part center is the gimbal pivot (v2 physical convention); the nozzle
-                // exit sits half a part length along +Z from that pivot.
-                engine_list.push((pe.uid, Some(spec.clone()), pe.pos_local, pe.size.z.max(0.0) * 0.5));
+                let pivot = if pe.engine_geometry.is_some() {
+                    pe.pos_local + pe.engine_pivot_offset
+                } else {
+                    pe.pos_local
+                };
+                let half_z = pe
+                    .engine_geometry
+                    .as_ref()
+                    .map(|g| g.nozzle_length_m)
+                    .unwrap_or(pe.size.z.max(0.0) * 0.5);
+                engine_list.push((pe.uid, Some(spec.clone()), pivot, half_z, pe.engine_geometry.clone()));
             }
         }
     }
     if engine_list.is_empty() {
-        engine_list.push((
-            0,
-            e.engine.clone(),
-            e.engine_mount,
-            0.0,
-        ));
+        engine_list.push((0, e.engine.clone(), e.engine_mount, 0.0, None));
     }
-    for (uid, spec, pivot_local, half_z) in &engine_list {
+    for (uid, spec, pivot_local, half_z, eng_geom) in &engine_list {
         let rt = e.engine_states.get(uid);
         let g0 = crate::domain::propulsion::STANDARD_GRAVITY;
         let (active, throttle, thrust, mdot, pc, pe, ve, gp, gy, gs) = match rt {
@@ -207,7 +227,7 @@ pub fn derived_for(world: &World, id: EntityId) -> Result<Value, String> {
         // producing thrust (unignited / cutoff), matching UI rest-pose expectations.
         let geometry_gimbal = active && thrust > 0.0;
         let (geom_p, geom_y) = if geometry_gimbal { (gp, gy) } else { (0.0, 0.0) };
-        let (thrust_dir_body, exhaust_dir_body, nozzle_exit_local_m) = match spec {
+        let (thrust_dir_body, exhaust_dir_body, nozzle_exit_legacy) = match spec {
             Some(s) => {
                 let d = crate::domain::propulsion::gimbal_dir(
                     s,
@@ -237,6 +257,11 @@ pub fn derived_for(world: &World, id: EntityId) -> Result<Value, String> {
                 (d, d * -1.0, exit)
             }
         };
+        let pivot_v4 = // v4 craft-local (same frame as CraftAnalysis.parts[].position_local_m)
+            crate::v4::legacy_to_v4(*pivot_local - root_pos_legacy + craft_origin);
+        let exit_v4 = crate::v4::legacy_to_v4(nozzle_exit_legacy - root_pos_legacy + craft_origin);
+        let thrust_v4 = crate::v4::legacy_to_v4(thrust_dir_body);
+        let exhaust_v4 = thrust_v4 * -1.0;
         engines_json.push(json!({
             "uid": uid,
             "active": active,
@@ -254,10 +279,18 @@ pub fn derived_for(world: &World, id: EntityId) -> Result<Value, String> {
             "gimbal_pitch_deg": gp,
             "gimbal_yaw_deg": gy,
             "gimbal_saturated": gs,
-            "gimbal_pivot_local_m": pivot_local.to_array(),
-            "nozzle_exit_local_m": nozzle_exit_local_m.to_array(),
+            // v4 craft-local (+X right/east, +Y up/nose, +Z back/south, root controller origin)
+            "gimbal_pivot_local_m": pivot_v4.to_array(),
+            "nozzle_exit_local_m": exit_v4.to_array(),
+            "thrust_dir_local": thrust_v4.to_array(),
+            "exhaust_dir_local": exhaust_v4.to_array(),
+            // legacy internal body aliases (for v3 consumers; new UI must read *_local above)
+            "gimbal_pivot_legacy_m": pivot_local.to_array(),
+            "nozzle_exit_legacy_m": nozzle_exit_legacy.to_array(),
             "exhaust_dir_body": exhaust_dir_body.to_array(),
             "thrust_dir_body": thrust_dir_body.to_array(),
+            "nozzle_length_m": eng_geom.as_ref().map(|g| g.nozzle_length_m).unwrap_or(*half_z * 2.0),
+            "divergence_efficiency": eng_geom.as_ref().map(|g| g.divergence_efficiency),
         }));
     }
 
@@ -289,6 +322,8 @@ pub fn derived_for(world: &World, id: EntityId) -> Result<Value, String> {
                 "gimbal_yaw_deg": fc.gimbal_yaw_deg,
                 "gimbal_saturated": fc.gimbal_saturated,
                 "rcs_saturated": fc.rcs_saturated,
+                "rcs_torque_body_nm": fc.rcs_torque_nm.to_array(),
+                "tvc_torque_body_nm": fc.tvc_torque_nm.to_array(),
             }),
         ),
         None => (Value::Null, Value::Null, Value::Null),
@@ -298,16 +333,124 @@ pub fn derived_for(world: &World, id: EntityId) -> Result<Value, String> {
     } else {
         0.0
     };
+    let parts_json: Vec<Value> = e
+        .assembly
+        .as_ref()
+        .map(|a| {
+            a.parts
+                .iter()
+                .map(|p| {
+                    json!({
+                        "uid": p.uid,
+                        "def": p.def,
+                        "hp": p.hp,
+                        "max_hp": p.max_hp,
+                        "destroyed": p.destroyed,
+                        "alive": !p.destroyed && p.hp > 0.0,
+                    })
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    let has_controller_model = e
+        .assembly
+        .as_ref()
+        .map(|a| a.parts.iter().any(|p| p.kind == "controller" || (p.category == "command" && !p.def.contains("crew"))))
+        .unwrap_or(false);
+    let controller_alive = e
+        .assembly
+        .as_ref()
+        .map(|a| {
+            a.parts.iter().any(|p| {
+                (p.kind == "controller" || (p.category == "command" && !p.def.contains("crew")))
+                    && !p.destroyed
+                    && p.hp > 0.0
+            })
+        })
+        .unwrap_or(false);
+    let is_v4_mvp_entity = e
+        .assembly
+        .as_ref()
+        .map(|a| a.parts.iter().any(|p| p.mvp_visible))
+        .unwrap_or(false);
+    let control_authority = if is_v4_mvp_entity {
+        controller_alive
+    } else if has_controller_model {
+        controller_alive
+    } else {
+        true
+    };
+    let q_v4 = crate::domain::flight_control::quat_body_to_enu(world, e);
+    let q_att_v4 = crate::v4::attitude_legacy_to_v4(q_v4);
+    // v5 unified assemblies[]: primary entry first (same world-frame conventions as Delivered
+    // fields), then each lightweight free assembly.
+    let primary_part_uids: Vec<u32> = if !e.craft_parts.is_empty() {
+        let mut uids: Vec<u32> = e
+            .craft_assembly_ids
+            .iter()
+            .filter(|(_, aid)| **aid == 0)
+            .map(|(uid, _)| *uid)
+            .collect();
+        if uids.is_empty() {
+            uids = e.craft_parts.iter().filter(|p| p.parent_uid.is_none()).map(|p| p.uid).collect();
+        }
+        uids.sort_unstable();
+        uids
+    } else {
+        let mut uids: Vec<u32> = e
+            .assembly
+            .as_ref()
+            .map(|a| a.parts.iter().map(|p| p.uid).collect())
+            .unwrap_or_default();
+        uids.sort_unstable();
+        uids
+    };
+    let mut assemblies_json: Vec<Value> = vec![json!({
+        "id": 0,
+        "primary": true,
+        "alive": e.alive,
+        "part_uids": primary_part_uids,
+        "mass_kg": e.body.mass,
+        "position_frame_m": p.to_array(),
+        "velocity_frame_m_s": v.to_array(),
+        "attitude": [q_att_v4.w, q_att_v4.x, q_att_v4.y, q_att_v4.z],
+        "min_altitude_m": clearance_m.or(altitude),
+    })];
+    for f in &e.free_assemblies {
+        let min_alt = free_assembly_min_altitude(world, f);
+        assemblies_json.push(json!({
+            "id": f.id,
+            "primary": false,
+            "alive": f.alive,
+            "part_uids": f.part_uids,
+            "mass_kg": f.mass_kg,
+            "position_frame_m": f.position_frame_m.to_array(),
+            "velocity_frame_m_s": f.velocity_frame_m_s.to_array(),
+            "attitude": [f.attitude.w, f.attitude.x, f.attitude.y, f.attitude.z],
+            "min_altitude_m": min_alt,
+            "on_ground": f.on_ground,
+        }));
+    }
+    let launch_site = world
+        .frames
+        .central_body(e.frame)
+        .and_then(|cid| world.frames.get(cid).ok().map(|n| n.radius))
+        .unwrap_or(6_371_000.0);
     Ok(json!({
         "entity": id,
         "name": e.name,
         "frame": e.frame,
         "frame_name": frame_name,
         "central_body": central_name,
+        "coordinate_system": "craft_local",
+        // position_frame_m is the instantaneous COM position in the world/scene frame.
         "position_frame_m": p.to_array(),
         "position_root_m": pr.to_array(),
         "velocity_frame_m_s": v.to_array(),
         "velocity_root_m_s": pv.to_array(),
+        "com_local_m": com_local_m.to_array(),
+        "attitude": [q_att_v4.w, q_att_v4.x, q_att_v4.y, q_att_v4.z],
+        "attitude_legacy_body_to_enu": [q_v4.w, q_v4.x, q_v4.y, q_v4.z],
         "speed_m_s": speed,
         "speed_over_c": speed / crate::physics::C,
         "mass_kg": e.body.mass,
@@ -318,7 +461,8 @@ pub fn derived_for(world: &World, id: EntityId) -> Result<Value, String> {
         "landed": e.landed,
         "crashed": e.tag_bool("crashed", false),
         "structure_failed": e.tag_bool("structure_failed", false),
-        "control_authority": !e.tag_bool("crashed", false) && !e.tag_bool("structure_failed", false),
+        "control_authority": control_authority,
+        "parts": parts_json,
         "ground_contact": world.diag.ground_contact_count.get(&id).copied().unwrap_or(0) > 0
             || e.tag_bool("in_ground_contact", false),
         "ground_contact_count": world.diag.ground_contact_count.get(&id).copied().unwrap_or(0),
@@ -344,6 +488,38 @@ pub fn derived_for(world: &World, id: EntityId) -> Result<Value, String> {
         "orbital_elements": elements,
         "resources": e.resources,
         "control": e.control,
+        "controls": {
+            "throttle": e.control.throttle,
+            "pitch": e.control.pitch,
+            "yaw": e.control.yaw,
+            "roll": e.control.roll,
+        },
+        "assemblies": assemblies_json,
+        "launch_site": {
+            "ground_altitude_m": 0.0,
+            "pad_top_altitude_m": 0.0,
+            "earth_radius_m": launch_site,
+        },
         "tags": e.tags,
     }))
+}
+
+/// v5 helper: lowest part-geometry point altitude of a free assembly above its central body's
+/// ground sphere (surface_radius override handled by caller when available).
+pub fn free_assembly_min_altitude(world: &World, f: &crate::state::FreeAssemblyRuntime) -> Option<f64> {
+    let cid = world.frames.central_body(f.frame)?;
+    let body = world.frames.get(cid).ok()?;
+    let radius = body.radius;
+    if radius <= 0.0 || f.collision_offsets_craft_m.is_empty() {
+        return None;
+    }
+    let p = f.position_frame_m;
+    let mut min_alt = f64::INFINITY;
+    for off in &f.collision_offsets_craft_m {
+        let off_legacy = crate::v4::v4_to_legacy(*off);
+        let world_off = f.orientation_legacy.rotate_vec(off_legacy);
+        let d = (p + world_off).norm() - radius;
+        if d < min_alt { min_alt = d; }
+    }
+    if min_alt.is_finite() { Some(min_alt) } else { None }
 }

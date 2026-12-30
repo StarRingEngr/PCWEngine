@@ -1,0 +1,106 @@
+{
+  "label": "mock_adapter_v5 (MockCraftServeClient responses)",
+  "auto_on": {
+    "request": {
+      "r_top_m": 0.94,
+      "auto_resize": true
+    },
+    "neighbour_uid": 0,
+    "neighbour_r_bottom_m": 0.94,
+    "warnings": []
+  },
+  "auto_off": {
+    "request": {
+      "r_top_m": 0.9,
+      "auto_resize": false
+    },
+    "self_r_top_m": 0.9,
+    "neighbour_r_bottom_m": 0.94,
+    "warnings": [
+      {
+        "code": "interface_radius_mismatch",
+        "uid": 1,
+        "end": "top",
+        "neighbour_uid": 0,
+        "delta_m": 0.04,
+        "message": "零件 1 top 与相邻零件 0 半径不同（差 +0.040 m）"
+      }
+    ],
+    "warning_details": [
+      {
+        "parent_uid": 0,
+        "parent_end": "bottom",
+        "child_uid": 1,
+        "child_end": "top",
+        "parent_radius_m": 0.94,
+        "child_radius_m": 0.9,
+        "delta_m": 0.04
+      }
+    ]
+  },
+  "out_of_range": {
+    "request": {
+      "r_bottom_m": 1.5,
+      "auto_resize": true
+    },
+    "error_code": "auto_resize_out_of_range",
+    "revision_unchanged": true
+  },
+  "radius_clamp_trace": [
+    {
+      "raw_radial_m": 1.0,
+      "preview_r_bottom_m": 1.0,
+      "camera_unchanged": true,
+      "marker": [
+        723.64,
+        514.24
+      ]
+    },
+    {
+      "raw_radial_m": 0.7,
+      "preview_r_bottom_m": 0.7,
+      "camera_unchanged": true,
+      "marker": [
+        704.05,
+        510.82
+      ]
+    },
+    {
+      "raw_radial_m": 0.3,
+      "preview_r_bottom_m": 0.3,
+      "camera_unchanged": true,
+      "marker": [
+        678.6,
+        506.38
+      ]
+    },
+    {
+      "raw_radial_m": 0.05,
+      "preview_r_bottom_m": 0.15,
+      "camera_unchanged": true,
+      "marker": [
+        669.25,
+        504.74
+      ]
+    },
+    {
+      "raw_radial_m": 0.0,
+      "preview_r_bottom_m": 0.15,
+      "camera_unchanged": true,
+      "marker": [
+        669.25,
+        504.74
+      ]
+    },
+    {
+      "raw_radial_m": -0.4,
+      "preview_r_bottom_m": 0.15,
+      "camera_unchanged": true,
+      "marker": [
+        669.25,
+        504.74
+      ]
+    }
+  ],
+  "radius_camera_unchanged": true
+}

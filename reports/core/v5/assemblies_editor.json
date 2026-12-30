@@ -1,0 +1,1922 @@
+{
+  "editor_facts": {
+    "detach_parentless_noop_revision": 6,
+    "free_tank_assembly_mass_kg": 11759.170482960271,
+    "free_tank_plus_engine_assembly_mass_kg": 12219.170482960271,
+    "primary_controller_com_local_m": [
+      0.0,
+      -0.0,
+      -0.0
+    ],
+    "primary_controller_dry_mass_kg": 522.4466851219624,
+    "primary_controller_mass_kg": 522.4466851219624
+  },
+  "evidence": "v5 multi-assembly editor contract, actual CraftEditor JSON responses",
+  "save_reopen_roundtrip": {
+    "assemblies_after": [
+      {
+        "com_local_m": [
+          0.0,
+          -3.06387546774092,
+          0.0
+        ],
+        "controllable": true,
+        "dry_mass_kg": 1200.637999215659,
+        "has_controller": true,
+        "id": 0,
+        "mass_kg": 12281.617168082234,
+        "part_count": 2,
+        "part_uids": [
+          0,
+          1
+        ],
+        "primary": true
+      },
+      {
+        "com_local_m": [
+          6.000000000000001,
+          1.4053209052436653,
+          -2.0
+        ],
+        "controllable": false,
+        "dry_mass_kg": 1138.1913140936967,
+        "has_controller": false,
+        "id": 1,
+        "mass_kg": 12219.170482960271,
+        "part_count": 2,
+        "part_uids": [
+          2,
+          3
+        ],
+        "primary": false
+      }
+    ],
+    "assemblies_before": [
+      {
+        "com_local_m": [
+          0.0,
+          -3.06387546774092,
+          0.0
+        ],
+        "controllable": true,
+        "dry_mass_kg": 1200.637999215659,
+        "has_controller": true,
+        "id": 0,
+        "mass_kg": 12281.617168082234,
+        "part_count": 2,
+        "part_uids": [
+          0,
+          1
+        ],
+        "primary": true
+      },
+      {
+        "com_local_m": [
+          6.000000000000001,
+          1.4053209052436653,
+          -2.0
+        ],
+        "controllable": false,
+        "dry_mass_kg": 1138.1913140936967,
+        "has_controller": false,
+        "id": 1,
+        "mass_kg": 12219.170482960271,
+        "part_count": 2,
+        "part_uids": [
+          2,
+          3
+        ],
+        "primary": false
+      }
+    ],
+    "free_assembly_mass_after": 12219.170482960271,
+    "free_assembly_mass_before": 12219.170482960271,
+    "part_count_after": 4,
+    "part_count_before": 4,
+    "parts_parent_positions_equal": true,
+    "primary_uid_after": 0,
+    "primary_uid_before": 0,
+    "total_mass_kg_after": 12281.617168082234,
+    "total_mass_kg_before": 12281.617168082234
+  },
+  "workflow": [
+    {
+      "request": {
+        "controller": "ctrl_uncrewed",
+        "id": 1,
+        "op": "new"
+      },
+      "result": {
+        "assemblies": [
+          {
+            "com_local_m": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "controllable": true,
+            "dry_mass_kg": 522.4466851219624,
+            "has_controller": true,
+            "id": 0,
+            "mass_kg": 522.4466851219624,
+            "part_count": 1,
+            "part_uids": [
+              0
+            ],
+            "primary": true
+          }
+        ],
+        "com_local_m": [
+          0.0,
+          -0.0,
+          -0.0
+        ],
+        "dry_mass_kg": 522.4466851219624,
+        "ok": true,
+        "part_count": 1,
+        "parts": [
+          {
+            "alive": true,
+            "assembly_id": 0,
+            "attach_node": null,
+            "color": "#8a9099",
+            "def": "ctrl_uncrewed",
+            "fill": 1.0,
+            "geometry_editability": {
+              "extend_bottom": true,
+              "extend_top": true,
+              "height": true,
+              "mean_diameter": true,
+              "r_bottom": true,
+              "r_top": true
+            },
+            "geometry_locks": {
+              "bottom": false,
+              "height": false,
+              "top": false
+            },
+            "height_m": 2.9,
+            "hp": 600.0,
+            "kind": "controller",
+            "node_occupancy": {
+              "bottom": "free",
+              "top": "free"
+            },
+            "parent": null,
+            "parent_node": null,
+            "position_local_m": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "r_bottom_m": 1.0,
+            "r_top_m": 1.0,
+            "uid": 0
+          }
+        ],
+        "primary_uid": 0,
+        "revision": 1,
+        "stage_plan": [],
+        "total_mass_kg": 522.4466851219624,
+        "warnings": [
+          "no_engine: craft has no engine part"
+        ],
+        "wet_mass_kg": 522.4466851219624
+      },
+      "step": "new controller"
+    },
+    {
+      "request": {
+        "def": "tank_steel_kerolox",
+        "id": 2,
+        "op": "add_part"
+      },
+      "result": {
+        "error": {
+          "code": "invalid_request",
+          "message": "free part (add_part without attach_to) requires 'position_local_m': [x, y, z]"
+        },
+        "ok": false,
+        "revision": 1
+      },
+      "step": "free add without position (rejected)"
+    },
+    {
+      "request": {
+        "def": "tank_steel_kerolox",
+        "id": 3,
+        "op": "add_part",
+        "position_local_m": [
+          3.0,
+          -1.0,
+          0.5
+        ]
+      },
+      "result": {
+        "assemblies": [
+          {
+            "com_local_m": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "controllable": true,
+            "dry_mass_kg": 522.4466851219624,
+            "has_controller": true,
+            "id": 0,
+            "mass_kg": 522.4466851219624,
+            "part_count": 1,
+            "part_uids": [
+              0
+            ],
+            "primary": true
+          },
+          {
+            "com_local_m": [
+              3.0000000000000004,
+              -1.0,
+              0.5
+            ],
+            "controllable": false,
+            "dry_mass_kg": 678.1913140936966,
+            "has_controller": false,
+            "id": 1,
+            "mass_kg": 11759.170482960271,
+            "part_count": 1,
+            "part_uids": [
+              1
+            ],
+            "primary": false
+          }
+        ],
+        "com_local_m": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "dry_mass_kg": 522.4466851219624,
+        "ok": true,
+        "part_count": 1,
+        "parts": [
+          {
+            "alive": true,
+            "assembly_id": 0,
+            "attach_node": null,
+            "color": "#8a9099",
+            "def": "ctrl_uncrewed",
+            "fill": 1.0,
+            "geometry_editability": {
+              "extend_bottom": true,
+              "extend_top": true,
+              "height": true,
+              "mean_diameter": true,
+              "r_bottom": true,
+              "r_top": true
+            },
+            "geometry_locks": {
+              "bottom": false,
+              "height": false,
+              "top": false
+            },
+            "height_m": 2.9,
+            "hp": 600.0,
+            "kind": "controller",
+            "node_occupancy": {
+              "bottom": "free",
+              "top": "free"
+            },
+            "parent": null,
+            "parent_node": null,
+            "position_local_m": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "r_bottom_m": 1.0,
+            "r_top_m": 1.0,
+            "uid": 0
+          },
+          {
+            "alive": true,
+            "assembly_id": 1,
+            "attach_node": null,
+            "color": "#c7d0da",
+            "def": "tank_steel_kerolox",
+            "fill": 1.0,
+            "geometry_editability": {
+              "extend_bottom": true,
+              "extend_top": true,
+              "height": true,
+              "mean_diameter": true,
+              "r_bottom": true,
+              "r_top": true
+            },
+            "geometry_locks": {
+              "bottom": false,
+              "height": false,
+              "top": false
+            },
+            "height_m": 3.5,
+            "hp": 900.0,
+            "kind": "tank",
+            "node_occupancy": {
+              "bottom": "free",
+              "top": "free"
+            },
+            "parent": null,
+            "parent_node": null,
+            "position_local_m": [
+              3.0,
+              -1.0,
+              0.5
+            ],
+            "r_bottom_m": 1.0,
+            "r_top_m": 1.0,
+            "uid": 1
+          }
+        ],
+        "primary_uid": 0,
+        "revision": 2,
+        "stage_plan": [],
+        "total_mass_kg": 522.4466851219624,
+        "warnings": [
+          "no_engine: craft has no engine part"
+        ],
+        "wet_mass_kg": 522.4466851219624
+      },
+      "step": "free add tank with position"
+    },
+    {
+      "request": {
+        "attach_to": {
+          "node": "bottom",
+          "uid": 1
+        },
+        "def": "engine_kerolox_liquid",
+        "id": 4,
+        "op": "add_part"
+      },
+      "result": {
+        "assemblies": [
+          {
+            "com_local_m": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "controllable": true,
+            "dry_mass_kg": 522.4466851219624,
+            "has_controller": true,
+            "id": 0,
+            "mass_kg": 522.4466851219624,
+            "part_count": 1,
+            "part_uids": [
+              0
+            ],
+            "primary": true
+          },
+          {
+            "com_local_m": [
+              3.0000000000000004,
+              -1.0946790947563343,
+              0.5
+            ],
+            "controllable": false,
+            "dry_mass_kg": 1138.1913140936967,
+            "has_controller": false,
+            "id": 1,
+            "mass_kg": 12219.170482960271,
+            "part_count": 2,
+            "part_uids": [
+              1,
+              2
+            ],
+            "primary": false
+          }
+        ],
+        "com_local_m": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "dry_mass_kg": 522.4466851219624,
+        "ok": true,
+        "part_count": 1,
+        "parts": [
+          {
+            "alive": true,
+            "assembly_id": 0,
+            "attach_node": null,
+            "color": "#8a9099",
+            "def": "ctrl_uncrewed",
+            "fill": 1.0,
+            "geometry_editability": {
+              "extend_bottom": true,
+              "extend_top": true,
+              "height": true,
+              "mean_diameter": true,
+              "r_bottom": true,
+              "r_top": true
+            },
+            "geometry_locks": {
+              "bottom": false,
+              "height": false,
+              "top": false
+            },
+            "height_m": 2.9,
+            "hp": 600.0,
+            "kind": "controller",
+            "node_occupancy": {
+              "bottom": "free",
+              "top": "free"
+            },
+            "parent": null,
+            "parent_node": null,
+            "position_local_m": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "r_bottom_m": 1.0,
+            "r_top_m": 1.0,
+            "uid": 0
+          },
+          {
+            "alive": true,
+            "assembly_id": 1,
+            "attach_node": null,
+            "color": "#c7d0da",
+            "def": "tank_steel_kerolox",
+            "fill": 1.0,
+            "geometry_editability": {
+              "extend_bottom": false,
+              "extend_top": true,
+              "height": true,
+              "mean_diameter": true,
+              "r_bottom": true,
+              "r_top": true
+            },
+            "geometry_locks": {
+              "bottom": true,
+              "height": false,
+              "top": false
+            },
+            "height_m": 3.5,
+            "hp": 900.0,
+            "kind": "tank",
+            "node_occupancy": {
+              "bottom": "occupied",
+              "top": "free"
+            },
+            "parent": null,
+            "parent_node": null,
+            "position_local_m": [
+              3.0,
+              -1.0,
+              0.5
+            ],
+            "r_bottom_m": 1.0,
+            "r_top_m": 1.0,
+            "uid": 1
+          },
+          {
+            "alive": true,
+            "assembly_id": 1,
+            "attach_node": "top",
+            "color": "#b06a3a",
+            "def": "engine_kerolox_liquid",
+            "fill": 1.0,
+            "geometry_editability": {
+              "extend_bottom": true,
+              "extend_top": false,
+              "height": true,
+              "mean_diameter": true,
+              "r_bottom": true,
+              "r_top": true
+            },
+            "geometry_locks": {
+              "bottom": false,
+              "height": false,
+              "top": true
+            },
+            "height_m": 1.53,
+            "hp": 700.0,
+            "kind": "engine",
+            "node_occupancy": {
+              "bottom": "free",
+              "top": "occupied"
+            },
+            "parent": 1,
+            "parent_node": "bottom",
+            "position_local_m": [
+              3.0,
+              -3.515,
+              0.5
+            ],
+            "r_bottom_m": 0.55,
+            "r_top_m": 0.65,
+            "uid": 2
+          }
+        ],
+        "primary_uid": 0,
+        "revision": 3,
+        "stage_plan": [],
+        "total_mass_kg": 522.4466851219624,
+        "warnings": [
+          "interface_radius_mismatch: 连接面半径不同：uid 1 bottom 1.000 m / uid 2 top 0.649 m，相差 0.351 m；请匹配两端半径或开启 auto_resize=true",
+          "no_engine: craft has no engine part"
+        ],
+        "wet_mass_kg": 522.4466851219624
+      },
+      "step": "attach engine to free tank (free subtree)"
+    },
+    {
+      "request": {
+        "id": 5,
+        "op": "move_part",
+        "position_local_m": [
+          5.0,
+          0.5,
+          -1.0
+        ],
+        "uid": 1
+      },
+      "result": {
+        "assemblies": [
+          {
+            "com_local_m": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "controllable": true,
+            "dry_mass_kg": 522.4466851219624,
+            "has_controller": true,
+            "id": 0,
+            "mass_kg": 522.4466851219624,
+            "part_count": 1,
+            "part_uids": [
+              0
+            ],
+            "primary": true
+          },
+          {
+            "com_local_m": [
+              5.0,
+              0.4053209052436656,
+              -1.0
+            ],
+            "controllable": false,
+            "dry_mass_kg": 1138.1913140936967,
+            "has_controller": false,
+            "id": 1,
+            "mass_kg": 12219.170482960271,
+            "part_count": 2,
+            "part_uids": [
+              1,
+              2
+            ],
+            "primary": false
+          }
+        ],
+        "com_local_m": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "dry_mass_kg": 522.4466851219624,
+        "ok": true,
+        "part_count": 1,
+        "parts": [
+          {
+            "alive": true,
+            "assembly_id": 0,
+            "attach_node": null,
+            "color": "#8a9099",
+            "def": "ctrl_uncrewed",
+            "fill": 1.0,
+            "geometry_editability": {
+              "extend_bottom": true,
+              "extend_top": true,
+              "height": true,
+              "mean_diameter": true,
+              "r_bottom": true,
+              "r_top": true
+            },
+            "geometry_locks": {
+              "bottom": false,
+              "height": false,
+              "top": false
+            },
+            "height_m": 2.9,
+            "hp": 600.0,
+            "kind": "controller",
+            "node_occupancy": {
+              "bottom": "free",
+              "top": "free"
+            },
+            "parent": null,
+            "parent_node": null,
+            "position_local_m": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "r_bottom_m": 1.0,
+            "r_top_m": 1.0,
+            "uid": 0
+          },
+          {
+            "alive": true,
+            "assembly_id": 1,
+            "attach_node": null,
+            "color": "#c7d0da",
+            "def": "tank_steel_kerolox",
+            "fill": 1.0,
+            "geometry_editability": {
+              "extend_bottom": false,
+              "extend_top": true,
+              "height": true,
+              "mean_diameter": true,
+              "r_bottom": true,
+              "r_top": true
+            },
+            "geometry_locks": {
+              "bottom": true,
+              "height": false,
+              "top": false
+            },
+            "height_m": 3.5,
+            "hp": 900.0,
+            "kind": "tank",
+            "node_occupancy": {
+              "bottom": "occupied",
+              "top": "free"
+            },
+            "parent": null,
+            "parent_node": null,
+            "position_local_m": [
+              5.0,
+              0.5,
+              -1.0
+            ],
+            "r_bottom_m": 1.0,
+            "r_top_m": 1.0,
+            "uid": 1
+          },
+          {
+            "alive": true,
+            "assembly_id": 1,
+            "attach_node": "top",
+            "color": "#b06a3a",
+            "def": "engine_kerolox_liquid",
+            "fill": 1.0,
+            "geometry_editability": {
+              "extend_bottom": true,
+              "extend_top": false,
+              "height": true,
+              "mean_diameter": true,
+              "r_bottom": true,
+              "r_top": true
+            },
+            "geometry_locks": {
+              "bottom": false,
+              "height": false,
+              "top": true
+            },
+            "height_m": 1.53,
+            "hp": 700.0,
+            "kind": "engine",
+            "node_occupancy": {
+              "bottom": "free",
+              "top": "occupied"
+            },
+            "parent": 1,
+            "parent_node": "bottom",
+            "position_local_m": [
+              5.0,
+              -2.015,
+              -1.0
+            ],
+            "r_bottom_m": 0.55,
+            "r_top_m": 0.65,
+            "uid": 2
+          }
+        ],
+        "primary_uid": 0,
+        "revision": 4,
+        "stage_plan": [],
+        "total_mass_kg": 522.4466851219624,
+        "warnings": [
+          "interface_radius_mismatch: 连接面半径不同：uid 1 bottom 1.000 m / uid 2 top 0.649 m，相差 0.351 m；请匹配两端半径或开启 auto_resize=true",
+          "no_engine: craft has no engine part"
+        ],
+        "wet_mass_kg": 522.4466851219624
+      },
+      "step": "free move free root tank (subtree moves rigidly)"
+    },
+    {
+      "request": {
+        "attach_to": {
+          "node": "bottom",
+          "uid": 0
+        },
+        "id": 6,
+        "op": "move_part",
+        "uid": 1
+      },
+      "result": {
+        "assemblies": [
+          {
+            "com_local_m": [
+              0.0,
+              -3.159586810245706,
+              0.0
+            ],
+            "controllable": true,
+            "dry_mass_kg": 1660.637999215659,
+            "has_controller": true,
+            "id": 0,
+            "mass_kg": 12741.617168082234,
+            "part_count": 3,
+            "part_uids": [
+              0,
+              1,
+              2
+            ],
+            "primary": true
+          }
+        ],
+        "com_local_m": [
+          0.0,
+          -3.159586810245706,
+          -0.0
+        ],
+        "dry_mass_kg": 1660.637999215659,
+        "ok": true,
+        "part_count": 3,
+        "parts": [
+          {
+            "alive": true,
+            "assembly_id": 0,
+            "attach_node": null,
+            "color": "#8a9099",
+            "def": "ctrl_uncrewed",
+            "fill": 1.0,
+            "geometry_editability": {
+              "extend_bottom": false,
+              "extend_top": true,
+              "height": true,
+              "mean_diameter": true,
+              "r_bottom": true,
+              "r_top": true
+            },
+            "geometry_locks": {
+              "bottom": true,
+              "height": false,
+              "top": false
+            },
+            "height_m": 2.9,
+            "hp": 600.0,
+            "kind": "controller",
+            "node_occupancy": {
+              "bottom": "occupied",
+              "top": "free"
+            },
+            "parent": null,
+            "parent_node": null,
+            "position_local_m": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "r_bottom_m": 1.0,
+            "r_top_m": 1.0,
+            "uid": 0
+          },
+          {
+            "alive": true,
+            "assembly_id": 0,
+            "attach_node": "top",
+            "color": "#c7d0da",
+            "def": "tank_steel_kerolox",
+            "fill": 1.0,
+            "geometry_editability": {
+              "extend_bottom": false,
+              "extend_top": false,
+              "height": false,
+              "mean_diameter": true,
+              "r_bottom": true,
+              "r_top": true
+            },
+            "geometry_locks": {
+              "bottom": true,
+              "height": true,
+              "top": true
+            },
+            "height_m": 3.5,
+            "hp": 900.0,
+            "kind": "tank",
+            "node_occupancy": {
+              "bottom": "occupied",
+              "top": "occupied"
+            },
+            "parent": 0,
+            "parent_node": "bottom",
+            "position_local_m": [
+              0.0,
+              -3.2,
+              0.0
+            ],
+            "r_bottom_m": 1.0,
+            "r_top_m": 1.0,
+            "uid": 1
+          },
+          {
+            "alive": true,
+            "assembly_id": 0,
+            "attach_node": "top",
+            "color": "#b06a3a",
+            "def": "engine_kerolox_liquid",
+            "fill": 1.0,
+            "geometry_editability": {
+              "extend_bottom": true,
+              "extend_top": false,
+              "height": true,
+              "mean_diameter": true,
+              "r_bottom": true,
+              "r_top": true
+            },
+            "geometry_locks": {
+              "bottom": false,
+              "height": false,
+              "top": true
+            },
+            "height_m": 1.53,
+            "hp": 700.0,
+            "kind": "engine",
+            "node_occupancy": {
+              "bottom": "free",
+              "top": "occupied"
+            },
+            "parent": 1,
+            "parent_node": "bottom",
+            "position_local_m": [
+              0.0,
+              -5.715,
+              0.0
+            ],
+            "r_bottom_m": 0.55,
+            "r_top_m": 0.65,
+            "uid": 2
+          }
+        ],
+        "primary_uid": 0,
+        "revision": 5,
+        "stage_plan": [
+          {
+            "actions": [
+              {
+                "label": "点火 主发动机",
+                "parts": [
+                  2
+                ],
+                "type": "ignite_engines"
+              }
+            ],
+            "index": 0,
+            "name": "第一级"
+          }
+        ],
+        "total_mass_kg": 12741.617168082234,
+        "warnings": [
+          "interface_radius_mismatch: 连接面半径不同：uid 1 bottom 1.000 m / uid 2 top 0.649 m，相差 0.351 m；请匹配两端半径或开启 auto_resize=true"
+        ],
+        "wet_mass_kg": 12741.617168082234
+      },
+      "step": "snap/attach free subtree onto primary controller"
+    },
+    {
+      "request": {
+        "id": 7,
+        "op": "move_part",
+        "position_local_m": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "uid": 0
+      },
+      "result": {
+        "error": {
+          "code": "cannot_move_root",
+          "message": "primary controller cannot be moved or detached as a free part"
+        },
+        "ok": false,
+        "revision": 5
+      },
+      "step": "free move primary controller (rejected)"
+    },
+    {
+      "request": {
+        "id": 8,
+        "op": "detach_part",
+        "uid": 2
+      },
+      "result": {
+        "assemblies": [
+          {
+            "com_local_m": [
+              0.0,
+              -3.06387546774092,
+              0.0
+            ],
+            "controllable": true,
+            "dry_mass_kg": 1200.637999215659,
+            "has_controller": true,
+            "id": 0,
+            "mass_kg": 12281.617168082234,
+            "part_count": 2,
+            "part_uids": [
+              0,
+              1
+            ],
+            "primary": true
+          },
+          {
+            "com_local_m": [
+              0.0,
+              -5.715,
+              0.0
+            ],
+            "controllable": false,
+            "dry_mass_kg": 460.0,
+            "has_controller": false,
+            "id": 1,
+            "mass_kg": 460.0,
+            "part_count": 1,
+            "part_uids": [
+              2
+            ],
+            "primary": false
+          }
+        ],
+        "com_local_m": [
+          0.0,
+          -3.06387546774092,
+          -0.0
+        ],
+        "dry_mass_kg": 1200.637999215659,
+        "ok": true,
+        "part_count": 2,
+        "parts": [
+          {
+            "alive": true,
+            "assembly_id": 0,
+            "attach_node": null,
+            "color": "#8a9099",
+            "def": "ctrl_uncrewed",
+            "fill": 1.0,
+            "geometry_editability": {
+              "extend_bottom": false,
+              "extend_top": true,
+              "height": true,
+              "mean_diameter": true,
+              "r_bottom": true,
+              "r_top": true
+            },
+            "geometry_locks": {
+              "bottom": true,
+              "height": false,
+              "top": false
+            },
+            "height_m": 2.9,
+            "hp": 600.0,
+            "kind": "controller",
+            "node_occupancy": {
+              "bottom": "occupied",
+              "top": "free"
+            },
+            "parent": null,
+            "parent_node": null,
+            "position_local_m": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "r_bottom_m": 1.0,
+            "r_top_m": 1.0,
+            "uid": 0
+          },
+          {
+            "alive": true,
+            "assembly_id": 0,
+            "attach_node": "top",
+            "color": "#c7d0da",
+            "def": "tank_steel_kerolox",
+            "fill": 1.0,
+            "geometry_editability": {
+              "extend_bottom": true,
+              "extend_top": false,
+              "height": true,
+              "mean_diameter": true,
+              "r_bottom": true,
+              "r_top": true
+            },
+            "geometry_locks": {
+              "bottom": false,
+              "height": false,
+              "top": true
+            },
+            "height_m": 3.5,
+            "hp": 900.0,
+            "kind": "tank",
+            "node_occupancy": {
+              "bottom": "free",
+              "top": "occupied"
+            },
+            "parent": 0,
+            "parent_node": "bottom",
+            "position_local_m": [
+              0.0,
+              -3.2,
+              0.0
+            ],
+            "r_bottom_m": 1.0,
+            "r_top_m": 1.0,
+            "uid": 1
+          },
+          {
+            "alive": true,
+            "assembly_id": 1,
+            "attach_node": null,
+            "color": "#b06a3a",
+            "def": "engine_kerolox_liquid",
+            "fill": 1.0,
+            "geometry_editability": {
+              "extend_bottom": true,
+              "extend_top": true,
+              "height": true,
+              "mean_diameter": true,
+              "r_bottom": true,
+              "r_top": true
+            },
+            "geometry_locks": {
+              "bottom": false,
+              "height": false,
+              "top": false
+            },
+            "height_m": 1.53,
+            "hp": 700.0,
+            "kind": "engine",
+            "node_occupancy": {
+              "bottom": "free",
+              "top": "free"
+            },
+            "parent": null,
+            "parent_node": null,
+            "position_local_m": [
+              0.0,
+              -5.715,
+              0.0
+            ],
+            "r_bottom_m": 0.55,
+            "r_top_m": 0.65,
+            "uid": 2
+          }
+        ],
+        "primary_uid": 0,
+        "revision": 6,
+        "stage_plan": [
+          {
+            "actions": [
+              {
+                "label": "点火 主发动机",
+                "parts": [
+                  2
+                ],
+                "type": "ignite_engines"
+              }
+            ],
+            "index": 0,
+            "name": "第一级"
+          }
+        ],
+        "total_mass_kg": 12281.617168082234,
+        "warnings": [
+          "no_engine: craft has no engine part"
+        ],
+        "wet_mass_kg": 12281.617168082234
+      },
+      "step": "detach engine only"
+    },
+    {
+      "request": {
+        "id": 9,
+        "op": "detach_part",
+        "uid": 2
+      },
+      "result": {
+        "assemblies": [
+          {
+            "com_local_m": [
+              0.0,
+              -3.06387546774092,
+              0.0
+            ],
+            "controllable": true,
+            "dry_mass_kg": 1200.637999215659,
+            "has_controller": true,
+            "id": 0,
+            "mass_kg": 12281.617168082234,
+            "part_count": 2,
+            "part_uids": [
+              0,
+              1
+            ],
+            "primary": true
+          },
+          {
+            "com_local_m": [
+              0.0,
+              -5.715,
+              0.0
+            ],
+            "controllable": false,
+            "dry_mass_kg": 460.0,
+            "has_controller": false,
+            "id": 1,
+            "mass_kg": 460.0,
+            "part_count": 1,
+            "part_uids": [
+              2
+            ],
+            "primary": false
+          }
+        ],
+        "com_local_m": [
+          0.0,
+          -3.06387546774092,
+          -0.0
+        ],
+        "dry_mass_kg": 1200.637999215659,
+        "ok": true,
+        "part_count": 2,
+        "parts": [
+          {
+            "alive": true,
+            "assembly_id": 0,
+            "attach_node": null,
+            "color": "#8a9099",
+            "def": "ctrl_uncrewed",
+            "fill": 1.0,
+            "geometry_editability": {
+              "extend_bottom": false,
+              "extend_top": true,
+              "height": true,
+              "mean_diameter": true,
+              "r_bottom": true,
+              "r_top": true
+            },
+            "geometry_locks": {
+              "bottom": true,
+              "height": false,
+              "top": false
+            },
+            "height_m": 2.9,
+            "hp": 600.0,
+            "kind": "controller",
+            "node_occupancy": {
+              "bottom": "occupied",
+              "top": "free"
+            },
+            "parent": null,
+            "parent_node": null,
+            "position_local_m": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "r_bottom_m": 1.0,
+            "r_top_m": 1.0,
+            "uid": 0
+          },
+          {
+            "alive": true,
+            "assembly_id": 0,
+            "attach_node": "top",
+            "color": "#c7d0da",
+            "def": "tank_steel_kerolox",
+            "fill": 1.0,
+            "geometry_editability": {
+              "extend_bottom": true,
+              "extend_top": false,
+              "height": true,
+              "mean_diameter": true,
+              "r_bottom": true,
+              "r_top": true
+            },
+            "geometry_locks": {
+              "bottom": false,
+              "height": false,
+              "top": true
+            },
+            "height_m": 3.5,
+            "hp": 900.0,
+            "kind": "tank",
+            "node_occupancy": {
+              "bottom": "free",
+              "top": "occupied"
+            },
+            "parent": 0,
+            "parent_node": "bottom",
+            "position_local_m": [
+              0.0,
+              -3.2,
+              0.0
+            ],
+            "r_bottom_m": 1.0,
+            "r_top_m": 1.0,
+            "uid": 1
+          },
+          {
+            "alive": true,
+            "assembly_id": 1,
+            "attach_node": null,
+            "color": "#b06a3a",
+            "def": "engine_kerolox_liquid",
+            "fill": 1.0,
+            "geometry_editability": {
+              "extend_bottom": true,
+              "extend_top": true,
+              "height": true,
+              "mean_diameter": true,
+              "r_bottom": true,
+              "r_top": true
+            },
+            "geometry_locks": {
+              "bottom": false,
+              "height": false,
+              "top": false
+            },
+            "height_m": 1.53,
+            "hp": 700.0,
+            "kind": "engine",
+            "node_occupancy": {
+              "bottom": "free",
+              "top": "free"
+            },
+            "parent": null,
+            "parent_node": null,
+            "position_local_m": [
+              0.0,
+              -5.715,
+              0.0
+            ],
+            "r_bottom_m": 0.55,
+            "r_top_m": 0.65,
+            "uid": 2
+          }
+        ],
+        "primary_uid": 0,
+        "revision": 6,
+        "stage_plan": [
+          {
+            "actions": [
+              {
+                "label": "点火 主发动机",
+                "parts": [
+                  2
+                ],
+                "type": "ignite_engines"
+              }
+            ],
+            "index": 0,
+            "name": "第一级"
+          }
+        ],
+        "total_mass_kg": 12281.617168082234,
+        "warnings": [
+          "no_engine: craft has no engine part"
+        ],
+        "wet_mass_kg": 12281.617168082234
+      },
+      "step": "detach already parentless (success no-op)"
+    },
+    {
+      "request": {
+        "attach_to": {
+          "node": "bottom",
+          "uid": 1
+        },
+        "id": 10,
+        "op": "move_part",
+        "uid": 2
+      },
+      "result": {
+        "assemblies": [
+          {
+            "com_local_m": [
+              0.0,
+              -3.159586810245706,
+              0.0
+            ],
+            "controllable": true,
+            "dry_mass_kg": 1660.637999215659,
+            "has_controller": true,
+            "id": 0,
+            "mass_kg": 12741.617168082234,
+            "part_count": 3,
+            "part_uids": [
+              0,
+              1,
+              2
+            ],
+            "primary": true
+          }
+        ],
+        "com_local_m": [
+          0.0,
+          -3.159586810245706,
+          -0.0
+        ],
+        "dry_mass_kg": 1660.637999215659,
+        "ok": true,
+        "part_count": 3,
+        "parts": [
+          {
+            "alive": true,
+            "assembly_id": 0,
+            "attach_node": null,
+            "color": "#8a9099",
+            "def": "ctrl_uncrewed",
+            "fill": 1.0,
+            "geometry_editability": {
+              "extend_bottom": false,
+              "extend_top": true,
+              "height": true,
+              "mean_diameter": true,
+              "r_bottom": true,
+              "r_top": true
+            },
+            "geometry_locks": {
+              "bottom": true,
+              "height": false,
+              "top": false
+            },
+            "height_m": 2.9,
+            "hp": 600.0,
+            "kind": "controller",
+            "node_occupancy": {
+              "bottom": "occupied",
+              "top": "free"
+            },
+            "parent": null,
+            "parent_node": null,
+            "position_local_m": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "r_bottom_m": 1.0,
+            "r_top_m": 1.0,
+            "uid": 0
+          },
+          {
+            "alive": true,
+            "assembly_id": 0,
+            "attach_node": "top",
+            "color": "#c7d0da",
+            "def": "tank_steel_kerolox",
+            "fill": 1.0,
+            "geometry_editability": {
+              "extend_bottom": false,
+              "extend_top": false,
+              "height": false,
+              "mean_diameter": true,
+              "r_bottom": true,
+              "r_top": true
+            },
+            "geometry_locks": {
+              "bottom": true,
+              "height": true,
+              "top": true
+            },
+            "height_m": 3.5,
+            "hp": 900.0,
+            "kind": "tank",
+            "node_occupancy": {
+              "bottom": "occupied",
+              "top": "occupied"
+            },
+            "parent": 0,
+            "parent_node": "bottom",
+            "position_local_m": [
+              0.0,
+              -3.2,
+              0.0
+            ],
+            "r_bottom_m": 1.0,
+            "r_top_m": 1.0,
+            "uid": 1
+          },
+          {
+            "alive": true,
+            "assembly_id": 0,
+            "attach_node": "top",
+            "color": "#b06a3a",
+            "def": "engine_kerolox_liquid",
+            "fill": 1.0,
+            "geometry_editability": {
+              "extend_bottom": true,
+              "extend_top": false,
+              "height": true,
+              "mean_diameter": true,
+              "r_bottom": true,
+              "r_top": true
+            },
+            "geometry_locks": {
+              "bottom": false,
+              "height": false,
+              "top": true
+            },
+            "height_m": 1.53,
+            "hp": 700.0,
+            "kind": "engine",
+            "node_occupancy": {
+              "bottom": "free",
+              "top": "occupied"
+            },
+            "parent": 1,
+            "parent_node": "bottom",
+            "position_local_m": [
+              0.0,
+              -5.715,
+              0.0
+            ],
+            "r_bottom_m": 0.55,
+            "r_top_m": 0.65,
+            "uid": 2
+          }
+        ],
+        "primary_uid": 0,
+        "revision": 7,
+        "stage_plan": [
+          {
+            "actions": [
+              {
+                "label": "点火 主发动机",
+                "parts": [
+                  2
+                ],
+                "type": "ignite_engines"
+              }
+            ],
+            "index": 0,
+            "name": "第一级"
+          }
+        ],
+        "total_mass_kg": 12741.617168082234,
+        "warnings": [
+          "interface_radius_mismatch: 连接面半径不同：uid 1 bottom 1.000 m / uid 2 top 0.649 m，相差 0.351 m；请匹配两端半径或开启 auto_resize=true"
+        ],
+        "wet_mass_kg": 12741.617168082234
+      },
+      "step": "re-attach engine under tank"
+    },
+    {
+      "request": {
+        "id": 11,
+        "op": "remove_part",
+        "uid": 1
+      },
+      "result": {
+        "assemblies": [
+          {
+            "com_local_m": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "controllable": true,
+            "dry_mass_kg": 522.4466851219624,
+            "has_controller": true,
+            "id": 0,
+            "mass_kg": 522.4466851219624,
+            "part_count": 1,
+            "part_uids": [
+              0
+            ],
+            "primary": true
+          },
+          {
+            "com_local_m": [
+              0.0,
+              -5.715,
+              0.0
+            ],
+            "controllable": false,
+            "dry_mass_kg": 460.0,
+            "has_controller": false,
+            "id": 1,
+            "mass_kg": 460.0,
+            "part_count": 1,
+            "part_uids": [
+              2
+            ],
+            "primary": false
+          }
+        ],
+        "com_local_m": [
+          0.0,
+          0.0,
+          -0.0
+        ],
+        "dry_mass_kg": 522.4466851219624,
+        "ok": true,
+        "part_count": 1,
+        "parts": [
+          {
+            "alive": true,
+            "assembly_id": 0,
+            "attach_node": null,
+            "color": "#8a9099",
+            "def": "ctrl_uncrewed",
+            "fill": 1.0,
+            "geometry_editability": {
+              "extend_bottom": true,
+              "extend_top": true,
+              "height": true,
+              "mean_diameter": true,
+              "r_bottom": true,
+              "r_top": true
+            },
+            "geometry_locks": {
+              "bottom": false,
+              "height": false,
+              "top": false
+            },
+            "height_m": 2.9,
+            "hp": 600.0,
+            "kind": "controller",
+            "node_occupancy": {
+              "bottom": "free",
+              "top": "free"
+            },
+            "parent": null,
+            "parent_node": null,
+            "position_local_m": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "r_bottom_m": 1.0,
+            "r_top_m": 1.0,
+            "uid": 0
+          },
+          {
+            "alive": true,
+            "assembly_id": 1,
+            "attach_node": null,
+            "color": "#b06a3a",
+            "def": "engine_kerolox_liquid",
+            "fill": 1.0,
+            "geometry_editability": {
+              "extend_bottom": true,
+              "extend_top": true,
+              "height": true,
+              "mean_diameter": true,
+              "r_bottom": true,
+              "r_top": true
+            },
+            "geometry_locks": {
+              "bottom": false,
+              "height": false,
+              "top": false
+            },
+            "height_m": 1.53,
+            "hp": 700.0,
+            "kind": "engine",
+            "node_occupancy": {
+              "bottom": "free",
+              "top": "free"
+            },
+            "parent": null,
+            "parent_node": null,
+            "position_local_m": [
+              0.0,
+              -5.715,
+              0.0
+            ],
+            "r_bottom_m": 0.55,
+            "r_top_m": 0.65,
+            "uid": 2
+          }
+        ],
+        "primary_uid": 0,
+        "revision": 8,
+        "stage_plan": [
+          {
+            "actions": [
+              {
+                "label": "点火 主发动机",
+                "parts": [
+                  2
+                ],
+                "type": "ignite_engines"
+              }
+            ],
+            "index": 0,
+            "name": "第一级"
+          }
+        ],
+        "total_mass_kg": 522.4466851219624,
+        "warnings": [
+          "no_engine: craft has no engine part"
+        ],
+        "wet_mass_kg": 522.4466851219624
+      },
+      "step": "default remove middle tank (child engine becomes free root, position kept)"
+    },
+    {
+      "request": {
+        "id": 12,
+        "op": "undo"
+      },
+      "result": {
+        "assemblies": [
+          {
+            "com_local_m": [
+              0.0,
+              -3.159586810245706,
+              0.0
+            ],
+            "controllable": true,
+            "dry_mass_kg": 1660.637999215659,
+            "has_controller": true,
+            "id": 0,
+            "mass_kg": 12741.617168082234,
+            "part_count": 3,
+            "part_uids": [
+              0,
+              1,
+              2
+            ],
+            "primary": true
+          }
+        ],
+        "com_local_m": [
+          0.0,
+          -3.159586810245706,
+          -0.0
+        ],
+        "dry_mass_kg": 1660.637999215659,
+        "ok": true,
+        "part_count": 3,
+        "parts": [
+          {
+            "alive": true,
+            "assembly_id": 0,
+            "attach_node": null,
+            "color": "#8a9099",
+            "def": "ctrl_uncrewed",
+            "fill": 1.0,
+            "geometry_editability": {
+              "extend_bottom": false,
+              "extend_top": true,
+              "height": true,
+              "mean_diameter": true,
+              "r_bottom": true,
+              "r_top": true
+            },
+            "geometry_locks": {
+              "bottom": true,
+              "height": false,
+              "top": false
+            },
+            "height_m": 2.9,
+            "hp": 600.0,
+            "kind": "controller",
+            "node_occupancy": {
+              "bottom": "occupied",
+              "top": "free"
+            },
+            "parent": null,
+            "parent_node": null,
+            "position_local_m": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "r_bottom_m": 1.0,
+            "r_top_m": 1.0,
+            "uid": 0
+          },
+          {
+            "alive": true,
+            "assembly_id": 0,
+            "attach_node": "top",
+            "color": "#c7d0da",
+            "def": "tank_steel_kerolox",
+            "fill": 1.0,
+            "geometry_editability": {
+              "extend_bottom": false,
+              "extend_top": false,
+              "height": false,
+              "mean_diameter": true,
+              "r_bottom": true,
+              "r_top": true
+            },
+            "geometry_locks": {
+              "bottom": true,
+              "height": true,
+              "top": true
+            },
+            "height_m": 3.5,
+            "hp": 900.0,
+            "kind": "tank",
+            "node_occupancy": {
+              "bottom": "occupied",
+              "top": "occupied"
+            },
+            "parent": 0,
+            "parent_node": "bottom",
+            "position_local_m": [
+              0.0,
+              -3.2,
+              0.0
+            ],
+            "r_bottom_m": 1.0,
+            "r_top_m": 1.0,
+            "uid": 1
+          },
+          {
+            "alive": true,
+            "assembly_id": 0,
+            "attach_node": "top",
+            "color": "#b06a3a",
+            "def": "engine_kerolox_liquid",
+            "fill": 1.0,
+            "geometry_editability": {
+              "extend_bottom": true,
+              "extend_top": false,
+              "height": true,
+              "mean_diameter": true,
+              "r_bottom": true,
+              "r_top": true
+            },
+            "geometry_locks": {
+              "bottom": false,
+              "height": false,
+              "top": true
+            },
+            "height_m": 1.53,
+            "hp": 700.0,
+            "kind": "engine",
+            "node_occupancy": {
+              "bottom": "free",
+              "top": "occupied"
+            },
+            "parent": 1,
+            "parent_node": "bottom",
+            "position_local_m": [
+              0.0,
+              -5.715,
+              0.0
+            ],
+            "r_bottom_m": 0.55,
+            "r_top_m": 0.65,
+            "uid": 2
+          }
+        ],
+        "primary_uid": 0,
+        "revision": 9,
+        "stage_plan": [
+          {
+            "actions": [
+              {
+                "label": "点火 主发动机",
+                "parts": [
+                  2
+                ],
+                "type": "ignite_engines"
+              }
+            ],
+            "index": 0,
+            "name": "第一级"
+          }
+        ],
+        "total_mass_kg": 12741.617168082234,
+        "warnings": [
+          "interface_radius_mismatch: 连接面半径不同：uid 1 bottom 1.000 m / uid 2 top 0.649 m，相差 0.351 m；请匹配两端半径或开启 auto_resize=true"
+        ],
+        "wet_mass_kg": 12741.617168082234
+      },
+      "step": "undo restores removed tank and connections"
+    },
+    {
+      "request": {
+        "cascade": true,
+        "id": 13,
+        "op": "remove_part",
+        "uid": 0
+      },
+      "result": {
+        "error": {
+          "code": "cannot_remove_root",
+          "message": "primary controller part cannot be removed (even with cascade=true)"
+        },
+        "ok": false,
+        "revision": 9
+      },
+      "step": "remove primary controller even with cascade (rejected)"
+    },
+    {
+      "request": {
+        "cascade": true,
+        "id": 14,
+        "op": "remove_part",
+        "uid": 1
+      },
+      "result": {
+        "assemblies": [
+          {
+            "com_local_m": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "controllable": true,
+            "dry_mass_kg": 522.4466851219624,
+            "has_controller": true,
+            "id": 0,
+            "mass_kg": 522.4466851219624,
+            "part_count": 1,
+            "part_uids": [
+              0
+            ],
+            "primary": true
+          }
+        ],
+        "com_local_m": [
+          0.0,
+          -0.0,
+          -0.0
+        ],
+        "dry_mass_kg": 522.4466851219624,
+        "ok": true,
+        "part_count": 1,
+        "parts": [
+          {
+            "alive": true,
+            "assembly_id": 0,
+            "attach_node": null,
+            "color": "#8a9099",
+            "def": "ctrl_uncrewed",
+            "fill": 1.0,
+            "geometry_editability": {
+              "extend_bottom": true,
+              "extend_top": true,
+              "height": true,
+              "mean_diameter": true,
+              "r_bottom": true,
+              "r_top": true
+            },
+            "geometry_locks": {
+              "bottom": false,
+              "height": false,
+              "top": false
+            },
+            "height_m": 2.9,
+            "hp": 600.0,
+            "kind": "controller",
+            "node_occupancy": {
+              "bottom": "free",
+              "top": "free"
+            },
+            "parent": null,
+            "parent_node": null,
+            "position_local_m": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "r_bottom_m": 1.0,
+            "r_top_m": 1.0,
+            "uid": 0
+          }
+        ],
+        "primary_uid": 0,
+        "revision": 10,
+        "stage_plan": [],
+        "total_mass_kg": 522.4466851219624,
+        "warnings": [
+          "no_engine: craft has no engine part",
+          "stage_plan_pruned: removed part references were dropped from stage_plan"
+        ],
+        "wet_mass_kg": 522.4466851219624
+      },
+      "step": "cascade remove tank + engine subtree"
+    }
+  ]
+}

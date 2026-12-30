@@ -385,6 +385,7 @@ mod tests {
                     m
                 },
                 parts: None,
+                primary_uid: None,
                 engine: Some(crate::domain::propulsion::EngineSpec::chemical("t", 2000.0, 300.0)),
                 throttle: 0.0,
                 tags: BTreeMap::new(),

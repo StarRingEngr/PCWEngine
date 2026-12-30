@@ -1,0 +1,438 @@
+{
+  "craft": {
+    "axes": "pcw_body_z_down",
+    "bounds_max": [
+      1.0,
+      1.0,
+      6.48
+    ],
+    "bounds_min": [
+      -1.0,
+      -1.0,
+      -1.45
+    ],
+    "com": [
+      0.0,
+      0.0,
+      3.15958681
+    ],
+    "connections": [
+      {
+        "child_node": "top",
+        "child_uid": 1,
+        "kind": "stack",
+        "parent_node": "bottom",
+        "parent_uid": 0,
+        "type": "stack"
+      },
+      {
+        "child_node": "top",
+        "child_uid": 2,
+        "kind": "stack",
+        "parent_node": "bottom",
+        "parent_uid": 1,
+        "type": "stack"
+      }
+    ],
+    "contact_radius_m": 3.32041319,
+    "coordinate_system": "craft_local",
+    "entity_id": 1,
+    "format": "pcw.craft/1",
+    "label": "MVP 载具",
+    "name": "mvp_craft",
+    "parts": [
+      {
+        "attach_node": null,
+        "category": "command",
+        "color": "#8a9099",
+        "crew": 0,
+        "def": "ctrl_uncrewed",
+        "fill": 1.0,
+        "height_m": 2.9,
+        "kind": "controller",
+        "mvp_visible": true,
+        "name": "无人控制舱",
+        "parent": null,
+        "parent_node": null,
+        "pos": [
+          -0.0,
+          0.0,
+          -0.0
+        ],
+        "position_local_m": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "r_bottom_m": 1.0,
+        "r_top_m": 1.0,
+        "render": true,
+        "role": "controller",
+        "rot": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "size": [
+          2.0,
+          2.0,
+          2.9
+        ],
+        "source_ref": {
+          "created_by": "craft-serve"
+        },
+        "stage": null,
+        "uid": 0
+      },
+      {
+        "attach_node": "top",
+        "category": "fuel",
+        "color": "#c7d0da",
+        "crew": 0,
+        "def": "tank_steel_kerolox",
+        "fill": 1.0,
+        "height_m": 3.5,
+        "kind": "tank",
+        "mvp_visible": true,
+        "name": "钢制煤油/液氧储罐",
+        "parent": 0,
+        "parent_node": "bottom",
+        "pos": [
+          -0.0,
+          0.0,
+          3.2
+        ],
+        "position_local_m": [
+          0.0,
+          -3.2,
+          0.0
+        ],
+        "r_bottom_m": 1.0,
+        "r_top_m": 1.0,
+        "render": true,
+        "role": "tank",
+        "rot": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "size": [
+          2.0,
+          2.0,
+          3.5
+        ],
+        "source_ref": {
+          "created_by": "craft-serve"
+        },
+        "stage": null,
+        "uid": 1
+      },
+      {
+        "attach_node": "top",
+        "category": "engine",
+        "color": "#b06a3a",
+        "crew": 0,
+        "def": "engine_kerolox_liquid",
+        "fill": 1.0,
+        "gimbal_rate_deg_s": 18.0,
+        "height_m": 1.53,
+        "kind": "engine",
+        "max_gimbal_deg": 8.0,
+        "min_throttle": 0.05,
+        "mvp_visible": true,
+        "name": "煤油/液氧液体发动机",
+        "nozzle_length_m": 0.78,
+        "parent": 1,
+        "parent_node": "bottom",
+        "pos": [
+          -0.0,
+          0.0,
+          5.715
+        ],
+        "position_local_m": [
+          0.0,
+          -5.715,
+          0.0
+        ],
+        "r_bottom_m": 0.55,
+        "r_top_m": 0.65,
+        "render": true,
+        "role": "engine",
+        "rot": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "size": [
+          1.3,
+          1.3,
+          1.53
+        ],
+        "source_ref": {
+          "created_by": "craft-serve"
+        },
+        "stage": null,
+        "uid": 2
+      }
+    ],
+    "primary_uid": 0,
+    "source": {
+      "adapter": "craft-serve",
+      "kind": "native",
+      "version": 1
+    },
+    "stage_plan": [
+      {
+        "actions": [
+          {
+            "label": "点火 主发动机",
+            "parts": [
+              2
+            ],
+            "type": "ignite_engines"
+          }
+        ],
+        "index": 0,
+        "name": "第一级"
+      }
+    ],
+    "stages": [
+      {
+        "index": 0,
+        "parts": [
+          2
+        ]
+      }
+    ],
+    "units": "m,kg,s",
+    "warnings": []
+  },
+  "format": "pcw.craft/1",
+  "scenario": {
+    "commands": [],
+    "description": "Default Earth launch-pad scenario for a pcw.craft/1 craft (v3 rigid-body ground).",
+    "domains": {
+      "atmosphere": {
+        "aero_damping_coeff": 0.55,
+        "aero_model": "full",
+        "area": 1.0,
+        "body": "Earth",
+        "cd": 0.0,
+        "cl": 0.0,
+        "rho0": 1.225,
+        "scale_height": 8500.0,
+        "sea_level_pressure_pa": 101325.0,
+        "top_altitude": 200000.0
+      },
+      "flight_control": {
+        "allow_ground_rotation": false,
+        "attitude_error_limit_deg": 30.0,
+        "damping_ratio": 0.9,
+        "enabled": true,
+        "integral_limit_rad_s": 0.8,
+        "integral_time_constant_s": 2.0,
+        "max_desired_angular_rate_deg_s": 45.0,
+        "max_target_rate_deg_s": 15.0,
+        "natural_frequency_rad_s": 2.2,
+        "rcs_response_time_s": 0.08,
+        "rcs_torque_nm": {
+          "x": 12000.0,
+          "y": 12000.0,
+          "z": 4000.0
+        },
+        "step_ticks": 1,
+        "tvc_actuator_time_constant_s": 0.08,
+        "tvc_max_gimbal_angle_deg": 8.0,
+        "tvc_max_gimbal_rate_deg_s": 20.0,
+        "tvc_min_thrust_fraction": 0.03
+      },
+      "ground": {
+        "body": "Earth",
+        "collision_model": "rigid_body",
+        "friction_mu": 0.3,
+        "landed_speed_threshold": 5.0,
+        "restitution": 0.0,
+        "step_ticks": 1
+      },
+      "orbit": {
+        "include_perturbations": false,
+        "integrator": "rk4",
+        "step_ticks": 1
+      },
+      "propulsion": {
+        "step_ticks": 1
+      },
+      "structure": {
+        "step_ticks": 1
+      },
+      "thermal": {
+        "max_internal_dt": 0.5,
+        "step_ticks": 10
+      }
+    },
+    "dt_core": 0.05,
+    "entities": [
+      {
+        "ang_vel": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 0.0
+        },
+        "attitude": {
+          "w": 0.7071067811865476,
+          "x": 0.0,
+          "y": -0.7071067811865476,
+          "z": 0.0
+        },
+        "dry_mass": null,
+        "engine": null,
+        "frame": "Earth",
+        "inertia_diag": null,
+        "kind": "vessel",
+        "landed": false,
+        "mass": null,
+        "name": "MVP 载具",
+        "parts": [
+          {
+            "color": "#8a9099",
+            "def": "ctrl_uncrewed",
+            "fill": 1.0,
+            "height_m": 2.9,
+            "parent": null,
+            "pos": {
+              "x": -0.0,
+              "y": 0.0,
+              "z": -0.0
+            },
+            "position_local_m": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 0.0
+            },
+            "r_bottom_m": 1.0,
+            "r_top_m": 1.0,
+            "uid": 0
+          },
+          {
+            "attach_node": "top",
+            "color": "#c7d0da",
+            "def": "tank_steel_kerolox",
+            "fill": 1.0,
+            "height_m": 3.5,
+            "parent": 0,
+            "parent_node": "bottom",
+            "pos": {
+              "x": -0.0,
+              "y": 0.0,
+              "z": 3.2
+            },
+            "position_local_m": {
+              "x": 0.0,
+              "y": -3.2,
+              "z": 0.0
+            },
+            "r_bottom_m": 1.0,
+            "r_top_m": 1.0,
+            "uid": 1
+          },
+          {
+            "attach_node": "top",
+            "color": "#b06a3a",
+            "def": "engine_kerolox_liquid",
+            "fill": 1.0,
+            "gimbal_rate_deg_s": 18.0,
+            "height_m": 1.53,
+            "max_gimbal_deg": 8.0,
+            "min_throttle": 0.05,
+            "nozzle_length_m": 0.78,
+            "parent": 1,
+            "parent_node": "bottom",
+            "pos": {
+              "x": -0.0,
+              "y": 0.0,
+              "z": 5.715
+            },
+            "position_local_m": {
+              "x": 0.0,
+              "y": -5.715,
+              "z": 0.0
+            },
+            "r_bottom_m": 0.55,
+            "r_top_m": 0.65,
+            "uid": 2
+          }
+        ],
+        "pos": {
+          "x": 6371003.32041319,
+          "y": 0.0,
+          "z": 0.0
+        },
+        "primary_uid": 0,
+        "resources": {},
+        "stage_plan": [
+          {
+            "actions": [
+              {
+                "label": "点火 主发动机",
+                "parts": [
+                  2
+                ],
+                "type": "ignite_engines"
+              }
+            ],
+            "index": 0,
+            "name": "第一级"
+          }
+        ],
+        "tags": {
+          "contact_radius": "3.32041319"
+        },
+        "throttle": 0.0,
+        "vel": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 0.0
+        }
+      }
+    ],
+    "frames": [
+      {
+        "kind": "planet",
+        "mu": 398600441800000.0,
+        "name": "Earth",
+        "parent": null,
+        "pos": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 0.0
+        },
+        "radius": 6371000.0,
+        "rotation_rate": 0.0,
+        "soi_radius": 924000000.0,
+        "vel": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 0.0
+        }
+      }
+    ],
+    "granted": [],
+    "history": {
+      "enabled": false,
+      "interval_ticks": 100,
+      "max_frames": 64
+    },
+    "initial_time_scale": 1.0,
+    "min_time_scale": null,
+    "name": "craft_launch",
+    "per_tick_budget_us": null,
+    "rebase_threshold": 100000000.0,
+    "root_mu": 0.0,
+    "root_name": "SSB",
+    "seed": 0,
+    "time_mode": "single_player"
+  }
+}

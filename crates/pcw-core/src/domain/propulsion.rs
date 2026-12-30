@@ -106,6 +106,9 @@ pub struct EngineSpec {
     /// Nozzle exit radius (m). Ae = pi * r_exit².
     #[serde(default)]
     pub nozzle_exit_radius_m: f64,
+    /// Nozzle bell length (m); 0 disables the v4 divergence-efficiency model (legacy).
+    #[serde(default)]
+    pub nozzle_length_m: f64,
     /// Altitude where ambient pressure equals the full-throttle nozzle exit pressure (m).
     #[serde(default)]
     pub design_altitude_m: f64,
@@ -147,6 +150,7 @@ impl Default for EngineSpec {
             nozzle_area_ratio: 0.0,
             chamber_pressure_pa: 0.0,
             nozzle_exit_radius_m: 0.0,
+            nozzle_length_m: 0.0,
             design_altitude_m: 0.0,
             gamma: 1.2,
             min_throttle: 0.0,
@@ -410,6 +414,48 @@ impl PropulsionModel {
     }
 }
 
+/// True if the engine part can reach at least one part holding propellant in the current
+/// assembly joint graph (legacy entities without assembly are always supplied).
+fn engine_has_fuel_supply(e: &crate::state::Entity, engine_uid: u32, prop_key: &str) -> bool {
+    let Some(asm) = &e.assembly else { return true };
+    let Some(eng) = asm.parts.iter().find(|p| p.uid == engine_uid) else { return false };
+    if eng.destroyed || eng.hp <= 0.0 {
+        return false;
+    }
+    let has_fuel = |uid: u32| -> bool {
+        asm.parts
+            .iter()
+            .find(|p| p.uid == uid)
+            .map(|p| {
+                !p.destroyed
+                    && p.hp > 0.0
+                    && p.resources
+                        .get(prop_key)
+                        .map(|r| r.amount > 1e-12)
+                        .unwrap_or(false)
+            })
+            .unwrap_or(false)
+    };
+    if has_fuel(engine_uid) {
+        return true;
+    }
+    let mut seen = std::collections::BTreeSet::new();
+    let mut stack = vec![engine_uid];
+    seen.insert(engine_uid);
+    while let Some(u) = stack.pop() {
+        for j in &asm.joints {
+            let v = if j.a == u { j.b } else if j.b == u { j.a } else { continue };
+            if has_fuel(v) {
+                return true;
+            }
+            if seen.insert(v) {
+                stack.push(v);
+            }
+        }
+    }
+    false
+}
+
 impl DomainModel for PropulsionModel {
     fn meta(&self) -> ModelMeta {
         ModelMeta {
@@ -445,7 +491,8 @@ impl DomainModel for PropulsionModel {
             if let Some(asm) = &snapshot.assembly {
                 for p in &asm.parts {
                     if let Some(spec) = &p.engine {
-                        engines.push((p.uid, spec.clone(), p.pos_local, true));
+                        let mount = p.pos_local + p.engine_pivot_offset;
+                        engines.push((p.uid, spec.clone(), mount, true));
                     }
                 }
             }
@@ -472,9 +519,21 @@ impl DomainModel for PropulsionModel {
                     .get(&uid)
                     .cloned()
                     .unwrap_or_default();
-                let disabled = snapshot.tag_bool("crashed", false)
-                    || snapshot.tag_bool("structure_failed", false);
-                let gate = !disabled && if has_plan { prev.active } else { true };
+                // v4: engine health and propellant-flow connectivity decide thrust, never
+                // global crashed/structure_failed/touchdown. Destroyed engine loses thrust;
+                // a separated supply tank naturally disconnects the flow graph.
+                let engine_alive = snapshot
+                    .assembly
+                    .as_ref()
+                    .and_then(|asm| asm.parts.iter().find(|p| p.uid == uid))
+                    .map(|p| !p.destroyed && p.hp > 0.0)
+                    .unwrap_or(true);
+                let connected = if is_part {
+                    engine_has_fuel_supply(&snapshot, uid, &spec.propellant)
+                } else {
+                    true
+                };
+                let gate = engine_alive && connected && if has_plan { prev.active } else { true };
 
                 // FFRE reserved interface: no physics model yet.
                 if spec.kind == EngineKind::Ffre {
@@ -717,6 +776,9 @@ impl DomainModel for PropulsionModel {
                     }
                 } else if !depleted_now {
                     self.state.depleted_reported.remove(&(id, uid));
+                }
+                if !engine_alive {
+                    prev.active = false;
                 }
 
                 prev.throttle_effective = eff;

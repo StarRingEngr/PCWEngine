@@ -1,0 +1,21 @@
+{
+  "label": "real desktop window, mock page controllers, 10 rounds x (home->design->flight->design->flight->home)",
+  "rounds": 10,
+  "switches": 50,
+  "max_visible_windows": 1,
+  "always_one_visible_window": true,
+  "qt_messages": {
+    "warning_count": 0,
+    "error_count": 0,
+    "python_exception_count": 0,
+    "qml_typeerror_count": 0,
+    "qml_referenceerror_count": 0,
+    "swapped_times_error_count": 0,
+    "warnings": [],
+    "errors": [],
+    "other": [],
+    "python_exceptions": []
+  },
+  "all_frame_callbacks_disconnected": true,
+  "ok": true
+}

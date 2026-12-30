@@ -1,0 +1,59 @@
+{
+  "label": "mock_adapter_v5, real window",
+  "low": {
+    "ready": true,
+    "lod": "l0",
+    "altitudeM": 3.05,
+    "trajectoryMode": "low_local",
+    "heightExaggeration": 19,
+    "inset": {
+      "x": 950.8,
+      "y": 192.0,
+      "w": 343.2,
+      "h": 192.0,
+      "spanEastM": 2549.52,
+      "spanUpM": 59.03
+    },
+    "labels": [
+      {
+        "key": "launch",
+        "text": "发射点/历史起点 · 低空局部放大 · 高度夸张 ×19（非真实比例）",
+        "anchor": [
+          964.8,
+          251.4
+        ]
+      }
+    ],
+    "apoText": "18.7 m",
+    "periText": "0.0 m"
+  },
+  "low_history_points": 2,
+  "low_predicted_points": 8,
+  "high": {
+    "ready": true,
+    "lod": "l2",
+    "altitudeM": 150000.0,
+    "trajectoryMode": "globe",
+    "heightExaggeration": 1,
+    "labels": [
+      {
+        "key": "marker",
+        "text": "载具 ALT 150,000 m · V 1,800.1 m/s",
+        "x": 890.1,
+        "y": 451.5
+      },
+      {
+        "key": "launch",
+        "text": "发射点 (history[0])",
+        "x": 890.1,
+        "y": 473.5
+      }
+    ],
+    "apoText": "150,028.2 m",
+    "periText": "0.0 m"
+  },
+  "high_history_points": 0,
+  "high_predicted_points": 79,
+  "labels_non_overlapping": true,
+  "ui_does_not_compute_orbit": true
+}

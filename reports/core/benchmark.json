@@ -275,9 +275,14 @@
     "data:attachment_nodes",
     "data:craft_connections",
     "service:craft-serve",
+    "coords:craft_local_v4",
+    "parts:mvp_v4",
+    "damage:hp_explosion",
+    "query:trajectory",
+    "craft-serve:catalog/new/set_geometry",
     "batch"
   ],
-  "catalog_count": 18,
+  "catalog_count": 21,
   "part_catalog_native_defs": [
     {
       "aero": {
@@ -292,16 +297,22 @@
           ],
           "id": "top",
           "interface_type": "stack",
-          "normal": {
-            "x": 0.0,
-            "y": 0.0,
-            "z": -1.0
-          },
-          "position_m": {
-            "x": 0.0,
-            "y": 0.0,
-            "z": -1.45
-          },
+          "kind": "axial",
+          "local_position_m": [
+            0.0,
+            1.45,
+            -0.0
+          ],
+          "normal": [
+            0.0,
+            1.0,
+            -0.0
+          ],
+          "position_m": [
+            0.0,
+            0.0,
+            -1.45
+          ],
           "radius_m": 1.0
         },
         {
@@ -310,16 +321,22 @@
           ],
           "id": "bottom",
           "interface_type": "stack",
-          "normal": {
-            "x": 0.0,
-            "y": 0.0,
-            "z": 1.0
-          },
-          "position_m": {
-            "x": 0.0,
-            "y": 0.0,
-            "z": 1.45
-          },
+          "kind": "axial",
+          "local_position_m": [
+            0.0,
+            -1.45,
+            -0.0
+          ],
+          "normal": [
+            0.0,
+            -1.0,
+            -0.0
+          ],
+          "position_m": [
+            0.0,
+            0.0,
+            1.45
+          ],
           "radius_m": 1.0
         },
         {
@@ -328,29 +345,41 @@
           ],
           "id": "interior",
           "interface_type": "interior",
-          "normal": {
-            "x": 0.0,
-            "y": 0.0,
-            "z": -1.0
-          },
-          "position_m": {
-            "x": 0.0,
-            "y": 0.0,
-            "z": 0.0
-          },
+          "kind": "interior",
+          "local_position_m": [
+            0.0,
+            -0.0,
+            -0.0
+          ],
+          "normal": [
+            0.0,
+            1.0,
+            -0.0
+          ],
+          "position_m": [
+            0.0,
+            0.0,
+            0.0
+          ],
           "radius_m": 0.6
         }
       ],
+      "base_height_m": 0.0,
       "break_force": 500000.0,
       "category": "command",
       "dry_mass": 950.0,
       "engine": null,
       "id": "capsule_mk2",
+      "kind": "structure",
+      "max_hp": 600.0,
       "metadata": {
         "role": "command",
         "source": "builtin"
       },
+      "mvp_visible": false,
       "name": "Capsule Mk2",
+      "nozzle_length_m": 0.0,
+      "pivot_offset_m": 0.0,
       "property_schema": [
         {
           "advanced": false,
@@ -492,30 +521,42 @@
           ],
           "id": "mount",
           "interface_type": "interior",
-          "normal": {
-            "x": 0.0,
-            "y": 0.0,
-            "z": 1.0
-          },
-          "position_m": {
-            "x": 0.0,
-            "y": 0.0,
-            "z": 0.0
-          },
+          "kind": "interior",
+          "local_position_m": [
+            0.0,
+            -0.0,
+            -0.0
+          ],
+          "normal": [
+            0.0,
+            -1.0,
+            -0.0
+          ],
+          "position_m": [
+            0.0,
+            0.0,
+            0.0
+          ],
           "radius_m": 0.2
         }
       ],
+      "base_height_m": 0.0,
       "break_force": 100000.0,
       "category": "command",
       "dry_mass": 80.0,
       "engine": null,
       "id": "crew_member",
+      "kind": "structure",
+      "max_hp": 600.0,
       "metadata": {
         "render": "false",
         "role": "crew",
         "source": "builtin"
       },
+      "mvp_visible": false,
       "name": "Crew Member",
+      "nozzle_length_m": 0.0,
+      "pivot_offset_m": 0.0,
       "property_schema": [
         {
           "advanced": false,
@@ -651,16 +692,22 @@
           ],
           "id": "top",
           "interface_type": "stack",
-          "normal": {
-            "x": 0.0,
-            "y": 0.0,
-            "z": -1.0
-          },
-          "position_m": {
-            "x": 0.0,
-            "y": 0.0,
-            "z": -1.45
-          },
+          "kind": "axial",
+          "local_position_m": [
+            0.0,
+            1.45,
+            -0.0
+          ],
+          "normal": [
+            0.0,
+            1.0,
+            -0.0
+          ],
+          "position_m": [
+            0.0,
+            0.0,
+            -1.45
+          ],
           "radius_m": 0.9
         },
         {
@@ -669,19 +716,26 @@
           ],
           "id": "bottom",
           "interface_type": "stack",
-          "normal": {
-            "x": 0.0,
-            "y": 0.0,
-            "z": 1.0
-          },
-          "position_m": {
-            "x": 0.0,
-            "y": 0.0,
-            "z": 1.45
-          },
+          "kind": "axial",
+          "local_position_m": [
+            0.0,
+            -1.45,
+            -0.0
+          ],
+          "normal": [
+            0.0,
+            -1.0,
+            -0.0
+          ],
+          "position_m": [
+            0.0,
+            0.0,
+            1.45
+          ],
           "radius_m": 0.9
         }
       ],
+      "base_height_m": 0.0,
       "break_force": 500000.0,
       "category": "engine",
       "dry_mass": 560.0,
@@ -702,6 +756,7 @@
         "name": "Chem-M2",
         "nozzle_area_ratio": 8.0,
         "nozzle_exit_radius_m": 0.17,
+        "nozzle_length_m": 0.0,
         "power_draw_w": 0.0,
         "power_resource": "power",
         "propellant": "kerolox",
@@ -715,12 +770,17 @@
         "thrust_vac": 130000.0
       },
       "id": "engine_chem_m2",
+      "kind": "structure",
+      "max_hp": 600.0,
       "metadata": {
         "role": "engine",
         "source": "builtin"
       },
+      "mvp_visible": false,
       "name": "Liquid Engine M2",
       "nozzle_exit_radius_m": 0.17,
+      "nozzle_length_m": 0.0,
+      "pivot_offset_m": 0.0,
       "property_schema": [
         {
           "advanced": false,
@@ -1043,16 +1103,22 @@
           ],
           "id": "top",
           "interface_type": "stack",
-          "normal": {
-            "x": 0.0,
-            "y": 0.0,
-            "z": -1.0
-          },
-          "position_m": {
-            "x": 0.0,
-            "y": 0.0,
-            "z": -1.75
-          },
+          "kind": "axial",
+          "local_position_m": [
+            0.0,
+            1.75,
+            -0.0
+          ],
+          "normal": [
+            0.0,
+            1.0,
+            -0.0
+          ],
+          "position_m": [
+            0.0,
+            0.0,
+            -1.75
+          ],
           "radius_m": 1.0
         },
         {
@@ -1061,29 +1127,41 @@
           ],
           "id": "bottom",
           "interface_type": "stack",
-          "normal": {
-            "x": 0.0,
-            "y": 0.0,
-            "z": 1.0
-          },
-          "position_m": {
-            "x": 0.0,
-            "y": 0.0,
-            "z": 1.75
-          },
+          "kind": "axial",
+          "local_position_m": [
+            0.0,
+            -1.75,
+            -0.0
+          ],
+          "normal": [
+            0.0,
+            -1.0,
+            -0.0
+          ],
+          "position_m": [
+            0.0,
+            0.0,
+            1.75
+          ],
           "radius_m": 1.0
         }
       ],
+      "base_height_m": 0.0,
       "break_force": 500000.0,
       "category": "fuel",
       "dry_mass": 420.0,
       "engine": null,
       "id": "fuel_tank_medium",
+      "kind": "structure",
+      "max_hp": 600.0,
       "metadata": {
         "role": "tank",
         "source": "builtin"
       },
+      "mvp_visible": false,
       "name": "Fuel Tank M",
+      "nozzle_length_m": 0.0,
+      "pivot_offset_m": 0.0,
       "property_schema": [
         {
           "advanced": false,
@@ -1225,16 +1303,22 @@
           ],
           "id": "top",
           "interface_type": "stack",
-          "normal": {
-            "x": 0.0,
-            "y": 0.0,
-            "z": -1.0
-          },
-          "position_m": {
-            "x": 0.0,
-            "y": 0.0,
-            "z": -0.175
-          },
+          "kind": "axial",
+          "local_position_m": [
+            0.0,
+            0.175,
+            -0.0
+          ],
+          "normal": [
+            0.0,
+            1.0,
+            -0.0
+          ],
+          "position_m": [
+            0.0,
+            0.0,
+            -0.175
+          ],
           "radius_m": 0.35
         },
         {
@@ -1243,33 +1327,45 @@
           ],
           "id": "bottom",
           "interface_type": "stack",
-          "normal": {
-            "x": 0.0,
-            "y": 0.0,
-            "z": 1.0
-          },
-          "position_m": {
-            "x": 0.0,
-            "y": 0.0,
-            "z": 0.175
-          },
+          "kind": "axial",
+          "local_position_m": [
+            0.0,
+            -0.175,
+            -0.0
+          ],
+          "normal": [
+            0.0,
+            -1.0,
+            -0.0
+          ],
+          "position_m": [
+            0.0,
+            0.0,
+            0.175
+          ],
           "radius_m": 0.35
         }
       ],
+      "base_height_m": 0.0,
       "break_force": 200000.0,
       "category": "structure",
       "dry_mass": 65.0,
       "engine": null,
       "id": "parachute_canister",
+      "kind": "structure",
+      "max_hp": 600.0,
       "metadata": {
         "role": "parachute",
         "source": "builtin"
       },
+      "mvp_visible": false,
       "name": "Parachute Canister",
+      "nozzle_length_m": 0.0,
       "parachute": {
         "canopy_area_m2": 60.0,
         "drag_coefficient": 1.4
       },
+      "pivot_offset_m": 0.0,
       "property_schema": [
         {
           "advanced": false,
@@ -1407,6 +1503,983 @@
       "stiffness": 100000000.0
     }
   ],
+  "part_catalog_mvp_defs": [
+    {
+      "aero": {
+        "drag_coefficient": 0.75,
+        "normal_force_slope_per_rad": 1.2,
+        "reference_area_m2": 3.141592653589793
+      },
+      "attachment_nodes": [
+        {
+          "accepts": [
+            "stack"
+          ],
+          "id": "top",
+          "interface_type": "stack",
+          "kind": "axial",
+          "local_position_m": [
+            0.0,
+            1.45,
+            -0.0
+          ],
+          "normal": [
+            0.0,
+            1.0,
+            -0.0
+          ],
+          "position_m": [
+            0.0,
+            0.0,
+            -1.45
+          ],
+          "radius_m": 1.0
+        },
+        {
+          "accepts": [
+            "stack"
+          ],
+          "id": "bottom",
+          "interface_type": "stack",
+          "kind": "axial",
+          "local_position_m": [
+            0.0,
+            -1.45,
+            -0.0
+          ],
+          "normal": [
+            0.0,
+            -1.0,
+            -0.0
+          ],
+          "position_m": [
+            0.0,
+            0.0,
+            1.45
+          ],
+          "radius_m": 1.0
+        }
+      ],
+      "base_height_m": 0.0,
+      "break_force": 600000.0,
+      "category": "command",
+      "dry_mass": 522.4466851219624,
+      "engine": null,
+      "id": "ctrl_uncrewed",
+      "kind": "controller",
+      "max_hp": 600.0,
+      "metadata": {
+        "mvp": "true",
+        "role": "controller",
+        "source": "builtin"
+      },
+      "mvp_visible": true,
+      "name": "无人控制舱",
+      "nozzle_length_m": 0.0,
+      "pivot_offset_m": 0.0,
+      "property_schema": [
+        {
+          "advanced": false,
+          "editable": true,
+          "group": "外观",
+          "key": "color",
+          "kind": "string",
+          "label": "颜色",
+          "max": null,
+          "min": null,
+          "options": [],
+          "step": null,
+          "unit": "",
+          "value": "#8a9099"
+        },
+        {
+          "advanced": false,
+          "editable": false,
+          "group": "基础",
+          "key": "dry_mass_kg",
+          "kind": "number",
+          "label": "干质量",
+          "max": null,
+          "min": null,
+          "options": [],
+          "step": null,
+          "unit": "kg",
+          "value": 522.4466851219624
+        },
+        {
+          "advanced": false,
+          "editable": false,
+          "group": "结构",
+          "key": "r_bottom_m",
+          "kind": "number",
+          "label": "底半径",
+          "max": null,
+          "min": null,
+          "options": [],
+          "step": null,
+          "unit": "m",
+          "value": 1.0
+        },
+        {
+          "advanced": false,
+          "editable": false,
+          "group": "结构",
+          "key": "r_top_m",
+          "kind": "number",
+          "label": "顶半径",
+          "max": null,
+          "min": null,
+          "options": [],
+          "step": null,
+          "unit": "m",
+          "value": 1.0
+        },
+        {
+          "advanced": false,
+          "editable": false,
+          "group": "结构",
+          "key": "height_m",
+          "kind": "number",
+          "label": "高度",
+          "max": null,
+          "min": null,
+          "options": [],
+          "step": null,
+          "unit": "m",
+          "value": 2.9
+        }
+      ],
+      "resources": {},
+      "shape": {
+        "editable": true,
+        "height_m": 2.9,
+        "height_max_m": 20.0,
+        "height_min_m": 0.3,
+        "r_bottom_m": 1.0,
+        "r_max_m": 5.0,
+        "r_min_m": 0.15,
+        "r_top_m": 1.0
+      },
+      "size": {
+        "x": 2.0,
+        "y": 2.0,
+        "z": 2.9
+      },
+      "stiffness": 100000000.0
+    },
+    {
+      "aero": {
+        "drag_coefficient": 0.75,
+        "normal_force_slope_per_rad": 2.6,
+        "reference_area_m2": 0.9503317777109126
+      },
+      "attachment_nodes": [
+        {
+          "accepts": [
+            "stack"
+          ],
+          "id": "top",
+          "interface_type": "stack",
+          "kind": "axial",
+          "local_position_m": [
+            0.0,
+            0.765,
+            -0.0
+          ],
+          "normal": [
+            0.0,
+            1.0,
+            -0.0
+          ],
+          "position_m": [
+            0.0,
+            0.0,
+            -0.765
+          ],
+          "radius_m": 0.65
+        },
+        {
+          "accepts": [
+            "stack"
+          ],
+          "id": "bottom",
+          "interface_type": "stack",
+          "kind": "axial",
+          "local_position_m": [
+            0.0,
+            -0.765,
+            -0.0
+          ],
+          "normal": [
+            0.0,
+            -1.0,
+            -0.0
+          ],
+          "position_m": [
+            0.0,
+            0.0,
+            0.765
+          ],
+          "radius_m": 0.65
+        }
+      ],
+      "base_height_m": 0.75,
+      "break_force": 700000.0,
+      "category": "engine",
+      "dry_mass": 460.0,
+      "engine": {
+        "chamber_pressure_pa": 3000000.0,
+        "design_altitude_m": 3000.0,
+        "gamma": 1.2,
+        "gimbal_max_deg": 8.0,
+        "gimbal_max_rate_deg_s": 18.0,
+        "gimbal_response_time_s": 0.08,
+        "isp_vac": 330.0,
+        "kind": "chemical",
+        "metadata": {
+          "divergence_efficiency": "0.937871",
+          "precision": "v4-mvp-effective",
+          "source": "builtin"
+        },
+        "min_throttle": 0.05,
+        "name": "Kerolox-L",
+        "nozzle_area_ratio": 21.00694444444445,
+        "nozzle_exit_radius_m": 0.55,
+        "nozzle_length_m": 0.78,
+        "power_draw_w": 0.0,
+        "power_resource": "power",
+        "propellant": "kerolox",
+        "propellant_kind": "kerolox",
+        "throttle_response_time_s": 0.1,
+        "thrust_dir_body": {
+          "x": -0.0,
+          "y": 0.0,
+          "z": -1.0
+        },
+        "thrust_vac": 200000.0
+      },
+      "id": "engine_kerolox_liquid",
+      "kind": "engine",
+      "max_hp": 700.0,
+      "metadata": {
+        "mvp": "true",
+        "role": "engine",
+        "source": "builtin"
+      },
+      "mvp_visible": true,
+      "name": "煤油/液氧液体发动机",
+      "nozzle_exit_radius_m": 0.55,
+      "nozzle_length_m": 0.78,
+      "pivot_offset_m": 0.75,
+      "property_schema": [
+        {
+          "advanced": false,
+          "editable": true,
+          "group": "推进",
+          "key": "max_gimbal_deg",
+          "kind": "number",
+          "label": "摆管最大角度",
+          "max": 15.0,
+          "min": 0.0,
+          "options": [],
+          "step": 0.5,
+          "unit": "°",
+          "value": 8.0
+        },
+        {
+          "advanced": false,
+          "editable": true,
+          "group": "推进",
+          "key": "nozzle_length_m",
+          "kind": "number",
+          "label": "喷管长度",
+          "max": 2.0,
+          "min": 0.3,
+          "options": [],
+          "step": 0.01,
+          "unit": "m",
+          "value": 0.78
+        },
+        {
+          "advanced": false,
+          "editable": true,
+          "group": "推进",
+          "key": "gimbal_rate_deg_s",
+          "kind": "number",
+          "label": "摆管角速度",
+          "max": 60.0,
+          "min": 0.0,
+          "options": [],
+          "step": 1.0,
+          "unit": "°/s",
+          "value": 18.0
+        },
+        {
+          "advanced": false,
+          "editable": true,
+          "group": "推进",
+          "key": "min_throttle",
+          "kind": "number",
+          "label": "最小节流",
+          "max": 0.8,
+          "min": 0.0,
+          "options": [],
+          "step": 0.01,
+          "unit": "",
+          "value": 0.05
+        },
+        {
+          "advanced": false,
+          "editable": false,
+          "group": "推进",
+          "key": "nozzle_exit_radius_m",
+          "kind": "number",
+          "label": "喷口出口半径",
+          "max": 2.0,
+          "min": 0.05,
+          "options": [],
+          "step": 0.01,
+          "unit": "m",
+          "value": 0.55
+        },
+        {
+          "advanced": false,
+          "editable": false,
+          "group": "推进",
+          "key": "vacuum_thrust_n",
+          "kind": "number",
+          "label": "真空推力",
+          "max": null,
+          "min": null,
+          "options": [],
+          "step": null,
+          "unit": "N",
+          "value": 200000.0
+        },
+        {
+          "advanced": false,
+          "editable": false,
+          "group": "推进",
+          "key": "vacuum_isp_s",
+          "kind": "number",
+          "label": "真空比冲",
+          "max": null,
+          "min": null,
+          "options": [],
+          "step": null,
+          "unit": "s",
+          "value": 330.0
+        },
+        {
+          "advanced": false,
+          "editable": false,
+          "group": "结构",
+          "key": "base_height_m",
+          "kind": "number",
+          "label": "固定基座高度",
+          "max": null,
+          "min": null,
+          "options": [],
+          "step": null,
+          "unit": "m",
+          "value": 0.75
+        },
+        {
+          "advanced": false,
+          "editable": false,
+          "group": "结构",
+          "key": "pivot_offset_m",
+          "kind": "number",
+          "label": "枢轴偏移",
+          "max": null,
+          "min": null,
+          "options": [],
+          "step": null,
+          "unit": "m",
+          "value": 0.75
+        },
+        {
+          "advanced": false,
+          "editable": false,
+          "group": "结构",
+          "key": "height_m",
+          "kind": "number",
+          "label": "总高度(生成)",
+          "max": null,
+          "min": null,
+          "options": [],
+          "step": null,
+          "unit": "m",
+          "value": 1.53
+        },
+        {
+          "advanced": false,
+          "editable": false,
+          "group": "基础",
+          "key": "dry_mass_kg",
+          "kind": "number",
+          "label": "干质量",
+          "max": null,
+          "min": null,
+          "options": [],
+          "step": null,
+          "unit": "kg",
+          "value": 460.0
+        }
+      ],
+      "resources": {},
+      "shape": {
+        "editable": false,
+        "height_m": 1.53,
+        "height_max_m": 3.0,
+        "height_min_m": 0.3,
+        "r_bottom_m": 0.55,
+        "r_max_m": 2.0,
+        "r_min_m": 0.2,
+        "r_top_m": 0.65
+      },
+      "size": {
+        "x": 1.3,
+        "y": 1.3,
+        "z": 1.53
+      },
+      "stiffness": 150000000.0
+    },
+    {
+      "aero": {
+        "drag_coefficient": 0.55,
+        "normal_force_slope_per_rad": 2.2,
+        "reference_area_m2": 3.141592653589793
+      },
+      "attachment_nodes": [
+        {
+          "accepts": [
+            "stack"
+          ],
+          "id": "top",
+          "interface_type": "stack",
+          "kind": "axial",
+          "local_position_m": [
+            0.0,
+            1.75,
+            -0.0
+          ],
+          "normal": [
+            0.0,
+            1.0,
+            -0.0
+          ],
+          "position_m": [
+            0.0,
+            0.0,
+            -1.75
+          ],
+          "radius_m": 1.0
+        },
+        {
+          "accepts": [
+            "stack"
+          ],
+          "id": "bottom",
+          "interface_type": "stack",
+          "kind": "axial",
+          "local_position_m": [
+            0.0,
+            -1.75,
+            -0.0
+          ],
+          "normal": [
+            0.0,
+            -1.0,
+            -0.0
+          ],
+          "position_m": [
+            0.0,
+            0.0,
+            1.75
+          ],
+          "radius_m": 1.0
+        }
+      ],
+      "base_height_m": 0.0,
+      "break_force": 500000.0,
+      "category": "fuel",
+      "dry_mass": 678.1913140936966,
+      "engine": null,
+      "id": "tank_steel_kerolox",
+      "kind": "tank",
+      "max_hp": 900.0,
+      "metadata": {
+        "mvp": "true",
+        "role": "tank",
+        "source": "builtin"
+      },
+      "mvp_visible": true,
+      "name": "钢制煤油/液氧储罐",
+      "nozzle_length_m": 0.0,
+      "pivot_offset_m": 0.0,
+      "property_schema": [
+        {
+          "advanced": false,
+          "editable": true,
+          "group": "推进",
+          "key": "fill",
+          "kind": "number",
+          "label": "加注比例",
+          "max": 1.0,
+          "min": 0.0,
+          "options": [],
+          "step": 0.05,
+          "unit": "",
+          "value": 1.0
+        },
+        {
+          "advanced": false,
+          "editable": false,
+          "group": "推进",
+          "key": "capacity_kg",
+          "kind": "number",
+          "label": "推进剂容量",
+          "max": null,
+          "min": null,
+          "options": [],
+          "step": null,
+          "unit": "kg",
+          "value": 11080.979168866575
+        },
+        {
+          "advanced": false,
+          "editable": false,
+          "group": "基础",
+          "key": "dry_mass_kg",
+          "kind": "number",
+          "label": "干质量",
+          "max": null,
+          "min": null,
+          "options": [],
+          "step": null,
+          "unit": "kg",
+          "value": 678.1913140936966
+        },
+        {
+          "advanced": false,
+          "editable": false,
+          "group": "结构",
+          "key": "r_bottom_m",
+          "kind": "number",
+          "label": "底半径",
+          "max": null,
+          "min": null,
+          "options": [],
+          "step": null,
+          "unit": "m",
+          "value": 1.0
+        },
+        {
+          "advanced": false,
+          "editable": false,
+          "group": "结构",
+          "key": "r_top_m",
+          "kind": "number",
+          "label": "顶半径",
+          "max": null,
+          "min": null,
+          "options": [],
+          "step": null,
+          "unit": "m",
+          "value": 1.0
+        },
+        {
+          "advanced": false,
+          "editable": false,
+          "group": "结构",
+          "key": "height_m",
+          "kind": "number",
+          "label": "高度",
+          "max": null,
+          "min": null,
+          "options": [],
+          "step": null,
+          "unit": "m",
+          "value": 3.5
+        },
+        {
+          "advanced": false,
+          "editable": false,
+          "group": "推进",
+          "key": "propellant_density_kg_m3",
+          "kind": "number",
+          "label": "推进剂密度",
+          "max": null,
+          "min": null,
+          "options": [],
+          "step": null,
+          "unit": "kg/m³",
+          "value": 1015.0
+        }
+      ],
+      "resources": {
+        "kerolox": {
+          "capacity": 11080.979168866575,
+          "density": 1.0,
+          "fill": 1.0
+        }
+      },
+      "shape": {
+        "editable": true,
+        "height_m": 3.5,
+        "height_max_m": 20.0,
+        "height_min_m": 0.4,
+        "r_bottom_m": 1.0,
+        "r_max_m": 5.0,
+        "r_min_m": 0.2,
+        "r_top_m": 1.0
+      },
+      "size": {
+        "x": 2.0,
+        "y": 2.0,
+        "z": 3.5
+      },
+      "stiffness": 100000000.0
+    }
+  ],
+  "v4_nozzle_tables": {
+    "0.30": {
+      "eta": 0.7860907980120406,
+      "thrust_vac": 157218.15960240812,
+      "isp_vac": 259.4099633439734,
+      "rows": [
+        {
+          "altitude_m": 0.0,
+          "ambient_pressure_pa": 101325.0,
+          "exit_pressure_pa": 14277.084198808869,
+          "pe_over_pa": 0.14090386576668018,
+          "thrust_n": 60925.7922258499,
+          "mass_flow_kg_s": 61.80098260472293,
+          "design_altitude_m": 3000.0,
+          "vacuum": false
+        },
+        {
+          "altitude_m": 3000.0,
+          "ambient_pressure_pa": 71192.82180882803,
+          "exit_pressure_pa": 14277.084198808869,
+          "pe_over_pa": 0.20054106349579315,
+          "thrust_n": 89561.35869256835,
+          "mass_flow_kg_s": 61.80098260472293,
+          "design_altitude_m": 3000.0,
+          "vacuum": false
+        },
+        {
+          "altitude_m": 10000.0,
+          "ambient_pressure_pa": 31245.10063712111,
+          "exit_pressure_pa": 14277.084198808869,
+          "pe_over_pa": 0.4569383329764926,
+          "thrust_n": 127524.94756917645,
+          "mass_flow_kg_s": 61.80098260472293,
+          "design_altitude_m": 3000.0,
+          "vacuum": false
+        },
+        {
+          "altitude_m": 30000.0,
+          "ambient_pressure_pa": 2971.0677732285412,
+          "exit_pressure_pa": 14277.084198808869,
+          "pe_over_pa": 4.805371431596301,
+          "thrust_n": 154394.65948377625,
+          "mass_flow_kg_s": 61.80098260472293,
+          "design_altitude_m": 3000.0,
+          "vacuum": false
+        },
+        {
+          "altitude_m": 50000.0,
+          "ambient_pressure_pa": 282.5160915830076,
+          "exit_pressure_pa": 14277.084198808869,
+          "pe_over_pa": 50.53547257719315,
+          "thrust_n": 156949.6755828621,
+          "mass_flow_kg_s": 61.80098260472293,
+          "design_altitude_m": 3000.0,
+          "vacuum": false
+        },
+        {
+          "altitude_m": null,
+          "ambient_pressure_pa": 0.0,
+          "exit_pressure_pa": 14277.084198808869,
+          "pe_over_pa": null,
+          "thrust_n": 157218.15960240812,
+          "mass_flow_kg_s": 61.80098260472293,
+          "design_altitude_m": 3000.0,
+          "vacuum": true
+        }
+      ]
+    },
+    "0.78": {
+      "eta": 0.9378706943713924,
+      "thrust_vac": 187574.13887427846,
+      "isp_vac": 309.49732914255947,
+      "rows": [
+        {
+          "altitude_m": 0.0,
+          "ambient_pressure_pa": 101325.0,
+          "exit_pressure_pa": 14277.084198808869,
+          "pe_over_pa": 0.14090386576668018,
+          "thrust_n": 91281.77149772024,
+          "mass_flow_kg_s": 61.800982604722925,
+          "design_altitude_m": 3000.0,
+          "vacuum": false
+        },
+        {
+          "altitude_m": 3000.0,
+          "ambient_pressure_pa": 71192.82180882803,
+          "exit_pressure_pa": 14277.084198808869,
+          "pe_over_pa": 0.20054106349579315,
+          "thrust_n": 119917.33796443869,
+          "mass_flow_kg_s": 61.800982604722925,
+          "design_altitude_m": 3000.0,
+          "vacuum": false
+        },
+        {
+          "altitude_m": 10000.0,
+          "ambient_pressure_pa": 31245.10063712111,
+          "exit_pressure_pa": 14277.084198808869,
+          "pe_over_pa": 0.4569383329764926,
+          "thrust_n": 157880.92684104678,
+          "mass_flow_kg_s": 61.800982604722925,
+          "design_altitude_m": 3000.0,
+          "vacuum": false
+        },
+        {
+          "altitude_m": 30000.0,
+          "ambient_pressure_pa": 2971.0677732285412,
+          "exit_pressure_pa": 14277.084198808869,
+          "pe_over_pa": 4.805371431596301,
+          "thrust_n": 184750.6387556466,
+          "mass_flow_kg_s": 61.800982604722925,
+          "design_altitude_m": 3000.0,
+          "vacuum": false
+        },
+        {
+          "altitude_m": 50000.0,
+          "ambient_pressure_pa": 282.5160915830076,
+          "exit_pressure_pa": 14277.084198808869,
+          "pe_over_pa": 50.53547257719315,
+          "thrust_n": 187305.65485473245,
+          "mass_flow_kg_s": 61.800982604722925,
+          "design_altitude_m": 3000.0,
+          "vacuum": false
+        },
+        {
+          "altitude_m": null,
+          "ambient_pressure_pa": 0.0,
+          "exit_pressure_pa": 14277.084198808869,
+          "pe_over_pa": null,
+          "thrust_n": 187574.13887427846,
+          "mass_flow_kg_s": 61.800982604722925,
+          "design_altitude_m": 3000.0,
+          "vacuum": true
+        }
+      ]
+    },
+    "1.20": {
+      "eta": 0.9706932074223826,
+      "thrust_vac": 194138.64148447654,
+      "isp_vac": 320.32875844938627,
+      "rows": [
+        {
+          "altitude_m": 0.0,
+          "ambient_pressure_pa": 101325.0,
+          "exit_pressure_pa": 14277.084198808869,
+          "pe_over_pa": 0.14090386576668018,
+          "thrust_n": 97846.27410791832,
+          "mass_flow_kg_s": 61.800982604722925,
+          "design_altitude_m": 3000.0,
+          "vacuum": false
+        },
+        {
+          "altitude_m": 3000.0,
+          "ambient_pressure_pa": 71192.82180882803,
+          "exit_pressure_pa": 14277.084198808869,
+          "pe_over_pa": 0.20054106349579315,
+          "thrust_n": 126481.84057463676,
+          "mass_flow_kg_s": 61.800982604722925,
+          "design_altitude_m": 3000.0,
+          "vacuum": false
+        },
+        {
+          "altitude_m": 10000.0,
+          "ambient_pressure_pa": 31245.10063712111,
+          "exit_pressure_pa": 14277.084198808869,
+          "pe_over_pa": 0.4569383329764926,
+          "thrust_n": 164445.42945124485,
+          "mass_flow_kg_s": 61.800982604722925,
+          "design_altitude_m": 3000.0,
+          "vacuum": false
+        },
+        {
+          "altitude_m": 30000.0,
+          "ambient_pressure_pa": 2971.0677732285412,
+          "exit_pressure_pa": 14277.084198808869,
+          "pe_over_pa": 4.805371431596301,
+          "thrust_n": 191315.14136584467,
+          "mass_flow_kg_s": 61.800982604722925,
+          "design_altitude_m": 3000.0,
+          "vacuum": false
+        },
+        {
+          "altitude_m": 50000.0,
+          "ambient_pressure_pa": 282.5160915830076,
+          "exit_pressure_pa": 14277.084198808869,
+          "pe_over_pa": 50.53547257719315,
+          "thrust_n": 193870.15746493053,
+          "mass_flow_kg_s": 61.800982604722925,
+          "design_altitude_m": 3000.0,
+          "vacuum": false
+        },
+        {
+          "altitude_m": null,
+          "ambient_pressure_pa": 0.0,
+          "exit_pressure_pa": 14277.084198808869,
+          "pe_over_pa": null,
+          "thrust_n": 194138.64148447654,
+          "mass_flow_kg_s": 61.800982604722925,
+          "design_altitude_m": 3000.0,
+          "vacuum": true
+        }
+      ]
+    },
+    "1.80": {
+      "eta": 0.9863160038179966,
+      "thrust_vac": 197263.2007635993,
+      "isp_vac": 325.4842812599389,
+      "rows": [
+        {
+          "altitude_m": 0.0,
+          "ambient_pressure_pa": 101325.0,
+          "exit_pressure_pa": 14277.084198808869,
+          "pe_over_pa": 0.14090386576668018,
+          "thrust_n": 100970.83338704109,
+          "mass_flow_kg_s": 61.800982604722925,
+          "design_altitude_m": 3000.0,
+          "vacuum": false
+        },
+        {
+          "altitude_m": 3000.0,
+          "ambient_pressure_pa": 71192.82180882803,
+          "exit_pressure_pa": 14277.084198808869,
+          "pe_over_pa": 0.20054106349579315,
+          "thrust_n": 129606.39985375953,
+          "mass_flow_kg_s": 61.800982604722925,
+          "design_altitude_m": 3000.0,
+          "vacuum": false
+        },
+        {
+          "altitude_m": 10000.0,
+          "ambient_pressure_pa": 31245.10063712111,
+          "exit_pressure_pa": 14277.084198808869,
+          "pe_over_pa": 0.4569383329764926,
+          "thrust_n": 167569.98873036762,
+          "mass_flow_kg_s": 61.800982604722925,
+          "design_altitude_m": 3000.0,
+          "vacuum": false
+        },
+        {
+          "altitude_m": 30000.0,
+          "ambient_pressure_pa": 2971.0677732285412,
+          "exit_pressure_pa": 14277.084198808869,
+          "pe_over_pa": 4.805371431596301,
+          "thrust_n": 194439.70064496744,
+          "mass_flow_kg_s": 61.800982604722925,
+          "design_altitude_m": 3000.0,
+          "vacuum": false
+        },
+        {
+          "altitude_m": 50000.0,
+          "ambient_pressure_pa": 282.5160915830076,
+          "exit_pressure_pa": 14277.084198808869,
+          "pe_over_pa": 50.53547257719315,
+          "thrust_n": 196994.7167440533,
+          "mass_flow_kg_s": 61.800982604722925,
+          "design_altitude_m": 3000.0,
+          "vacuum": false
+        },
+        {
+          "altitude_m": null,
+          "ambient_pressure_pa": 0.0,
+          "exit_pressure_pa": 14277.084198808869,
+          "pe_over_pa": null,
+          "thrust_n": 197263.2007635993,
+          "mass_flow_kg_s": 61.800982604722925,
+          "design_altitude_m": 3000.0,
+          "vacuum": true
+        }
+      ]
+    },
+    "2.00": {
+      "eta": 0.9888295570302839,
+      "thrust_vac": 197765.91140605678,
+      "isp_vac": 326.3137538199937,
+      "rows": [
+        {
+          "altitude_m": 0.0,
+          "ambient_pressure_pa": 101325.0,
+          "exit_pressure_pa": 14277.084198808869,
+          "pe_over_pa": 0.14090386576668018,
+          "thrust_n": 101473.54402949856,
+          "mass_flow_kg_s": 61.800982604722925,
+          "design_altitude_m": 3000.0,
+          "vacuum": false
+        },
+        {
+          "altitude_m": 3000.0,
+          "ambient_pressure_pa": 71192.82180882803,
+          "exit_pressure_pa": 14277.084198808869,
+          "pe_over_pa": 0.20054106349579315,
+          "thrust_n": 130109.110496217,
+          "mass_flow_kg_s": 61.800982604722925,
+          "design_altitude_m": 3000.0,
+          "vacuum": false
+        },
+        {
+          "altitude_m": 10000.0,
+          "ambient_pressure_pa": 31245.10063712111,
+          "exit_pressure_pa": 14277.084198808869,
+          "pe_over_pa": 0.4569383329764926,
+          "thrust_n": 168072.6993728251,
+          "mass_flow_kg_s": 61.800982604722925,
+          "design_altitude_m": 3000.0,
+          "vacuum": false
+        },
+        {
+          "altitude_m": 30000.0,
+          "ambient_pressure_pa": 2971.0677732285412,
+          "exit_pressure_pa": 14277.084198808869,
+          "pe_over_pa": 4.805371431596301,
+          "thrust_n": 194942.4112874249,
+          "mass_flow_kg_s": 61.800982604722925,
+          "design_altitude_m": 3000.0,
+          "vacuum": false
+        },
+        {
+          "altitude_m": 50000.0,
+          "ambient_pressure_pa": 282.5160915830076,
+          "exit_pressure_pa": 14277.084198808869,
+          "pe_over_pa": 50.53547257719315,
+          "thrust_n": 197497.42738651077,
+          "mass_flow_kg_s": 61.800982604722925,
+          "design_altitude_m": 3000.0,
+          "vacuum": false
+        },
+        {
+          "altitude_m": null,
+          "ambient_pressure_pa": 0.0,
+          "exit_pressure_pa": 14277.084198808869,
+          "pe_over_pa": null,
+          "thrust_n": 197765.91140605678,
+          "mass_flow_kg_s": 61.800982604722925,
+          "design_altitude_m": 3000.0,
+          "vacuum": true
+        }
+      ]
+    }
+  },
   "nozzle_table": [
     {
       "altitude_m": 0.0,
@@ -1470,6 +2543,12 @@
     }
   ],
   "initial_craft_analysis": {
+    "com_local_m": [
+      -0.0,
+      -2.985530973451328,
+      0.0
+    ],
+    "coordinate_system": "craft_local",
     "delta_v_vac_m_s": 4001.861004912256,
     "dry_mass_kg": 2075.0,
     "engine_count": 1,
@@ -1479,11 +2558,29 @@
       "sea_level_pressure_pa": 101325.0,
       "surface_gravity_m_s2": 9.820250487063928
     },
+    "inertia_local_kg_m2": [
+      [
+        28176.342402286144,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        5489.841666666666,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        28176.342402286144
+      ]
+    ],
     "isp_sl_s": 269.47803354143844,
     "isp_vac_s": 290.0,
     "part_count": 5,
     "parts": [
       {
+        "alive": true,
         "attach_children": [
           1,
           2,
@@ -1493,9 +2590,26 @@
         "attach_parent": null,
         "attach_self_node": null,
         "category": "command",
+        "color": "#9aa4b0",
+        "com_relative_local_m": [
+          0.0,
+          2.985530973451328,
+          -0.0
+        ],
         "def": "capsule_mk2",
+        "destroyed": false,
         "dry_mass_kg": 950.0,
+        "height_m": 2.9,
+        "hp": 600.0,
+        "kind": "structure",
+        "max_hp": 600.0,
+        "mvp_visible": false,
         "name": "Capsule Mk2",
+        "position_local_m": [
+          0.0,
+          -0.0,
+          -0.0
+        ],
         "position_m": [
           0.0,
           0.0,
@@ -1503,18 +2617,38 @@
         ],
         "propellant_capacity_kg": 0.0,
         "propellant_mass_kg": 0.0,
+        "r_bottom_m": 1.0,
+        "r_top_m": 1.0,
         "uid": 0,
         "wet_mass_kg": 950.0
       },
       {
+        "alive": true,
         "attach_children": [],
         "attach_node": "top",
         "attach_parent": 0,
         "attach_self_node": "bottom",
         "category": "structure",
+        "color": "#9aa4b0",
+        "com_relative_local_m": [
+          0.0,
+          4.610530973451327,
+          -0.0
+        ],
         "def": "parachute_canister",
+        "destroyed": false,
         "dry_mass_kg": 65.0,
+        "height_m": 0.35,
+        "hp": 600.0,
+        "kind": "structure",
+        "max_hp": 600.0,
+        "mvp_visible": false,
         "name": "Parachute Canister",
+        "position_local_m": [
+          0.0,
+          1.6249999999999996,
+          -0.0
+        ],
         "position_m": [
           0.0,
           0.0,
@@ -1522,10 +2656,13 @@
         ],
         "propellant_capacity_kg": 0.0,
         "propellant_mass_kg": 0.0,
+        "r_bottom_m": 0.35,
+        "r_top_m": 0.35,
         "uid": 1,
         "wet_mass_kg": 65.0
       },
       {
+        "alive": true,
         "attach_children": [
           3
         ],
@@ -1533,9 +2670,26 @@
         "attach_parent": 0,
         "attach_self_node": "top",
         "category": "fuel",
+        "color": "#9aa4b0",
+        "com_relative_local_m": [
+          0.0,
+          -0.2144690265486725,
+          -0.0
+        ],
         "def": "fuel_tank_medium",
+        "destroyed": false,
         "dry_mass_kg": 420.0,
+        "height_m": 3.5,
+        "hp": 600.0,
+        "kind": "structure",
+        "max_hp": 600.0,
+        "mvp_visible": false,
         "name": "Fuel Tank M",
+        "position_local_m": [
+          0.0,
+          -3.2,
+          -0.0
+        ],
         "position_m": [
           0.0,
           0.0,
@@ -1543,18 +2697,38 @@
         ],
         "propellant_capacity_kg": 6400.0,
         "propellant_mass_kg": 6400.0,
+        "r_bottom_m": 1.0,
+        "r_top_m": 1.0,
         "uid": 2,
         "wet_mass_kg": 6820.0
       },
       {
+        "alive": true,
         "attach_children": [],
         "attach_node": "bottom",
         "attach_parent": 2,
         "attach_self_node": "top",
         "category": "engine",
+        "color": "#9aa4b0",
+        "com_relative_local_m": [
+          0.0,
+          -3.4144690265486726,
+          -0.0
+        ],
         "def": "engine_chem_m2",
+        "destroyed": false,
         "dry_mass_kg": 560.0,
+        "height_m": 2.9,
+        "hp": 600.0,
+        "kind": "structure",
+        "max_hp": 600.0,
+        "mvp_visible": false,
         "name": "Liquid Engine M2",
+        "position_local_m": [
+          0.0,
+          -6.4,
+          -0.0
+        ],
         "position_m": [
           0.0,
           0.0,
@@ -1562,18 +2736,38 @@
         ],
         "propellant_capacity_kg": 0.0,
         "propellant_mass_kg": 0.0,
+        "r_bottom_m": 0.9,
+        "r_top_m": 0.9,
         "uid": 3,
         "wet_mass_kg": 560.0
       },
       {
+        "alive": true,
         "attach_children": [],
         "attach_node": "interior",
         "attach_parent": 0,
         "attach_self_node": "mount",
         "category": "command",
+        "color": "#9aa4b0",
+        "com_relative_local_m": [
+          0.0,
+          2.985530973451328,
+          -0.0
+        ],
         "def": "crew_member",
+        "destroyed": false,
         "dry_mass_kg": 80.0,
+        "height_m": 0.9,
+        "hp": 600.0,
+        "kind": "structure",
+        "max_hp": 600.0,
+        "mvp_visible": false,
         "name": "Crew Member",
+        "position_local_m": [
+          0.0,
+          -0.0,
+          -0.0
+        ],
         "position_m": [
           0.0,
           0.0,
@@ -1581,6 +2775,8 @@
         ],
         "propellant_capacity_kg": 0.0,
         "propellant_mass_kg": 0.0,
+        "r_bottom_m": 0.2,
+        "r_top_m": 0.2,
         "uid": 4,
         "wet_mass_kg": 80.0
       }
@@ -1621,9 +2817,23 @@
         "wet_mass_kg": 2075.0
       }
     ],
+    "total_mass_kg": 8475.0,
     "total_thrust_sl_n": 120800.4977944379,
     "total_thrust_vac_n": 129999.99999999999,
     "twr_sea_level": 1.4534775945344283,
+    "validation": {
+      "warnings": [
+        {
+          "child_radius_m": 0.9,
+          "child_uid": 3,
+          "code": "interface_radius_mismatch",
+          "message": "连接面半径不同：2 bottom 1.000 m / 3 top 0.900 m，按较小端面承载且不生成适配环",
+          "parent_radius_m": 1.0,
+          "parent_uid": 2,
+          "severity": "warning"
+        }
+      ]
+    },
     "wet_mass_kg": 8475.0
   },
   "initial_stage_plan": {
@@ -1673,11 +2883,33 @@
       "gimbal_pitch_deg": 0.0,
       "gimbal_saturated": false,
       "gimbal_yaw_deg": 0.0,
-      "rcs_saturated": false
+      "rcs_saturated": false,
+      "rcs_torque_body_nm": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "tvc_torque_body_nm": [
+        0.0,
+        0.0,
+        0.0
+      ]
     },
     "altitude_m": 4.864469027146697,
     "ambient_pressure_pa": 101267.02925737812,
+    "attitude": [
+      0.7071067811865476,
+      0.7071067811865476,
+      0.0,
+      0.0
+    ],
     "attitude_error_deg": 1.3197098228531465e-14,
+    "attitude_legacy_body_to_enu": [
+      0.0,
+      0.7071067811865476,
+      0.7071067811865476,
+      0.0
+    ],
     "attitude_target": {
       "azimuth_deg": 0.0,
       "elevation_deg": 90.0,
@@ -1692,6 +2924,11 @@
     },
     "central_body": "Earth",
     "clearance_m": 1.4669687686819088e-10,
+    "com_local_m": [
+      -0.0,
+      -2.985530973451328,
+      0.0
+    ],
     "control": {
       "pitch": 0.0,
       "roll": 0.0,
@@ -1699,6 +2936,7 @@
       "yaw": 0.0
     },
     "control_authority": true,
+    "coordinate_system": "craft_local",
     "coordinate_time_s": 0.0,
     "crashed": false,
     "current_stage": -1,
@@ -1711,34 +2949,56 @@
         "area_ratio": 8.0,
         "chamber_pressure_pa": 0.0,
         "design_altitude_m": 2800.0,
+        "divergence_efficiency": null,
         "exhaust_dir_body": [
           -0.0,
           -0.0,
           1.0
         ],
+        "exhaust_dir_local": [
+          -0.0,
+          -1.0,
+          0.0
+        ],
         "exit_pressure_pa": 0.0,
         "exit_radius_m": 0.17,
         "exit_velocity_m_s": 2699.158711933535,
         "gimbal_pitch_deg": 0.0,
-        "gimbal_pivot_local_m": [
+        "gimbal_pivot_legacy_m": [
           0.0,
           0.0,
           3.4144690265486726
         ],
+        "gimbal_pivot_local_m": [
+          0.0,
+          -6.4,
+          -0.0
+        ],
         "gimbal_saturated": false,
         "gimbal_yaw_deg": 0.0,
         "mass_flow_kg_s": 0.0,
-        "nozzle_exit_local_m": [
+        "nozzle_exit_legacy_m": [
           0.0,
           0.0,
           4.864469026548672
         ],
+        "nozzle_exit_local_m": [
+          0.0,
+          -7.85,
+          -0.0
+        ],
+        "nozzle_length_m": 2.9,
         "propellant_kind": "kerolox",
         "throttle": 0.0,
         "thrust_dir_body": [
           0.0,
           0.0,
           -1.0
+        ],
+        "thrust_dir_local": [
+          0.0,
+          1.0,
+          -0.0
         ],
         "thrust_n": 0.0,
         "uid": 3
@@ -1777,6 +3037,48 @@
         "drag_coefficient": 1.4,
         "loaded": false,
         "uid": 1
+      }
+    ],
+    "parts": [
+      {
+        "alive": true,
+        "def": "capsule_mk2",
+        "destroyed": false,
+        "hp": 600.0,
+        "max_hp": 600.0,
+        "uid": 0
+      },
+      {
+        "alive": true,
+        "def": "parachute_canister",
+        "destroyed": false,
+        "hp": 600.0,
+        "max_hp": 600.0,
+        "uid": 1
+      },
+      {
+        "alive": true,
+        "def": "fuel_tank_medium",
+        "destroyed": false,
+        "hp": 600.0,
+        "max_hp": 600.0,
+        "uid": 2
+      },
+      {
+        "alive": true,
+        "def": "engine_chem_m2",
+        "destroyed": false,
+        "hp": 600.0,
+        "max_hp": 600.0,
+        "uid": 3
+      },
+      {
+        "alive": true,
+        "def": "crew_member",
+        "destroyed": false,
+        "hp": 600.0,
+        "max_hp": 600.0,
+        "uid": 4
       }
     ],
     "position_frame_m": [
@@ -1855,7 +3157,17 @@
       "gimbal_pitch_deg": 0.0,
       "gimbal_saturated": false,
       "gimbal_yaw_deg": 0.0,
-      "rcs_saturated": false
+      "rcs_saturated": false,
+      "rcs_torque_body_nm": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "tvc_torque_body_nm": [
+        0.0,
+        0.0,
+        0.0
+      ]
     },
     "engines": [
       {
@@ -1864,34 +3176,56 @@
         "area_ratio": 8.0,
         "chamber_pressure_pa": 0.0,
         "design_altitude_m": 2800.0,
+        "divergence_efficiency": null,
         "exhaust_dir_body": [
           -0.0,
           -0.0,
           1.0
         ],
+        "exhaust_dir_local": [
+          -0.0,
+          -1.0,
+          0.0
+        ],
         "exit_pressure_pa": 0.0,
         "exit_radius_m": 0.17,
         "exit_velocity_m_s": 2699.158711933535,
         "gimbal_pitch_deg": 0.0,
-        "gimbal_pivot_local_m": [
+        "gimbal_pivot_legacy_m": [
           0.0,
           0.0,
           3.4144690265486726
         ],
+        "gimbal_pivot_local_m": [
+          0.0,
+          -6.4,
+          -0.0
+        ],
         "gimbal_saturated": false,
         "gimbal_yaw_deg": 0.0,
         "mass_flow_kg_s": 0.0,
-        "nozzle_exit_local_m": [
+        "nozzle_exit_legacy_m": [
           0.0,
           0.0,
           4.864469026548672
         ],
+        "nozzle_exit_local_m": [
+          0.0,
+          -7.85,
+          -0.0
+        ],
+        "nozzle_length_m": 2.9,
         "propellant_kind": "kerolox",
         "throttle": 0.0,
         "thrust_dir_body": [
           0.0,
           0.0,
           -1.0
+        ],
+        "thrust_dir_local": [
+          0.0,
+          1.0,
+          -0.0
         ],
         "thrust_n": 0.0,
         "uid": 3
@@ -1990,7 +3324,17 @@
         "gimbal_pitch_deg": 0.0,
         "gimbal_saturated": false,
         "gimbal_yaw_deg": 0.0,
-        "rcs_saturated": false
+        "rcs_saturated": false,
+        "rcs_torque_body_nm": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "tvc_torque_body_nm": [
+          0.0,
+          0.0,
+          0.0
+        ]
       },
       "engines": [
         {
@@ -1999,34 +3343,56 @@
           "area_ratio": 8.0,
           "chamber_pressure_pa": 4319787.40531668,
           "design_altitude_m": 2800.0,
+          "divergence_efficiency": null,
           "exhaust_dir_body": [
             -0.0,
             -0.0,
             1.0
           ],
+          "exhaust_dir_local": [
+            -0.0,
+            -1.0,
+            0.0
+          ],
           "exit_pressure_pa": 72870.29007345914,
           "exit_radius_m": 0.17,
           "exit_velocity_m_s": 2699.158711933535,
           "gimbal_pitch_deg": 0.0,
-          "gimbal_pivot_local_m": [
+          "gimbal_pivot_legacy_m": [
             0.0,
             0.0,
             3.415519049683795
           ],
+          "gimbal_pivot_local_m": [
+            0.0,
+            -6.4,
+            -0.0
+          ],
           "gimbal_saturated": false,
           "gimbal_yaw_deg": 0.0,
           "mass_flow_kg_s": 45.70042881460116,
-          "nozzle_exit_local_m": [
+          "nozzle_exit_legacy_m": [
             0.0,
             0.0,
             4.865519049683795
           ],
+          "nozzle_exit_local_m": [
+            0.0,
+            -7.85,
+            -0.0
+          ],
+          "nozzle_length_m": 2.9,
           "propellant_kind": "kerolox",
           "throttle": 0.9997596305235804,
           "thrust_dir_body": [
             0.0,
             0.0,
             -1.0
+          ],
+          "thrust_dir_local": [
+            0.0,
+            1.0,
+            -0.0
           ],
           "thrust_n": 120776.04103873715,
           "uid": 3
@@ -2071,7 +3437,17 @@
         "gimbal_pitch_deg": 0.0,
         "gimbal_saturated": false,
         "gimbal_yaw_deg": 0.0,
-        "rcs_saturated": false
+        "rcs_saturated": false,
+        "rcs_torque_body_nm": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "tvc_torque_body_nm": [
+          0.0,
+          0.0,
+          0.0
+        ]
       },
       "engines": [
         {
@@ -2080,34 +3456,56 @@
           "area_ratio": 8.0,
           "chamber_pressure_pa": 4320825.75035354,
           "design_altitude_m": 2800.0,
+          "divergence_efficiency": null,
           "exhaust_dir_body": [
             -0.0,
             -0.0,
             1.0
           ],
+          "exhaust_dir_local": [
+            -0.0,
+            -1.0,
+            0.0
+          ],
           "exit_pressure_pa": 72887.80586693063,
           "exit_radius_m": 0.17,
           "exit_velocity_m_s": 2699.158711933535,
           "gimbal_pitch_deg": 0.0,
-          "gimbal_pivot_local_m": [
+          "gimbal_pivot_legacy_m": [
             0.0,
             0.0,
             3.4166935195616395
           ],
+          "gimbal_pivot_local_m": [
+            0.0,
+            -6.4,
+            -0.0
+          ],
           "gimbal_saturated": false,
           "gimbal_yaw_deg": 0.0,
           "mass_flow_kg_s": 45.71141380274748,
-          "nozzle_exit_local_m": [
+          "nozzle_exit_legacy_m": [
             0.0,
             0.0,
             4.86669351956164
           ],
+          "nozzle_exit_local_m": [
+            0.0,
+            -7.8500000000000005,
+            -0.0
+          ],
+          "nozzle_length_m": 2.9,
           "propellant_kind": "kerolox",
           "throttle": 0.9999999422225149,
           "thrust_dir_body": [
             0.0,
             0.0,
             -1.0
+          ],
+          "thrust_dir_local": [
+            0.0,
+            1.0,
+            -0.0
           ],
           "thrust_n": 120813.51267276514,
           "uid": 3
@@ -2152,7 +3550,17 @@
         "gimbal_pitch_deg": 0.0,
         "gimbal_saturated": false,
         "gimbal_yaw_deg": 0.0,
-        "rcs_saturated": false
+        "rcs_saturated": false,
+        "rcs_torque_body_nm": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "tvc_torque_body_nm": [
+          0.0,
+          0.0,
+          0.0
+        ]
       },
       "engines": [
         {
@@ -2161,34 +3569,56 @@
           "area_ratio": 8.0,
           "chamber_pressure_pa": 4320825.999939992,
           "design_altitude_m": 2800.0,
+          "divergence_efficiency": null,
           "exhaust_dir_body": [
             -0.0,
             -0.0,
             1.0
           ],
+          "exhaust_dir_local": [
+            -0.0,
+            -1.0,
+            0.0
+          ],
           "exit_pressure_pa": 72887.81007719274,
           "exit_radius_m": 0.17,
           "exit_velocity_m_s": 2699.158711933535,
           "gimbal_pitch_deg": 0.0,
-          "gimbal_pivot_local_m": [
+          "gimbal_pivot_legacy_m": [
             0.0,
             0.0,
             3.4178808878581197
           ],
+          "gimbal_pivot_local_m": [
+            0.0,
+            -6.4,
+            -0.0
+          ],
           "gimbal_saturated": false,
           "gimbal_yaw_deg": 0.0,
           "mass_flow_kg_s": 45.71141644320332,
-          "nozzle_exit_local_m": [
+          "nozzle_exit_legacy_m": [
             0.0,
             0.0,
             4.86788088785812
           ],
+          "nozzle_exit_local_m": [
+            0.0,
+            -7.8500000000000005,
+            -0.0
+          ],
+          "nozzle_length_m": 2.9,
           "propellant_kind": "kerolox",
           "throttle": 0.999999999986112,
           "thrust_dir_body": [
             0.0,
             0.0,
             -1.0
+          ],
+          "thrust_dir_local": [
+            0.0,
+            1.0,
+            -0.0
           ],
           "thrust_n": 120824.6603471755,
           "uid": 3
@@ -2233,7 +3663,17 @@
         "gimbal_pitch_deg": 0.0,
         "gimbal_saturated": false,
         "gimbal_yaw_deg": 0.0,
-        "rcs_saturated": false
+        "rcs_saturated": false,
+        "rcs_torque_body_nm": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "tvc_torque_body_nm": [
+          0.0,
+          0.0,
+          0.0
+        ]
       },
       "engines": [
         {
@@ -2242,34 +3682,56 @@
           "area_ratio": 8.0,
           "chamber_pressure_pa": 4320825.999999986,
           "design_altitude_m": 2800.0,
+          "divergence_efficiency": null,
           "exhaust_dir_body": [
             -0.0,
             -0.0,
             1.0
           ],
+          "exhaust_dir_local": [
+            -0.0,
+            -1.0,
+            0.0
+          ],
           "exit_pressure_pa": 72887.81007820475,
           "exit_radius_m": 0.17,
           "exit_velocity_m_s": 2699.158711933535,
           "gimbal_pitch_deg": 0.0,
-          "gimbal_pivot_local_m": [
+          "gimbal_pivot_legacy_m": [
             0.0,
             0.0,
             3.419081340182037
           ],
+          "gimbal_pivot_local_m": [
+            0.0,
+            -6.4,
+            -0.0
+          ],
           "gimbal_saturated": false,
           "gimbal_yaw_deg": 0.0,
           "mass_flow_kg_s": 45.71141644383801,
-          "nozzle_exit_local_m": [
+          "nozzle_exit_legacy_m": [
             0.0,
             0.0,
             4.869081340182037
           ],
+          "nozzle_exit_local_m": [
+            0.0,
+            -7.85,
+            -0.0
+          ],
+          "nozzle_length_m": 2.9,
           "propellant_kind": "kerolox",
           "throttle": 0.9999999999999967,
           "thrust_dir_body": [
             0.0,
             0.0,
             -1.0
+          ],
+          "thrust_dir_local": [
+            0.0,
+            1.0,
+            -0.0
           ],
           "thrust_n": 120840.73282280589,
           "uid": 3
@@ -2314,7 +3776,17 @@
         "gimbal_pitch_deg": 0.0,
         "gimbal_saturated": false,
         "gimbal_yaw_deg": 0.0,
-        "rcs_saturated": false
+        "rcs_saturated": false,
+        "rcs_torque_body_nm": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "tvc_torque_body_nm": [
+          0.0,
+          0.0,
+          0.0
+        ]
       },
       "engines": [
         {
@@ -2323,34 +3795,56 @@
           "area_ratio": 8.0,
           "chamber_pressure_pa": 4320825.999999999,
           "design_altitude_m": 2800.0,
+          "divergence_efficiency": null,
           "exhaust_dir_body": [
             -0.0,
             -0.0,
             1.0
           ],
+          "exhaust_dir_local": [
+            -0.0,
+            -1.0,
+            0.0
+          ],
           "exit_pressure_pa": 72887.81007820499,
           "exit_radius_m": 0.17,
           "exit_velocity_m_s": 2699.158711933535,
           "gimbal_pitch_deg": 0.0,
-          "gimbal_pivot_local_m": [
+          "gimbal_pivot_legacy_m": [
             0.0,
             0.0,
             3.4202950939909607
           ],
+          "gimbal_pivot_local_m": [
+            0.0,
+            -6.4,
+            -0.0
+          ],
           "gimbal_saturated": false,
           "gimbal_yaw_deg": 0.0,
           "mass_flow_kg_s": 45.711416443838154,
-          "nozzle_exit_local_m": [
+          "nozzle_exit_legacy_m": [
             0.0,
             0.0,
             4.87029509399096
           ],
+          "nozzle_exit_local_m": [
+            0.0,
+            -7.85,
+            -0.0
+          ],
+          "nozzle_length_m": 2.9,
           "propellant_kind": "kerolox",
           "throttle": 0.9999999999999999,
           "thrust_dir_body": [
             0.0,
             0.0,
             -1.0
+          ],
+          "thrust_dir_local": [
+            0.0,
+            1.0,
+            -0.0
           ],
           "thrust_n": 120861.73263333552,
           "uid": 3
@@ -2395,7 +3889,17 @@
         "gimbal_pitch_deg": 0.0,
         "gimbal_saturated": false,
         "gimbal_yaw_deg": 0.0,
-        "rcs_saturated": false
+        "rcs_saturated": false,
+        "rcs_torque_body_nm": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "tvc_torque_body_nm": [
+          0.0,
+          0.0,
+          0.0
+        ]
       },
       "engines": [
         {
@@ -2404,34 +3908,56 @@
           "area_ratio": 8.0,
           "chamber_pressure_pa": 4320825.999999999,
           "design_altitude_m": 2800.0,
+          "divergence_efficiency": null,
           "exhaust_dir_body": [
             -0.0,
             -0.0,
             1.0
           ],
+          "exhaust_dir_local": [
+            -0.0,
+            -1.0,
+            0.0
+          ],
           "exit_pressure_pa": 72887.81007820499,
           "exit_radius_m": 0.17,
           "exit_velocity_m_s": 2699.158711933535,
           "gimbal_pitch_deg": 0.0,
-          "gimbal_pivot_local_m": [
+          "gimbal_pivot_legacy_m": [
             0.0,
             0.0,
             3.421522371595078
           ],
+          "gimbal_pivot_local_m": [
+            0.0,
+            -6.4,
+            -0.0
+          ],
           "gimbal_saturated": false,
           "gimbal_yaw_deg": 0.0,
           "mass_flow_kg_s": 45.711416443838154,
-          "nozzle_exit_local_m": [
+          "nozzle_exit_legacy_m": [
             0.0,
             0.0,
             4.871522371595078
           ],
+          "nozzle_exit_local_m": [
+            0.0,
+            -7.85,
+            -0.0
+          ],
+          "nozzle_length_m": 2.9,
           "propellant_kind": "kerolox",
           "throttle": 0.9999999999999999,
           "thrust_dir_body": [
             0.0,
             0.0,
             -1.0
+          ],
+          "thrust_dir_local": [
+            0.0,
+            1.0,
+            -0.0
           ],
           "thrust_n": 120887.6266541347,
           "uid": 3
@@ -2476,7 +4002,17 @@
         "gimbal_pitch_deg": 0.0,
         "gimbal_saturated": false,
         "gimbal_yaw_deg": 0.0,
-        "rcs_saturated": false
+        "rcs_saturated": false,
+        "rcs_torque_body_nm": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "tvc_torque_body_nm": [
+          0.0,
+          0.0,
+          0.0
+        ]
       },
       "engines": [
         {
@@ -2485,34 +4021,56 @@
           "area_ratio": 8.0,
           "chamber_pressure_pa": 4320825.999999999,
           "design_altitude_m": 2800.0,
+          "divergence_efficiency": null,
           "exhaust_dir_body": [
             -0.0,
             -0.0,
             1.0
           ],
+          "exhaust_dir_local": [
+            -0.0,
+            -1.0,
+            0.0
+          ],
           "exit_pressure_pa": 72887.81007820499,
           "exit_radius_m": 0.17,
           "exit_velocity_m_s": 2699.158711933535,
           "gimbal_pitch_deg": 0.0,
-          "gimbal_pivot_local_m": [
+          "gimbal_pivot_legacy_m": [
             0.0,
             0.0,
             3.422763400286347
           ],
+          "gimbal_pivot_local_m": [
+            0.0,
+            -6.4,
+            -0.0
+          ],
           "gimbal_saturated": false,
           "gimbal_yaw_deg": 0.0,
           "mass_flow_kg_s": 45.711416443838154,
-          "nozzle_exit_local_m": [
+          "nozzle_exit_legacy_m": [
             0.0,
             0.0,
             4.872763400286347
           ],
+          "nozzle_exit_local_m": [
+            0.0,
+            -7.8500000000000005,
+            -0.0
+          ],
+          "nozzle_length_m": 2.9,
           "propellant_kind": "kerolox",
           "throttle": 0.9999999999999999,
           "thrust_dir_body": [
             0.0,
             0.0,
             -1.0
+          ],
+          "thrust_dir_local": [
+            0.0,
+            1.0,
+            -0.0
           ],
           "thrust_n": 120918.354207235,
           "uid": 3
@@ -2557,7 +4115,17 @@
         "gimbal_pitch_deg": 0.0,
         "gimbal_saturated": false,
         "gimbal_yaw_deg": 0.0,
-        "rcs_saturated": false
+        "rcs_saturated": false,
+        "rcs_torque_body_nm": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "tvc_torque_body_nm": [
+          0.0,
+          0.0,
+          0.0
+        ]
       },
       "engines": [
         {
@@ -2566,34 +4134,56 @@
           "area_ratio": 8.0,
           "chamber_pressure_pa": 4320825.999999999,
           "design_altitude_m": 2800.0,
+          "divergence_efficiency": null,
           "exhaust_dir_body": [
             -0.0,
             -0.0,
             1.0
           ],
+          "exhaust_dir_local": [
+            -0.0,
+            -1.0,
+            0.0
+          ],
           "exit_pressure_pa": 72887.81007820499,
           "exit_radius_m": 0.17,
           "exit_velocity_m_s": 2699.158711933535,
           "gimbal_pitch_deg": 0.0,
-          "gimbal_pivot_local_m": [
+          "gimbal_pivot_legacy_m": [
             0.0,
             0.0,
             3.424018412478825
           ],
+          "gimbal_pivot_local_m": [
+            0.0,
+            -6.4,
+            -0.0
+          ],
           "gimbal_saturated": false,
           "gimbal_yaw_deg": 0.0,
           "mass_flow_kg_s": 45.711416443838154,
-          "nozzle_exit_local_m": [
+          "nozzle_exit_legacy_m": [
             0.0,
             0.0,
             4.874018412478825
           ],
+          "nozzle_exit_local_m": [
+            0.0,
+            -7.85,
+            -0.0
+          ],
+          "nozzle_length_m": 2.9,
           "propellant_kind": "kerolox",
           "throttle": 0.9999999999999999,
           "thrust_dir_body": [
             0.0,
             0.0,
             -1.0
+          ],
+          "thrust_dir_local": [
+            0.0,
+            1.0,
+            -0.0
           ],
           "thrust_n": 120953.82822985719,
           "uid": 3
@@ -2638,7 +4228,17 @@
         "gimbal_pitch_deg": 0.0,
         "gimbal_saturated": false,
         "gimbal_yaw_deg": 0.0,
-        "rcs_saturated": false
+        "rcs_saturated": false,
+        "rcs_torque_body_nm": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "tvc_torque_body_nm": [
+          0.0,
+          0.0,
+          0.0
+        ]
       },
       "engines": [
         {
@@ -2647,34 +4247,56 @@
           "area_ratio": 8.0,
           "chamber_pressure_pa": 4320825.999999999,
           "design_altitude_m": 2800.0,
+          "divergence_efficiency": null,
           "exhaust_dir_body": [
             -0.0,
             -0.0,
             1.0
           ],
+          "exhaust_dir_local": [
+            -0.0,
+            -1.0,
+            0.0
+          ],
           "exit_pressure_pa": 72887.81007820499,
           "exit_radius_m": 0.17,
           "exit_velocity_m_s": 2699.158711933535,
           "gimbal_pitch_deg": 0.0,
-          "gimbal_pivot_local_m": [
+          "gimbal_pivot_legacy_m": [
             0.0,
             0.0,
             3.425287645853777
           ],
+          "gimbal_pivot_local_m": [
+            0.0,
+            -6.4,
+            -0.0
+          ],
           "gimbal_saturated": false,
           "gimbal_yaw_deg": 0.0,
           "mass_flow_kg_s": 45.711416443838154,
-          "nozzle_exit_local_m": [
+          "nozzle_exit_legacy_m": [
             0.0,
             0.0,
             4.875287645853777
           ],
+          "nozzle_exit_local_m": [
+            0.0,
+            -7.85,
+            -0.0
+          ],
+          "nozzle_length_m": 2.9,
           "propellant_kind": "kerolox",
           "throttle": 0.9999999999999999,
           "thrust_dir_body": [
             0.0,
             0.0,
             -1.0
+          ],
+          "thrust_dir_local": [
+            0.0,
+            1.0,
+            -0.0
           ],
           "thrust_n": 120993.9369586975,
           "uid": 3
@@ -2719,7 +4341,17 @@
         "gimbal_pitch_deg": 0.0,
         "gimbal_saturated": false,
         "gimbal_yaw_deg": 0.0,
-        "rcs_saturated": false
+        "rcs_saturated": false,
+        "rcs_torque_body_nm": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "tvc_torque_body_nm": [
+          0.0,
+          0.0,
+          0.0
+        ]
       },
       "engines": [
         {
@@ -2728,34 +4360,56 @@
           "area_ratio": 8.0,
           "chamber_pressure_pa": 4320825.999999999,
           "design_altitude_m": 2800.0,
+          "divergence_efficiency": null,
           "exhaust_dir_body": [
             -0.0,
             -0.0,
             1.0
           ],
+          "exhaust_dir_local": [
+            -0.0,
+            -1.0,
+            0.0
+          ],
           "exit_pressure_pa": 72887.81007820499,
           "exit_radius_m": 0.17,
           "exit_velocity_m_s": 2699.158711933535,
           "gimbal_pitch_deg": 0.0,
-          "gimbal_pivot_local_m": [
+          "gimbal_pivot_legacy_m": [
             0.0,
             0.0,
             3.426571343509735
           ],
+          "gimbal_pivot_local_m": [
+            0.0,
+            -6.4,
+            -0.0
+          ],
           "gimbal_saturated": false,
           "gimbal_yaw_deg": 0.0,
           "mass_flow_kg_s": 45.711416443838154,
-          "nozzle_exit_local_m": [
+          "nozzle_exit_legacy_m": [
             0.0,
             0.0,
             4.876571343509735
           ],
+          "nozzle_exit_local_m": [
+            0.0,
+            -7.85,
+            -0.0
+          ],
+          "nozzle_length_m": 2.9,
           "propellant_kind": "kerolox",
           "throttle": 0.9999999999999999,
           "thrust_dir_body": [
             0.0,
             0.0,
             -1.0
+          ],
+          "thrust_dir_local": [
+            0.0,
+            1.0,
+            -0.0
           ],
           "thrust_n": 121038.54606410058,
           "uid": 3
@@ -2800,7 +4454,17 @@
         "gimbal_pitch_deg": 0.0,
         "gimbal_saturated": false,
         "gimbal_yaw_deg": 0.0,
-        "rcs_saturated": false
+        "rcs_saturated": false,
+        "rcs_torque_body_nm": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "tvc_torque_body_nm": [
+          0.0,
+          0.0,
+          0.0
+        ]
       },
       "engines": [
         {
@@ -2809,34 +4473,56 @@
           "area_ratio": 8.0,
           "chamber_pressure_pa": 4320825.999999999,
           "design_altitude_m": 2800.0,
+          "divergence_efficiency": null,
           "exhaust_dir_body": [
             -0.0,
             -0.0,
             1.0
           ],
+          "exhaust_dir_local": [
+            -0.0,
+            -1.0,
+            0.0
+          ],
           "exit_pressure_pa": 72887.81007820499,
           "exit_radius_m": 0.17,
           "exit_velocity_m_s": 2699.158711933535,
           "gimbal_pitch_deg": 0.0,
-          "gimbal_pivot_local_m": [
+          "gimbal_pivot_legacy_m": [
             0.0,
             0.0,
             3.4278697541177197
           ],
+          "gimbal_pivot_local_m": [
+            0.0,
+            -6.4,
+            -0.0
+          ],
           "gimbal_saturated": false,
           "gimbal_yaw_deg": 0.0,
           "mass_flow_kg_s": 45.711416443838154,
-          "nozzle_exit_local_m": [
+          "nozzle_exit_legacy_m": [
             0.0,
             0.0,
             4.87786975411772
           ],
+          "nozzle_exit_local_m": [
+            0.0,
+            -7.8500000000000005,
+            -0.0
+          ],
+          "nozzle_length_m": 2.9,
           "propellant_kind": "kerolox",
           "throttle": 0.9999999999999999,
           "thrust_dir_body": [
             0.0,
             0.0,
             -1.0
+          ],
+          "thrust_dir_local": [
+            0.0,
+            1.0,
+            -0.0
           ],
           "thrust_n": 121087.50114984119,
           "uid": 3
@@ -2881,7 +4567,17 @@
         "gimbal_pitch_deg": 0.0,
         "gimbal_saturated": false,
         "gimbal_yaw_deg": 0.0,
-        "rcs_saturated": false
+        "rcs_saturated": false,
+        "rcs_torque_body_nm": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "tvc_torque_body_nm": [
+          0.0,
+          0.0,
+          0.0
+        ]
       },
       "engines": [
         {
@@ -2890,34 +4586,56 @@
           "area_ratio": 8.0,
           "chamber_pressure_pa": 4320825.999999999,
           "design_altitude_m": 2800.0,
+          "divergence_efficiency": null,
           "exhaust_dir_body": [
             -0.0,
             -0.0,
             1.0
           ],
+          "exhaust_dir_local": [
+            -0.0,
+            -1.0,
+            0.0
+          ],
           "exit_pressure_pa": 72887.81007820499,
           "exit_radius_m": 0.17,
           "exit_velocity_m_s": 2699.158711933535,
           "gimbal_pitch_deg": 0.0,
-          "gimbal_pivot_local_m": [
+          "gimbal_pivot_legacy_m": [
             0.0,
             0.0,
             3.429183132081838
           ],
+          "gimbal_pivot_local_m": [
+            0.0,
+            -6.4,
+            -0.0
+          ],
           "gimbal_saturated": false,
           "gimbal_yaw_deg": 0.0,
           "mass_flow_kg_s": 45.711416443838154,
-          "nozzle_exit_local_m": [
+          "nozzle_exit_legacy_m": [
             0.0,
             0.0,
             4.879183132081838
           ],
+          "nozzle_exit_local_m": [
+            0.0,
+            -7.8500000000000005,
+            -0.0
+          ],
+          "nozzle_length_m": 2.9,
           "propellant_kind": "kerolox",
           "throttle": 0.9999999999999999,
           "thrust_dir_body": [
             0.0,
             0.0,
             -1.0
+          ],
+          "thrust_dir_local": [
+            0.0,
+            1.0,
+            -0.0
           ],
           "thrust_n": 121140.63052303359,
           "uid": 3
@@ -2962,7 +4680,17 @@
         "gimbal_pitch_deg": 0.0,
         "gimbal_saturated": false,
         "gimbal_yaw_deg": 0.0,
-        "rcs_saturated": false
+        "rcs_saturated": false,
+        "rcs_torque_body_nm": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "tvc_torque_body_nm": [
+          0.0,
+          0.0,
+          0.0
+        ]
       },
       "engines": [
         {
@@ -2971,34 +4699,56 @@
           "area_ratio": 8.0,
           "chamber_pressure_pa": 4320825.999999999,
           "design_altitude_m": 2800.0,
+          "divergence_efficiency": null,
           "exhaust_dir_body": [
             -0.0,
             -0.0,
             1.0
           ],
+          "exhaust_dir_local": [
+            -0.0,
+            -1.0,
+            0.0
+          ],
           "exit_pressure_pa": 72887.81007820499,
           "exit_radius_m": 0.17,
           "exit_velocity_m_s": 2699.158711933535,
           "gimbal_pitch_deg": 0.0,
-          "gimbal_pivot_local_m": [
+          "gimbal_pivot_legacy_m": [
             0.0,
             0.0,
             3.430511737705454
           ],
+          "gimbal_pivot_local_m": [
+            0.0,
+            -6.4,
+            -0.0
+          ],
           "gimbal_saturated": false,
           "gimbal_yaw_deg": 0.0,
           "mass_flow_kg_s": 45.711416443838154,
-          "nozzle_exit_local_m": [
+          "nozzle_exit_legacy_m": [
             0.0,
             0.0,
             4.880511737705454
           ],
+          "nozzle_exit_local_m": [
+            0.0,
+            -7.8500000000000005,
+            -0.0
+          ],
+          "nozzle_length_m": 2.9,
           "propellant_kind": "kerolox",
           "throttle": 0.9999999999999999,
           "thrust_dir_body": [
             0.0,
             0.0,
             -1.0
+          ],
+          "thrust_dir_local": [
+            0.0,
+            1.0,
+            -0.0
           ],
           "thrust_n": 121197.748133836,
           "uid": 3
@@ -3043,7 +4793,17 @@
         "gimbal_pitch_deg": 0.0,
         "gimbal_saturated": false,
         "gimbal_yaw_deg": 0.0,
-        "rcs_saturated": false
+        "rcs_saturated": false,
+        "rcs_torque_body_nm": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "tvc_torque_body_nm": [
+          0.0,
+          0.0,
+          0.0
+        ]
       },
       "engines": [
         {
@@ -3052,34 +4812,56 @@
           "area_ratio": 8.0,
           "chamber_pressure_pa": 4320825.999999999,
           "design_altitude_m": 2800.0,
+          "divergence_efficiency": null,
           "exhaust_dir_body": [
             -0.0,
             -0.0,
             1.0
           ],
+          "exhaust_dir_local": [
+            -0.0,
+            -1.0,
+            0.0
+          ],
           "exit_pressure_pa": 72887.81007820499,
           "exit_radius_m": 0.17,
           "exit_velocity_m_s": 2699.158711933535,
           "gimbal_pitch_deg": 0.0,
-          "gimbal_pivot_local_m": [
+          "gimbal_pivot_legacy_m": [
             0.0,
             0.0,
             3.431855837363185
           ],
+          "gimbal_pivot_local_m": [
+            0.0,
+            -6.4,
+            -0.0
+          ],
           "gimbal_saturated": false,
           "gimbal_yaw_deg": 0.0,
           "mass_flow_kg_s": 45.711416443838154,
-          "nozzle_exit_local_m": [
+          "nozzle_exit_legacy_m": [
             0.0,
             0.0,
             4.881855837363185
           ],
+          "nozzle_exit_local_m": [
+            0.0,
+            -7.85,
+            -0.0
+          ],
+          "nozzle_length_m": 2.9,
           "propellant_kind": "kerolox",
           "throttle": 0.9999999999999999,
           "thrust_dir_body": [
             0.0,
             0.0,
             -1.0
+          ],
+          "thrust_dir_local": [
+            0.0,
+            1.0,
+            -0.0
           ],
           "thrust_n": 121258.6565854545,
           "uid": 3
@@ -3124,7 +4906,17 @@
         "gimbal_pitch_deg": 0.0,
         "gimbal_saturated": false,
         "gimbal_yaw_deg": 0.0,
-        "rcs_saturated": false
+        "rcs_saturated": false,
+        "rcs_torque_body_nm": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "tvc_torque_body_nm": [
+          0.0,
+          0.0,
+          0.0
+        ]
       },
       "engines": [
         {
@@ -3133,34 +4925,56 @@
           "area_ratio": 8.0,
           "chamber_pressure_pa": 4320825.999999999,
           "design_altitude_m": 2800.0,
+          "divergence_efficiency": null,
           "exhaust_dir_body": [
             -0.0,
             -0.0,
             1.0
           ],
+          "exhaust_dir_local": [
+            -0.0,
+            -1.0,
+            0.0
+          ],
           "exit_pressure_pa": 72887.81007820499,
           "exit_radius_m": 0.17,
           "exit_velocity_m_s": 2699.158711933535,
           "gimbal_pitch_deg": 0.0,
-          "gimbal_pivot_local_m": [
+          "gimbal_pivot_legacy_m": [
             0.0,
             0.0,
             3.4332157036789432
           ],
+          "gimbal_pivot_local_m": [
+            0.0,
+            -6.4,
+            -0.0
+          ],
           "gimbal_saturated": false,
           "gimbal_yaw_deg": 0.0,
           "mass_flow_kg_s": 45.711416443838154,
-          "nozzle_exit_local_m": [
+          "nozzle_exit_legacy_m": [
             0.0,
             0.0,
             4.883215703678943
           ],
+          "nozzle_exit_local_m": [
+            0.0,
+            -7.8500000000000005,
+            -0.0
+          ],
+          "nozzle_length_m": 2.9,
           "propellant_kind": "kerolox",
           "throttle": 0.9999999999999999,
           "thrust_dir_body": [
             0.0,
             0.0,
             -1.0
+          ],
+          "thrust_dir_local": [
+            0.0,
+            1.0,
+            -0.0
           ],
           "thrust_n": 121323.15012124737,
           "uid": 3
@@ -3205,7 +5019,17 @@
         "gimbal_pitch_deg": 0.0,
         "gimbal_saturated": false,
         "gimbal_yaw_deg": 0.0,
-        "rcs_saturated": false
+        "rcs_saturated": false,
+        "rcs_torque_body_nm": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "tvc_torque_body_nm": [
+          0.0,
+          0.0,
+          0.0
+        ]
       },
       "engines": [
         {
@@ -3214,34 +5038,56 @@
           "area_ratio": 8.0,
           "chamber_pressure_pa": 4320825.999999999,
           "design_altitude_m": 2800.0,
+          "divergence_efficiency": null,
           "exhaust_dir_body": [
             -0.0,
             -0.0,
             1.0
           ],
+          "exhaust_dir_local": [
+            -0.0,
+            -1.0,
+            0.0
+          ],
           "exit_pressure_pa": 72887.81007820499,
           "exit_radius_m": 0.17,
           "exit_velocity_m_s": 2699.158711933535,
           "gimbal_pitch_deg": 0.0,
-          "gimbal_pivot_local_m": [
+          "gimbal_pivot_legacy_m": [
             0.0,
             0.0,
             3.4345916157102803
           ],
+          "gimbal_pivot_local_m": [
+            0.0,
+            -6.4,
+            -0.0
+          ],
           "gimbal_saturated": false,
           "gimbal_yaw_deg": 0.0,
           "mass_flow_kg_s": 45.711416443838154,
-          "nozzle_exit_local_m": [
+          "nozzle_exit_legacy_m": [
             0.0,
             0.0,
             4.88459161571028
           ],
+          "nozzle_exit_local_m": [
+            0.0,
+            -7.8500000000000005,
+            -0.0
+          ],
+          "nozzle_length_m": 2.9,
           "propellant_kind": "kerolox",
           "throttle": 0.9999999999999999,
           "thrust_dir_body": [
             0.0,
             0.0,
             -1.0
+          ],
+          "thrust_dir_local": [
+            0.0,
+            1.0,
+            -0.0
           ],
           "thrust_n": 121391.01750611093,
           "uid": 3
@@ -3286,7 +5132,17 @@
         "gimbal_pitch_deg": 0.0,
         "gimbal_saturated": false,
         "gimbal_yaw_deg": 0.0,
-        "rcs_saturated": false
+        "rcs_saturated": false,
+        "rcs_torque_body_nm": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "tvc_torque_body_nm": [
+          0.0,
+          0.0,
+          0.0
+        ]
       },
       "engines": [
         {
@@ -3295,34 +5151,56 @@
           "area_ratio": 8.0,
           "chamber_pressure_pa": 4320825.999999999,
           "design_altitude_m": 2800.0,
+          "divergence_efficiency": null,
           "exhaust_dir_body": [
             -0.0,
             -0.0,
             1.0
           ],
+          "exhaust_dir_local": [
+            -0.0,
+            -1.0,
+            0.0
+          ],
           "exit_pressure_pa": 72887.81007820499,
           "exit_radius_m": 0.17,
           "exit_velocity_m_s": 2699.158711933535,
           "gimbal_pitch_deg": 0.0,
-          "gimbal_pivot_local_m": [
+          "gimbal_pivot_legacy_m": [
             0.0,
             0.0,
             3.4359838591392995
           ],
+          "gimbal_pivot_local_m": [
+            0.0,
+            -6.4,
+            -0.0
+          ],
           "gimbal_saturated": false,
           "gimbal_yaw_deg": 0.0,
           "mass_flow_kg_s": 45.711416443838154,
-          "nozzle_exit_local_m": [
+          "nozzle_exit_legacy_m": [
             0.0,
             0.0,
             4.8859838591393
           ],
+          "nozzle_exit_local_m": [
+            0.0,
+            -7.8500000000000005,
+            -0.0
+          ],
+          "nozzle_length_m": 2.9,
           "propellant_kind": "kerolox",
           "throttle": 0.9999999999999999,
           "thrust_dir_body": [
             0.0,
             0.0,
             -1.0
+          ],
+          "thrust_dir_local": [
+            0.0,
+            1.0,
+            -0.0
           ],
           "thrust_n": 121462.04473294417,
           "uid": 3
@@ -3367,7 +5245,17 @@
         "gimbal_pitch_deg": 0.0,
         "gimbal_saturated": false,
         "gimbal_yaw_deg": 0.0,
-        "rcs_saturated": false
+        "rcs_saturated": false,
+        "rcs_torque_body_nm": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "tvc_torque_body_nm": [
+          0.0,
+          0.0,
+          0.0
+        ]
       },
       "engines": [
         {
@@ -3376,34 +5264,56 @@
           "area_ratio": 8.0,
           "chamber_pressure_pa": 4320825.999999999,
           "design_altitude_m": 2800.0,
+          "divergence_efficiency": null,
           "exhaust_dir_body": [
             -0.0,
             -0.0,
             1.0
           ],
+          "exhaust_dir_local": [
+            -0.0,
+            -1.0,
+            0.0
+          ],
           "exit_pressure_pa": 72887.81007820499,
           "exit_radius_m": 0.17,
           "exit_velocity_m_s": 2699.158711933535,
           "gimbal_pitch_deg": 0.0,
-          "gimbal_pivot_local_m": [
+          "gimbal_pivot_legacy_m": [
             0.0,
             0.0,
             3.437392726470404
           ],
+          "gimbal_pivot_local_m": [
+            0.0,
+            -6.4,
+            -0.0
+          ],
           "gimbal_saturated": false,
           "gimbal_yaw_deg": 0.0,
           "mass_flow_kg_s": 45.711416443838154,
-          "nozzle_exit_local_m": [
+          "nozzle_exit_legacy_m": [
             0.0,
             0.0,
             4.887392726470404
           ],
+          "nozzle_exit_local_m": [
+            0.0,
+            -7.8500000000000005,
+            -0.0
+          ],
+          "nozzle_length_m": 2.9,
           "propellant_kind": "kerolox",
           "throttle": 0.9999999999999999,
           "thrust_dir_body": [
             0.0,
             0.0,
             -1.0
+          ],
+          "thrust_dir_local": [
+            0.0,
+            1.0,
+            -0.0
           ],
           "thrust_n": 121536.01750009337,
           "uid": 3
@@ -3448,7 +5358,17 @@
         "gimbal_pitch_deg": 0.0,
         "gimbal_saturated": false,
         "gimbal_yaw_deg": 0.0,
-        "rcs_saturated": false
+        "rcs_saturated": false,
+        "rcs_torque_body_nm": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "tvc_torque_body_nm": [
+          0.0,
+          0.0,
+          0.0
+        ]
       },
       "engines": [
         {
@@ -3457,34 +5377,56 @@
           "area_ratio": 8.0,
           "chamber_pressure_pa": 4320825.999999999,
           "design_altitude_m": 2800.0,
+          "divergence_efficiency": null,
           "exhaust_dir_body": [
             -0.0,
             -0.0,
             1.0
           ],
+          "exhaust_dir_local": [
+            -0.0,
+            -1.0,
+            0.0
+          ],
           "exit_pressure_pa": 72887.81007820499,
           "exit_radius_m": 0.17,
           "exit_velocity_m_s": 2699.158711933535,
           "gimbal_pitch_deg": 0.0,
-          "gimbal_pivot_local_m": [
+          "gimbal_pivot_legacy_m": [
             0.0,
             0.0,
             3.4388185172351724
           ],
+          "gimbal_pivot_local_m": [
+            0.0,
+            -6.4,
+            -0.0
+          ],
           "gimbal_saturated": false,
           "gimbal_yaw_deg": 0.0,
           "mass_flow_kg_s": 45.711416443838154,
-          "nozzle_exit_local_m": [
+          "nozzle_exit_legacy_m": [
             0.0,
             0.0,
             4.888818517235173
           ],
+          "nozzle_exit_local_m": [
+            0.0,
+            -7.8500000000000005,
+            -0.0
+          ],
+          "nozzle_length_m": 2.9,
           "propellant_kind": "kerolox",
           "throttle": 0.9999999999999999,
           "thrust_dir_body": [
             0.0,
             0.0,
             -1.0
+          ],
+          "thrust_dir_local": [
+            0.0,
+            1.0,
+            -0.0
           ],
           "thrust_n": 121612.72342144737,
           "uid": 3
@@ -3529,7 +5471,17 @@
         "gimbal_pitch_deg": 0.0,
         "gimbal_saturated": false,
         "gimbal_yaw_deg": 0.0,
-        "rcs_saturated": false
+        "rcs_saturated": false,
+        "rcs_torque_body_nm": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "tvc_torque_body_nm": [
+          0.0,
+          0.0,
+          0.0
+        ]
       },
       "engines": [
         {
@@ -3538,34 +5490,56 @@
           "area_ratio": 8.0,
           "chamber_pressure_pa": 4320825.999999999,
           "design_altitude_m": 2800.0,
+          "divergence_efficiency": null,
           "exhaust_dir_body": [
             -0.0,
             -0.0,
             1.0
           ],
+          "exhaust_dir_local": [
+            -0.0,
+            -1.0,
+            0.0
+          ],
           "exit_pressure_pa": 72887.81007820499,
           "exit_radius_m": 0.17,
           "exit_velocity_m_s": 2699.158711933535,
           "gimbal_pitch_deg": 0.0,
-          "gimbal_pivot_local_m": [
+          "gimbal_pivot_legacy_m": [
             0.0,
             0.0,
             3.4402615382046635
           ],
+          "gimbal_pivot_local_m": [
+            0.0,
+            -6.4,
+            -0.0
+          ],
           "gimbal_saturated": false,
           "gimbal_yaw_deg": 0.0,
           "mass_flow_kg_s": 45.711416443838154,
-          "nozzle_exit_local_m": [
+          "nozzle_exit_legacy_m": [
             0.0,
             0.0,
             4.890261538204664
           ],
+          "nozzle_exit_local_m": [
+            0.0,
+            -7.8500000000000005,
+            -0.0
+          ],
+          "nozzle_length_m": 2.9,
           "propellant_kind": "kerolox",
           "throttle": 0.9999999999999999,
           "thrust_dir_body": [
             0.0,
             0.0,
             -1.0
+          ],
+          "thrust_dir_local": [
+            0.0,
+            1.0,
+            -0.0
           ],
           "thrust_n": 121691.95394598409,
           "uid": 3
@@ -3610,7 +5584,17 @@
         "gimbal_pitch_deg": 0.0,
         "gimbal_saturated": false,
         "gimbal_yaw_deg": 0.0,
-        "rcs_saturated": false
+        "rcs_saturated": false,
+        "rcs_torque_body_nm": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "tvc_torque_body_nm": [
+          0.0,
+          0.0,
+          0.0
+        ]
       },
       "engines": [
         {
@@ -3619,34 +5603,56 @@
           "area_ratio": 8.0,
           "chamber_pressure_pa": 4320825.999999999,
           "design_altitude_m": 2800.0,
+          "divergence_efficiency": null,
           "exhaust_dir_body": [
             -0.0,
             -0.0,
             1.0
           ],
+          "exhaust_dir_local": [
+            -0.0,
+            -1.0,
+            0.0
+          ],
           "exit_pressure_pa": 72887.81007820499,
           "exit_radius_m": 0.17,
           "exit_velocity_m_s": 2699.158711933535,
           "gimbal_pitch_deg": 0.0,
-          "gimbal_pivot_local_m": [
+          "gimbal_pivot_legacy_m": [
             0.0,
             0.0,
             3.4417221036094574
           ],
+          "gimbal_pivot_local_m": [
+            0.0,
+            -6.4,
+            -0.0
+          ],
           "gimbal_saturated": false,
           "gimbal_yaw_deg": 0.0,
           "mass_flow_kg_s": 45.711416443838154,
-          "nozzle_exit_local_m": [
+          "nozzle_exit_legacy_m": [
             0.0,
             0.0,
             4.891722103609458
           ],
+          "nozzle_exit_local_m": [
+            0.0,
+            -7.8500000000000005,
+            -0.0
+          ],
+          "nozzle_length_m": 2.9,
           "propellant_kind": "kerolox",
           "throttle": 0.9999999999999999,
           "thrust_dir_body": [
             0.0,
             0.0,
             -1.0
+          ],
+          "thrust_dir_local": [
+            0.0,
+            1.0,
+            -0.0
           ],
           "thrust_n": 121773.50597732348,
           "uid": 3
@@ -3691,7 +5697,17 @@
         "gimbal_pitch_deg": 0.0,
         "gimbal_saturated": false,
         "gimbal_yaw_deg": 0.0,
-        "rcs_saturated": false
+        "rcs_saturated": false,
+        "rcs_torque_body_nm": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "tvc_torque_body_nm": [
+          0.0,
+          0.0,
+          0.0
+        ]
       },
       "engines": [
         {
@@ -3700,34 +5716,56 @@
           "area_ratio": 8.0,
           "chamber_pressure_pa": 4320825.999999999,
           "design_altitude_m": 2800.0,
+          "divergence_efficiency": null,
           "exhaust_dir_body": [
             -0.0,
             -0.0,
             1.0
           ],
+          "exhaust_dir_local": [
+            -0.0,
+            -1.0,
+            0.0
+          ],
           "exit_pressure_pa": 72887.81007820499,
           "exit_radius_m": 0.17,
           "exit_velocity_m_s": 2699.158711933535,
           "gimbal_pitch_deg": 0.0,
-          "gimbal_pivot_local_m": [
+          "gimbal_pivot_legacy_m": [
             0.0,
             0.0,
             3.4432005353677813
           ],
+          "gimbal_pivot_local_m": [
+            0.0,
+            -6.4,
+            -0.0
+          ],
           "gimbal_saturated": false,
           "gimbal_yaw_deg": 0.0,
           "mass_flow_kg_s": 45.711416443838154,
-          "nozzle_exit_local_m": [
+          "nozzle_exit_legacy_m": [
             0.0,
             0.0,
             4.893200535367781
           ],
+          "nozzle_exit_local_m": [
+            0.0,
+            -7.8500000000000005,
+            -0.0
+          ],
+          "nozzle_length_m": 2.9,
           "propellant_kind": "kerolox",
           "throttle": 0.9999999999999999,
           "thrust_dir_body": [
             0.0,
             0.0,
             -1.0
+          ],
+          "thrust_dir_local": [
+            0.0,
+            1.0,
+            -0.0
           ],
           "thrust_n": 121857.1831956907,
           "uid": 3
@@ -3772,7 +5810,17 @@
         "gimbal_pitch_deg": 0.0,
         "gimbal_saturated": false,
         "gimbal_yaw_deg": 0.0,
-        "rcs_saturated": false
+        "rcs_saturated": false,
+        "rcs_torque_body_nm": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "tvc_torque_body_nm": [
+          0.0,
+          0.0,
+          0.0
+        ]
       },
       "engines": [
         {
@@ -3781,34 +5829,56 @@
           "area_ratio": 8.0,
           "chamber_pressure_pa": 4320825.999999999,
           "design_altitude_m": 2800.0,
+          "divergence_efficiency": null,
           "exhaust_dir_body": [
             -0.0,
             -0.0,
             1.0
           ],
+          "exhaust_dir_local": [
+            -0.0,
+            -1.0,
+            0.0
+          ],
           "exit_pressure_pa": 72887.81007820499,
           "exit_radius_m": 0.17,
           "exit_velocity_m_s": 2699.158711933535,
           "gimbal_pitch_deg": 0.0,
-          "gimbal_pivot_local_m": [
+          "gimbal_pivot_legacy_m": [
             0.0,
             0.0,
             3.4446971633220524
           ],
+          "gimbal_pivot_local_m": [
+            0.0,
+            -6.4,
+            -0.0
+          ],
           "gimbal_saturated": false,
           "gimbal_yaw_deg": 0.0,
           "mass_flow_kg_s": 45.711416443838154,
-          "nozzle_exit_local_m": [
+          "nozzle_exit_legacy_m": [
             0.0,
             0.0,
             4.894697163322053
           ],
+          "nozzle_exit_local_m": [
+            0.0,
+            -7.8500000000000005,
+            -0.0
+          ],
+          "nozzle_length_m": 2.9,
           "propellant_kind": "kerolox",
           "throttle": 0.9999999999999999,
           "thrust_dir_body": [
             0.0,
             0.0,
             -1.0
+          ],
+          "thrust_dir_local": [
+            0.0,
+            1.0,
+            -0.0
           ],
           "thrust_n": 121942.79709426398,
           "uid": 3
@@ -3853,7 +5923,17 @@
         "gimbal_pitch_deg": 0.0,
         "gimbal_saturated": false,
         "gimbal_yaw_deg": 0.0,
-        "rcs_saturated": false
+        "rcs_saturated": false,
+        "rcs_torque_body_nm": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "tvc_torque_body_nm": [
+          0.0,
+          0.0,
+          0.0
+        ]
       },
       "engines": [
         {
@@ -3862,34 +5942,56 @@
           "area_ratio": 8.0,
           "chamber_pressure_pa": 4320825.999999999,
           "design_altitude_m": 2800.0,
+          "divergence_efficiency": null,
           "exhaust_dir_body": [
             -0.0,
             -0.0,
             1.0
           ],
+          "exhaust_dir_local": [
+            -0.0,
+            -1.0,
+            0.0
+          ],
           "exit_pressure_pa": 72887.81007820499,
           "exit_radius_m": 0.17,
           "exit_velocity_m_s": 2699.158711933535,
           "gimbal_pitch_deg": 0.0,
-          "gimbal_pivot_local_m": [
+          "gimbal_pivot_legacy_m": [
             0.0,
             0.0,
             3.44621232548421
           ],
+          "gimbal_pivot_local_m": [
+            0.0,
+            -6.4,
+            -0.0
+          ],
           "gimbal_saturated": false,
           "gimbal_yaw_deg": 0.0,
           "mass_flow_kg_s": 45.711416443838154,
-          "nozzle_exit_local_m": [
+          "nozzle_exit_legacy_m": [
             0.0,
             0.0,
             4.89621232548421
           ],
+          "nozzle_exit_local_m": [
+            0.0,
+            -7.85,
+            -0.0
+          ],
+          "nozzle_length_m": 2.9,
           "propellant_kind": "kerolox",
           "throttle": 0.9999999999999999,
           "thrust_dir_body": [
             0.0,
             0.0,
             -1.0
+          ],
+          "thrust_dir_local": [
+            0.0,
+            1.0,
+            -0.0
           ],
           "thrust_n": 122030.16774921982,
           "uid": 3
@@ -3934,7 +6036,17 @@
         "gimbal_pitch_deg": 0.0,
         "gimbal_saturated": false,
         "gimbal_yaw_deg": 0.0,
-        "rcs_saturated": false
+        "rcs_saturated": false,
+        "rcs_torque_body_nm": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "tvc_torque_body_nm": [
+          0.0,
+          0.0,
+          0.0
+        ]
       },
       "engines": [
         {
@@ -3943,34 +6055,56 @@
           "area_ratio": 8.0,
           "chamber_pressure_pa": 4320825.999999999,
           "design_altitude_m": 2800.0,
+          "divergence_efficiency": null,
           "exhaust_dir_body": [
             -0.0,
             -0.0,
             1.0
           ],
+          "exhaust_dir_local": [
+            -0.0,
+            -1.0,
+            0.0
+          ],
           "exit_pressure_pa": 72887.81007820499,
           "exit_radius_m": 0.17,
           "exit_velocity_m_s": 2699.158711933535,
           "gimbal_pitch_deg": 0.0,
-          "gimbal_pivot_local_m": [
+          "gimbal_pivot_legacy_m": [
             0.0,
             0.0,
             3.4477463682902196
           ],
+          "gimbal_pivot_local_m": [
+            0.0,
+            -6.4,
+            -0.0
+          ],
           "gimbal_saturated": false,
           "gimbal_yaw_deg": 0.0,
           "mass_flow_kg_s": 45.711416443838154,
-          "nozzle_exit_local_m": [
+          "nozzle_exit_legacy_m": [
             0.0,
             0.0,
             4.897746368290219
           ],
+          "nozzle_exit_local_m": [
+            0.0,
+            -7.85,
+            -0.0
+          ],
+          "nozzle_length_m": 2.9,
           "propellant_kind": "kerolox",
           "throttle": 0.9999999999999999,
           "thrust_dir_body": [
             0.0,
             0.0,
             -1.0
+          ],
+          "thrust_dir_local": [
+            0.0,
+            1.0,
+            -0.0
           ],
           "thrust_n": 122119.12434778996,
           "uid": 3
@@ -4015,7 +6149,17 @@
         "gimbal_pitch_deg": 0.0,
         "gimbal_saturated": false,
         "gimbal_yaw_deg": 0.0,
-        "rcs_saturated": false
+        "rcs_saturated": false,
+        "rcs_torque_body_nm": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "tvc_torque_body_nm": [
+          0.0,
+          0.0,
+          0.0
+        ]
       },
       "engines": [
         {
@@ -4024,34 +6168,56 @@
           "area_ratio": 8.0,
           "chamber_pressure_pa": 4320825.999999999,
           "design_altitude_m": 2800.0,
+          "divergence_efficiency": null,
           "exhaust_dir_body": [
             -0.0,
             -0.0,
             1.0
           ],
+          "exhaust_dir_local": [
+            -0.0,
+            -1.0,
+            0.0
+          ],
           "exit_pressure_pa": 72887.81007820499,
           "exit_radius_m": 0.17,
           "exit_velocity_m_s": 2699.158711933535,
           "gimbal_pitch_deg": 0.0,
-          "gimbal_pivot_local_m": [
+          "gimbal_pivot_legacy_m": [
             0.0,
             0.0,
             3.4492996468641532
           ],
+          "gimbal_pivot_local_m": [
+            0.0,
+            -6.4,
+            -0.0
+          ],
           "gimbal_saturated": false,
           "gimbal_yaw_deg": 0.0,
           "mass_flow_kg_s": 45.711416443838154,
-          "nozzle_exit_local_m": [
+          "nozzle_exit_legacy_m": [
             0.0,
             0.0,
             4.899299646864153
           ],
+          "nozzle_exit_local_m": [
+            0.0,
+            -7.8500000000000005,
+            -0.0
+          ],
+          "nozzle_length_m": 2.9,
           "propellant_kind": "kerolox",
           "throttle": 0.9999999999999999,
           "thrust_dir_body": [
             0.0,
             0.0,
             -1.0
+          ],
+          "thrust_dir_local": [
+            0.0,
+            1.0,
+            -0.0
           ],
           "thrust_n": 122209.50550179853,
           "uid": 3
@@ -4096,7 +6262,17 @@
         "gimbal_pitch_deg": 0.0,
         "gimbal_saturated": false,
         "gimbal_yaw_deg": 0.0,
-        "rcs_saturated": false
+        "rcs_saturated": false,
+        "rcs_torque_body_nm": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "tvc_torque_body_nm": [
+          0.0,
+          0.0,
+          0.0
+        ]
       },
       "engines": [
         {
@@ -4105,34 +6281,56 @@
           "area_ratio": 8.0,
           "chamber_pressure_pa": 4320825.999999999,
           "design_altitude_m": 2800.0,
+          "divergence_efficiency": null,
           "exhaust_dir_body": [
             -0.0,
             -0.0,
             1.0
           ],
+          "exhaust_dir_local": [
+            -0.0,
+            -1.0,
+            0.0
+          ],
           "exit_pressure_pa": 72887.81007820499,
           "exit_radius_m": 0.17,
           "exit_velocity_m_s": 2699.158711933535,
           "gimbal_pitch_deg": 0.0,
-          "gimbal_pivot_local_m": [
+          "gimbal_pivot_legacy_m": [
             0.0,
             0.0,
             3.4508725252922585
           ],
+          "gimbal_pivot_local_m": [
+            0.0,
+            -6.4,
+            -0.0
+          ],
           "gimbal_saturated": false,
           "gimbal_yaw_deg": 0.0,
           "mass_flow_kg_s": 45.711416443838154,
-          "nozzle_exit_local_m": [
+          "nozzle_exit_legacy_m": [
             0.0,
             0.0,
             4.900872525292258
           ],
+          "nozzle_exit_local_m": [
+            0.0,
+            -7.85,
+            -0.0
+          ],
+          "nozzle_length_m": 2.9,
           "propellant_kind": "kerolox",
           "throttle": 0.9999999999999999,
           "thrust_dir_body": [
             0.0,
             0.0,
             -1.0
+          ],
+          "thrust_dir_local": [
+            0.0,
+            1.0,
+            -0.0
           ],
           "thrust_n": 122301.1593754007,
           "uid": 3
@@ -4177,7 +6375,17 @@
         "gimbal_pitch_deg": 0.0,
         "gimbal_saturated": false,
         "gimbal_yaw_deg": 0.0,
-        "rcs_saturated": false
+        "rcs_saturated": false,
+        "rcs_torque_body_nm": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "tvc_torque_body_nm": [
+          0.0,
+          0.0,
+          0.0
+        ]
       },
       "engines": [
         {
@@ -4186,34 +6394,56 @@
           "area_ratio": 8.0,
           "chamber_pressure_pa": 4320825.999999999,
           "design_altitude_m": 2800.0,
+          "divergence_efficiency": null,
           "exhaust_dir_body": [
             -0.0,
             -0.0,
             1.0
           ],
+          "exhaust_dir_local": [
+            -0.0,
+            -1.0,
+            0.0
+          ],
           "exit_pressure_pa": 72887.81007820499,
           "exit_radius_m": 0.17,
           "exit_velocity_m_s": 2699.158711933535,
           "gimbal_pitch_deg": 0.0,
-          "gimbal_pivot_local_m": [
+          "gimbal_pivot_legacy_m": [
             0.0,
             0.0,
             3.4524653769074782
           ],
+          "gimbal_pivot_local_m": [
+            0.0,
+            -6.4,
+            -0.0
+          ],
           "gimbal_saturated": false,
           "gimbal_yaw_deg": 0.0,
           "mass_flow_kg_s": 45.711416443838154,
-          "nozzle_exit_local_m": [
+          "nozzle_exit_legacy_m": [
             0.0,
             0.0,
             4.902465376907478
           ],
+          "nozzle_exit_local_m": [
+            0.0,
+            -7.85,
+            -0.0
+          ],
+          "nozzle_length_m": 2.9,
           "propellant_kind": "kerolox",
           "throttle": 0.9999999999999999,
           "thrust_dir_body": [
             0.0,
             0.0,
             -1.0
+          ],
+          "thrust_dir_local": [
+            0.0,
+            1.0,
+            -0.0
           ],
           "thrust_n": 122393.94365579225,
           "uid": 3
@@ -4258,7 +6488,17 @@
         "gimbal_pitch_deg": 0.0,
         "gimbal_saturated": false,
         "gimbal_yaw_deg": 0.0,
-        "rcs_saturated": false
+        "rcs_saturated": false,
+        "rcs_torque_body_nm": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "tvc_torque_body_nm": [
+          0.0,
+          0.0,
+          0.0
+        ]
       },
       "engines": [
         {
@@ -4267,34 +6507,56 @@
           "area_ratio": 8.0,
           "chamber_pressure_pa": 4320825.999999999,
           "design_altitude_m": 2800.0,
+          "divergence_efficiency": null,
           "exhaust_dir_body": [
             -0.0,
             -0.0,
             1.0
           ],
+          "exhaust_dir_local": [
+            -0.0,
+            -1.0,
+            0.0
+          ],
           "exit_pressure_pa": 72887.81007820499,
           "exit_radius_m": 0.17,
           "exit_velocity_m_s": 2699.158711933535,
           "gimbal_pitch_deg": 0.0,
-          "gimbal_pivot_local_m": [
+          "gimbal_pivot_legacy_m": [
             0.0,
             0.0,
             3.4540785845848716
           ],
+          "gimbal_pivot_local_m": [
+            0.0,
+            -6.4,
+            -0.0
+          ],
           "gimbal_saturated": false,
           "gimbal_yaw_deg": 0.0,
           "mass_flow_kg_s": 45.711416443838154,
-          "nozzle_exit_local_m": [
+          "nozzle_exit_legacy_m": [
             0.0,
             0.0,
             4.904078584584871
           ],
+          "nozzle_exit_local_m": [
+            0.0,
+            -7.85,
+            -0.0
+          ],
+          "nozzle_length_m": 2.9,
           "propellant_kind": "kerolox",
           "throttle": 0.9999999999999999,
           "thrust_dir_body": [
             0.0,
             0.0,
             -1.0
+          ],
+          "thrust_dir_local": [
+            0.0,
+            1.0,
+            -0.0
           ],
           "thrust_n": 122487.72539452312,
           "uid": 3
@@ -4339,7 +6601,17 @@
         "gimbal_pitch_deg": 0.0,
         "gimbal_saturated": false,
         "gimbal_yaw_deg": 0.0,
-        "rcs_saturated": false
+        "rcs_saturated": false,
+        "rcs_torque_body_nm": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "tvc_torque_body_nm": [
+          0.0,
+          0.0,
+          0.0
+        ]
       },
       "engines": [
         {
@@ -4348,34 +6620,56 @@
           "area_ratio": 8.0,
           "chamber_pressure_pa": 4320825.999999999,
           "design_altitude_m": 2800.0,
+          "divergence_efficiency": null,
           "exhaust_dir_body": [
             -0.0,
             -0.0,
             1.0
           ],
+          "exhaust_dir_local": [
+            -0.0,
+            -1.0,
+            0.0
+          ],
           "exit_pressure_pa": 72887.81007820499,
           "exit_radius_m": 0.17,
           "exit_velocity_m_s": 2699.158711933535,
           "gimbal_pitch_deg": 0.0,
-          "gimbal_pivot_local_m": [
+          "gimbal_pivot_legacy_m": [
             0.0,
             0.0,
             3.45571254104844
           ],
+          "gimbal_pivot_local_m": [
+            0.0,
+            -6.4,
+            -0.0
+          ],
           "gimbal_saturated": false,
           "gimbal_yaw_deg": 0.0,
           "mass_flow_kg_s": 45.711416443838154,
-          "nozzle_exit_local_m": [
+          "nozzle_exit_legacy_m": [
             0.0,
             0.0,
             4.90571254104844
           ],
+          "nozzle_exit_local_m": [
+            0.0,
+            -7.8500000000000005,
+            -0.0
+          ],
+          "nozzle_length_m": 2.9,
           "propellant_kind": "kerolox",
           "throttle": 0.9999999999999999,
           "thrust_dir_body": [
             0.0,
             0.0,
             -1.0
+          ],
+          "thrust_dir_local": [
+            0.0,
+            1.0,
+            -0.0
           ],
           "thrust_n": 122582.38074519402,
           "uid": 3
@@ -4422,7 +6716,17 @@
         "gimbal_pitch_deg": 0.0,
         "gimbal_saturated": false,
         "gimbal_yaw_deg": 0.0,
-        "rcs_saturated": false
+        "rcs_saturated": false,
+        "rcs_torque_body_nm": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "tvc_torque_body_nm": [
+          0.0,
+          0.0,
+          0.0
+        ]
       },
       "engines": [
         {
@@ -4431,34 +6735,56 @@
           "area_ratio": 8.0,
           "chamber_pressure_pa": 0.0,
           "design_altitude_m": 2800.0,
+          "divergence_efficiency": null,
           "exhaust_dir_body": [
             -0.0,
             -0.0,
             1.0
           ],
+          "exhaust_dir_local": [
+            -0.0,
+            -1.0,
+            0.0
+          ],
           "exit_pressure_pa": 0.0,
           "exit_radius_m": 0.17,
           "exit_velocity_m_s": 2699.158711933535,
           "gimbal_pitch_deg": 0.0,
-          "gimbal_pivot_local_m": [
+          "gimbal_pivot_legacy_m": [
             0.0,
             0.0,
             3.45571254104844
           ],
+          "gimbal_pivot_local_m": [
+            0.0,
+            -6.4,
+            -0.0
+          ],
           "gimbal_saturated": false,
           "gimbal_yaw_deg": 0.0,
           "mass_flow_kg_s": 0.0,
-          "nozzle_exit_local_m": [
+          "nozzle_exit_legacy_m": [
             0.0,
             0.0,
             4.90571254104844
           ],
+          "nozzle_exit_local_m": [
+            0.0,
+            -7.8500000000000005,
+            -0.0
+          ],
+          "nozzle_length_m": 2.9,
           "propellant_kind": "kerolox",
           "throttle": 0.0,
           "thrust_dir_body": [
             0.0,
             0.0,
             -1.0
+          ],
+          "thrust_dir_local": [
+            0.0,
+            1.0,
+            -0.0
           ],
           "thrust_n": 0.0,
           "uid": 3
@@ -4503,7 +6829,17 @@
         "gimbal_pitch_deg": 0.0,
         "gimbal_saturated": false,
         "gimbal_yaw_deg": 0.0,
-        "rcs_saturated": false
+        "rcs_saturated": false,
+        "rcs_torque_body_nm": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "tvc_torque_body_nm": [
+          0.0,
+          0.0,
+          0.0
+        ]
       },
       "engines": [
         {
@@ -4512,34 +6848,56 @@
           "area_ratio": 8.0,
           "chamber_pressure_pa": 0.0,
           "design_altitude_m": 2800.0,
+          "divergence_efficiency": null,
           "exhaust_dir_body": [
             -0.0,
             -0.0,
             1.0
           ],
+          "exhaust_dir_local": [
+            -0.0,
+            -1.0,
+            0.0
+          ],
           "exit_pressure_pa": 0.0,
           "exit_radius_m": 0.17,
           "exit_velocity_m_s": 2699.158711933535,
           "gimbal_pitch_deg": 0.0,
-          "gimbal_pivot_local_m": [
+          "gimbal_pivot_legacy_m": [
             0.0,
             0.0,
             3.45571254104844
           ],
+          "gimbal_pivot_local_m": [
+            0.0,
+            -6.4,
+            -0.0
+          ],
           "gimbal_saturated": false,
           "gimbal_yaw_deg": 0.0,
           "mass_flow_kg_s": 0.0,
-          "nozzle_exit_local_m": [
+          "nozzle_exit_legacy_m": [
             0.0,
             0.0,
             4.90571254104844
           ],
+          "nozzle_exit_local_m": [
+            0.0,
+            -7.8500000000000005,
+            -0.0
+          ],
+          "nozzle_length_m": 2.9,
           "propellant_kind": "kerolox",
           "throttle": 0.0,
           "thrust_dir_body": [
             0.0,
             0.0,
             -1.0
+          ],
+          "thrust_dir_local": [
+            0.0,
+            1.0,
+            -0.0
           ],
           "thrust_n": 0.0,
           "uid": 3
@@ -4595,7 +6953,17 @@
       "gimbal_pitch_deg": 0.0,
       "gimbal_saturated": false,
       "gimbal_yaw_deg": 0.0,
-      "rcs_saturated": false
+      "rcs_saturated": false,
+      "rcs_torque_body_nm": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "tvc_torque_body_nm": [
+        0.0,
+        0.0,
+        0.0
+      ]
     },
     "engines": [
       {
@@ -4604,34 +6972,56 @@
         "area_ratio": 8.0,
         "chamber_pressure_pa": 0.0,
         "design_altitude_m": 2800.0,
+        "divergence_efficiency": null,
         "exhaust_dir_body": [
           -0.0,
           -0.0,
           1.0
         ],
+        "exhaust_dir_local": [
+          -0.0,
+          -1.0,
+          0.0
+        ],
         "exit_pressure_pa": 0.0,
         "exit_radius_m": 0.17,
         "exit_velocity_m_s": 2699.158711933535,
         "gimbal_pitch_deg": 0.0,
-        "gimbal_pivot_local_m": [
+        "gimbal_pivot_legacy_m": [
           0.0,
           0.0,
           3.45571254104844
         ],
+        "gimbal_pivot_local_m": [
+          0.0,
+          -6.4,
+          -0.0
+        ],
         "gimbal_saturated": false,
         "gimbal_yaw_deg": 0.0,
         "mass_flow_kg_s": 0.0,
-        "nozzle_exit_local_m": [
+        "nozzle_exit_legacy_m": [
           0.0,
           0.0,
           4.90571254104844
         ],
+        "nozzle_exit_local_m": [
+          0.0,
+          -7.8500000000000005,
+          -0.0
+        ],
+        "nozzle_length_m": 2.9,
         "propellant_kind": "kerolox",
         "throttle": 0.0,
         "thrust_dir_body": [
           0.0,
           0.0,
           -1.0
+        ],
+        "thrust_dir_local": [
+          0.0,
+          1.0,
+          -0.0
         ],
         "thrust_n": 0.0,
         "uid": 3
@@ -4727,7 +7117,17 @@
       "gimbal_pitch_deg": 0.0,
       "gimbal_saturated": false,
       "gimbal_yaw_deg": 0.0,
-      "rcs_saturated": false
+      "rcs_saturated": false,
+      "rcs_torque_body_nm": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "tvc_torque_body_nm": [
+        0.0,
+        0.0,
+        0.0
+      ]
     },
     "engines": [
       {
@@ -4736,34 +7136,56 @@
         "area_ratio": 8.0,
         "chamber_pressure_pa": 0.0,
         "design_altitude_m": 2800.0,
+        "divergence_efficiency": null,
         "exhaust_dir_body": [
           -0.0,
           -0.0,
           1.0
         ],
+        "exhaust_dir_local": [
+          -0.0,
+          -1.0,
+          0.0
+        ],
         "exit_pressure_pa": 0.0,
         "exit_radius_m": 0.17,
         "exit_velocity_m_s": 2699.158711933535,
         "gimbal_pitch_deg": 0.0,
-        "gimbal_pivot_local_m": [
+        "gimbal_pivot_legacy_m": [
           0.0,
           0.0,
           3.45571254104844
         ],
+        "gimbal_pivot_local_m": [
+          0.0,
+          -6.4,
+          -0.0
+        ],
         "gimbal_saturated": false,
         "gimbal_yaw_deg": 0.0,
         "mass_flow_kg_s": 0.0,
-        "nozzle_exit_local_m": [
+        "nozzle_exit_legacy_m": [
           0.0,
           0.0,
           4.90571254104844
         ],
+        "nozzle_exit_local_m": [
+          0.0,
+          -7.8500000000000005,
+          -0.0
+        ],
+        "nozzle_length_m": 2.9,
         "propellant_kind": "kerolox",
         "throttle": 0.0,
         "thrust_dir_body": [
           0.0,
           0.0,
           -1.0
+        ],
+        "thrust_dir_local": [
+          0.0,
+          1.0,
+          -0.0
         ],
         "thrust_n": 0.0,
         "uid": 3
@@ -4911,6 +7333,12 @@
     }
   ],
   "final_craft_analysis": {
+    "com_local_m": [
+      -0.0,
+      -2.9442874589515604,
+      0.0
+    ],
+    "coordinate_system": "craft_local",
     "delta_v_vac_m_s": 3501.6464097324088,
     "dry_mass_kg": 2075.0,
     "engine_count": 1,
@@ -4920,11 +7348,29 @@
       "sea_level_pressure_pa": 101325.0,
       "surface_gravity_m_s2": 9.820250487063928
     },
+    "inertia_local_kg_m2": [
+      [
+        26250.33860659556,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        4578.56114843999,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        26250.33860659556
+      ]
+    ],
     "isp_sl_s": 269.47803354143844,
     "isp_vac_s": 290.0,
     "part_count": 5,
     "parts": [
       {
+        "alive": true,
         "attach_children": [
           1,
           2,
@@ -4934,9 +7380,26 @@
         "attach_parent": null,
         "attach_self_node": null,
         "category": "command",
+        "color": "#9aa4b0",
+        "com_relative_local_m": [
+          0.0,
+          2.9442874589515604,
+          -0.0
+        ],
         "def": "capsule_mk2",
+        "destroyed": false,
         "dry_mass_kg": 950.0,
+        "height_m": 2.9,
+        "hp": 600.0,
+        "kind": "structure",
+        "max_hp": 600.0,
+        "mvp_visible": false,
         "name": "Capsule Mk2",
+        "position_local_m": [
+          0.0,
+          -0.0,
+          -0.0
+        ],
         "position_m": [
           0.0,
           0.0,
@@ -4944,18 +7407,38 @@
         ],
         "propellant_capacity_kg": 0.0,
         "propellant_mass_kg": 0.0,
+        "r_bottom_m": 1.0,
+        "r_top_m": 1.0,
         "uid": 0,
         "wet_mass_kg": 950.0
       },
       {
+        "alive": true,
         "attach_children": [],
         "attach_node": "top",
         "attach_parent": 0,
         "attach_self_node": "bottom",
         "category": "structure",
+        "color": "#9aa4b0",
+        "com_relative_local_m": [
+          0.0,
+          4.569287458951554,
+          -0.0
+        ],
         "def": "parachute_canister",
+        "destroyed": false,
         "dry_mass_kg": 65.0,
+        "height_m": 0.35,
+        "hp": 600.0,
+        "kind": "structure",
+        "max_hp": 600.0,
+        "mvp_visible": false,
         "name": "Parachute Canister",
+        "position_local_m": [
+          0.0,
+          1.6249999999999938,
+          -0.0
+        ],
         "position_m": [
           0.0,
           0.0,
@@ -4963,10 +7446,13 @@
         ],
         "propellant_capacity_kg": 0.0,
         "propellant_mass_kg": 0.0,
+        "r_bottom_m": 0.35,
+        "r_top_m": 0.35,
         "uid": 1,
         "wet_mass_kg": 65.0
       },
       {
+        "alive": true,
         "attach_children": [
           3
         ],
@@ -4974,9 +7460,26 @@
         "attach_parent": 0,
         "attach_self_node": "top",
         "category": "fuel",
+        "color": "#9aa4b0",
+        "com_relative_local_m": [
+          0.0,
+          -0.2557125410484391,
+          -0.0
+        ],
         "def": "fuel_tank_medium",
+        "destroyed": false,
         "dry_mass_kg": 420.0,
+        "height_m": 3.5,
+        "hp": 600.0,
+        "kind": "structure",
+        "max_hp": 600.0,
+        "mvp_visible": false,
         "name": "Fuel Tank M",
+        "position_local_m": [
+          0.0,
+          -3.1999999999999993,
+          -0.0
+        ],
         "position_m": [
           0.0,
           0.0,
@@ -4984,18 +7487,38 @@
         ],
         "propellant_capacity_kg": 6400.0,
         "propellant_mass_kg": 5033.079222659985,
+        "r_bottom_m": 1.0,
+        "r_top_m": 1.0,
         "uid": 2,
         "wet_mass_kg": 5453.079222659985
       },
       {
+        "alive": true,
         "attach_children": [],
         "attach_node": "bottom",
         "attach_parent": 2,
         "attach_self_node": "top",
         "category": "engine",
+        "color": "#9aa4b0",
+        "com_relative_local_m": [
+          0.0,
+          -3.45571254104844,
+          -0.0
+        ],
         "def": "engine_chem_m2",
+        "destroyed": false,
         "dry_mass_kg": 560.0,
+        "height_m": 2.9,
+        "hp": 600.0,
+        "kind": "structure",
+        "max_hp": 600.0,
+        "mvp_visible": false,
         "name": "Liquid Engine M2",
+        "position_local_m": [
+          0.0,
+          -6.4,
+          -0.0
+        ],
         "position_m": [
           0.0,
           0.0,
@@ -5003,18 +7526,38 @@
         ],
         "propellant_capacity_kg": 0.0,
         "propellant_mass_kg": 0.0,
+        "r_bottom_m": 0.9,
+        "r_top_m": 0.9,
         "uid": 3,
         "wet_mass_kg": 560.0
       },
       {
+        "alive": true,
         "attach_children": [],
         "attach_node": "interior",
         "attach_parent": 0,
         "attach_self_node": "mount",
         "category": "command",
+        "color": "#9aa4b0",
+        "com_relative_local_m": [
+          0.0,
+          2.9442874589515604,
+          -0.0
+        ],
         "def": "crew_member",
+        "destroyed": false,
         "dry_mass_kg": 80.0,
+        "height_m": 0.9,
+        "hp": 600.0,
+        "kind": "structure",
+        "max_hp": 600.0,
+        "mvp_visible": false,
         "name": "Crew Member",
+        "position_local_m": [
+          0.0,
+          -0.0,
+          -0.0
+        ],
         "position_m": [
           0.0,
           0.0,
@@ -5022,6 +7565,8 @@
         ],
         "propellant_capacity_kg": 0.0,
         "propellant_mass_kg": 0.0,
+        "r_bottom_m": 0.2,
+        "r_top_m": 0.2,
         "uid": 4,
         "wet_mass_kg": 80.0
       }
@@ -5062,21 +7607,39 @@
         "wet_mass_kg": 2075.0
       }
     ],
+    "total_mass_kg": 7108.079222659985,
     "total_thrust_sl_n": 120800.4977944379,
     "total_thrust_vac_n": 129999.99999999999,
     "twr_sea_level": 1.7329889310194766,
+    "validation": {
+      "warnings": [
+        {
+          "child_radius_m": 0.9,
+          "child_uid": 3,
+          "code": "interface_radius_mismatch",
+          "message": "连接面半径不同：2 bottom 1.000 m / 3 top 0.900 m，按较小端面承载且不生成适配环",
+          "parent_radius_m": 1.0,
+          "parent_uid": 2,
+          "severity": "warning"
+        }
+      ]
+    },
     "wet_mass_kg": 7108.079222659985
   },
   "final_derived_keys": [
     "actuators",
     "altitude_m",
     "ambient_pressure_pa",
+    "attitude",
     "attitude_error_deg",
+    "attitude_legacy_body_to_enu",
     "attitude_target",
     "central_body",
     "clearance_m",
+    "com_local_m",
     "control",
     "control_authority",
+    "coordinate_system",
     "coordinate_time_s",
     "crashed",
     "current_stage",
@@ -5099,6 +7662,7 @@
     "next_stage",
     "orbital_elements",
     "parachutes",
+    "parts",
     "position_frame_m",
     "position_root_m",
     "proper_time_rate",
@@ -5151,6 +7715,8 @@
     "cutoff_no_further_acceleration": true,
     "flight_control_tracks_target": true,
     "derived_engine_fields_complete": true,
+    "mvp_catalog_has_three_parts": true,
+    "legacy_parts_hidden_from_mvp": true,
     "derived_engine_gimbal_geometry_consistent": true,
     "derived_engine_unlit_static_geometry": true,
     "derived_engine_sl_thrust_physics": true,

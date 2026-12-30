@@ -119,3 +119,14 @@
   多天体/地形高度场与非球形天体；飞控 RCS 推进剂消耗与反作用轮独立建模；
   `craft-serve` 非单位旋转移动、对称镜像/批量编辑、文件级原子保存与并发会话；
   UI 端对接仅通过 `Derived`/`CraftAnalysis`/craft-serve JSON 契约验证。
+
+---
+
+## v4 遗留事项与已知限制
+- **默认满载 TWR<1**：默认三件套 fill=1 海平面推力 91.28 kN / 湿重 124.98 kN → TWR 0.7305；物理原因是真空优化喷管（r_exit 0.55 m、面积比 21.01）在海平面出口过膨胀压力损失约 96.3 kN。当前不修改推力/喷管常数，不要求默认载具入轨；飞控/Stage0/轨迹验证使用 fill=0.55（TWR 1.2006）或 fill=0.5 亚轨道上抛；UI 默认新建试飞可降低加注量或等待后续地面型号发动机。
+- **爆炸/损伤模型**：`damage_energy_per_hp_j=180`、`damage_min_impact_speed_m_s=1.0`、`explosion_energy_per_kg_j=2.0e7 J/kg`、`radius=clamp(2*(E/1e6)^(1/3),0.5,500) m`、`blast_impulse=6e-5*sqrt(2mE) N·s`、近场 dv 上限 30 m/s、链式上限 4/间隔 2 tick、二次伤害 0.35·max_hp·falloff 均为工程/玩法级简化参数，非 CFD/爆炸冲击波求解；后续可做可配置/压力容器真实破裂模型。
+- **全毁残骸**：不再作为零质量刚体求解；当前策略是标记 `inert_debris=true` 并冻结位置（不参与 orbit/ground），存活连通残骸继续刚体物理并落稳；未实现残骸碎片小刚体/长期烧蚀。静止接触伤害阈值 1.0 m/s 为离线标定近似，避免重力步进累计损伤。
+- **轨迹/地球物理**：`trajectory` 为两体 Kepler 要素 + RK4 外推，不含 J2/自转/大气阻力/太阳/月球/多体（scenario orbit 域仍可独立开启扰动）；预测撞地截断，行星视图只读；历史 cap 24000 点/实体、预测抽稀 ≤241 点；未做月/火星等其他天体轨迹根数接口（字段以 Earth 常量为准，后续多天体需扩展 body/radius/mu 动态来源）。
+- **碰撞几何**：继续沿用 v3 采样接触点/凸体近似，无连续碰撞检测/解析凸包 GJK；结构载荷用 0.03 s 平滑；储罐/控制舱半径不匹配允许但无应力集中/局部屈曲模型；全毁实体当前不删除而保留 inert 标记供事件/查询追踪。
+- **飞控假设**：RCS/陀螺力矩上限 (600,600,300) N·m 且不耗推进剂，TVC 响应/限幅/饱和为工程近似；`cabin` 等 legacy 代码与伞/五件套保留但不暴露 MVP 目录；JNO XML 兼容仅导入桥接，若未来需要更多 JNO 节点回退或旧夹具回归需在 tools 层继续维护。
+- **验证与 UI 对接**：真实全量结果以 `reports/core/mvp_v4.json/md`、`benchmark.json/md`、`engine_nozzle.md`、`verify_core_engine/verification_report.*` 为准；本轮未做 git commit/push；UI 如遇到接口字段或默认 TWR/加注提示需按冻结契约联调，不在核心层擅改 UI 文件。

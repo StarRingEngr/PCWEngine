@@ -156,3 +156,11 @@ target\release\pcw-headless.exe craft-serve --script script.jsonl
 - 对接方式（UI 侧）：启动 `craft-serve --craft <path>`，按行发送 `{"id":..,"op":..}`；每次响应用
   `ok/revision/craft/analysis/validation/can_undo/can_redo/error` 更新模型；不要自行重算质量/连接，
   可编辑性只看 `PartCatalog.property_schema[].editable`（当前仅 `fill` 为 true）。
+
+<!-- v4-core-report:begin -->
+
+# v4 craft-serve 编辑服务补充实测（`mvp_v4`）
+
+- 来源：`tools/pcwformats/mvp_v4_report.py` 真实 craft-serve JSONL 会话；完整返回见 `reports/core/mvp_v4.json`。
+- catalog：共 21 个 def，MVP 可见三件（`ctrl_uncrewed` / `tank_steel_kerolox` / `engine_kerolox_liquid`）；旧零件 `mvp_visible=false` 列表=['battery', 'capsule_mk1', 'capsule_mk2', 'crew_member', 'decoupler', 'engine_chem_l', 'engine_chem_m', 'engine_chem_m2', 'engine_electric', 'engine_ffre', 'engine_ntp', 'engine_zpinch', 'fuel_tank_large', 'fuel_tank_medium', 'fuel_tank_small', 'parachute_canister', 'probe_core', 'truss']。
+- 操作结果：new=True；add_part (tank, 半径不匹配允许 + warning)=True；add_part (engine + property_overrides)=True；engine set_geometry → not_parametric=not_parametric；tank set_geometry 越界 → invalid_geometry 且 revision 不变=invalid_geometry；tank set_geometry 合法=True；set_property nozzle_length_m=True；set_property max_gimbal_deg=True；set_property 几何键 → 拒绝=property_not_found；undo=True；redo=True；redo 与 reopen 相等=True；redo analysis 与 reopen 相等=True

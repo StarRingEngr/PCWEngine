@@ -1,0 +1,19 @@
+{
+  "label": "real desktop window",
+  "counts": {
+    "visible_windows": 1,
+    "windows": [
+      {
+        "type": "QQuickView",
+        "title": "PCWEngine · v4",
+        "width": 1320,
+        "height": 800
+      }
+    ],
+    "visible_top_level_widgets": 0,
+    "widgets": [],
+    "label": "v5",
+    "page": "flight"
+  },
+  "windows_always_one": true
+}

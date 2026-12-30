@@ -31,6 +31,9 @@ pub mod kinds {
     pub const THERMAL_OVERHEAT: &str = "ThermalOverheat";
     pub const STRUCTURAL_BREAKUP: &str = "StructuralBreakup";
     pub const COMPONENT_SEPARATED: &str = "ComponentSeparated";
+    pub const PART_DAMAGED: &str = "PartDamaged";
+    pub const PART_DESTROYED: &str = "PartDestroyed";
+    pub const EXPLOSION: &str = "Explosion";
     pub const SCHEDULED_EVENT: &str = "ScheduledEvent";
     pub const REPLAY_MISMATCH: &str = "ReplayMismatch";
 }

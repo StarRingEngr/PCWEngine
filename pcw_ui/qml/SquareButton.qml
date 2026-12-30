@@ -9,7 +9,6 @@ Item {
     property bool primary: false
     property bool danger: false
     property bool active: false
-    property bool enabled: true
     property string tip: ""
     signal clicked()
     implicitHeight: Theme.btnH

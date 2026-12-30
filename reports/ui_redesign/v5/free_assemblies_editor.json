@@ -1,0 +1,141 @@
+{
+  "label": "mock_adapter_v5, real window",
+  "revision": 3,
+  "assemblies": [
+    {
+      "id": 0,
+      "part_uids": [
+        0,
+        2
+      ],
+      "part_count": 2,
+      "primary": true,
+      "has_controller": true,
+      "controllable": true,
+      "mass_kg": 12159.859,
+      "dry_mass_kg": 1063.004,
+      "propellant_mass_kg": 11096.855,
+      "com_local_m": [
+        0.0,
+        -3.062766,
+        0.0
+      ],
+      "parts": [
+        0,
+        2
+      ],
+      "thrust_n": 0.0,
+      "isp_s": 0.0,
+      "delta_v_m_s": 0.0,
+      "propellant_capacity_kg": 11096.855
+    },
+    {
+      "id": 1,
+      "part_uids": [
+        1
+      ],
+      "part_count": 1,
+      "primary": false,
+      "has_controller": false,
+      "controllable": false,
+      "mass_kg": 11638.378,
+      "dry_mass_kg": 541.523,
+      "propellant_mass_kg": 11096.855,
+      "com_local_m": [
+        -2.456,
+        0.0,
+        -16.676
+      ],
+      "parts": [
+        1
+      ],
+      "thrust_n": 0.0,
+      "isp_s": 0.0,
+      "delta_v_m_s": 0.0
+    },
+    {
+      "id": 2,
+      "part_uids": [
+        3
+      ],
+      "part_count": 1,
+      "primary": false,
+      "has_controller": false,
+      "controllable": false,
+      "mass_kg": 11638.378,
+      "dry_mass_kg": 541.523,
+      "propellant_mass_kg": 11096.855,
+      "com_local_m": [
+        5.178,
+        -3.063,
+        2.55
+      ],
+      "parts": [
+        3
+      ],
+      "thrust_n": 0.0,
+      "isp_s": 0.0,
+      "delta_v_m_s": 0.0
+    }
+  ],
+  "assembliesModel": [
+    {
+      "id": 0,
+      "part_uids": [
+        0,
+        2
+      ],
+      "part_count": 2,
+      "primary": true,
+      "controllable": true,
+      "mass_kg": 12159.86,
+      "dry_mass_kg": 1063.0,
+      "massText": "12,159.9 kg",
+      "com_local_m": [
+        0.0,
+        -3.062766,
+        0.0
+      ],
+      "label": "主集合体 #0"
+    },
+    {
+      "id": 1,
+      "part_uids": [
+        1
+      ],
+      "part_count": 1,
+      "primary": false,
+      "controllable": false,
+      "mass_kg": 11638.38,
+      "dry_mass_kg": 541.52,
+      "massText": "11,638.4 kg",
+      "com_local_m": [
+        -2.456,
+        0.0,
+        -16.676
+      ],
+      "label": "自由集合体 #1"
+    },
+    {
+      "id": 2,
+      "part_uids": [
+        3
+      ],
+      "part_count": 1,
+      "primary": false,
+      "controllable": false,
+      "mass_kg": 11638.38,
+      "dry_mass_kg": 541.52,
+      "massText": "11,638.4 kg",
+      "com_local_m": [
+        5.178,
+        -3.063,
+        2.55
+      ],
+      "label": "自由集合体 #2"
+    }
+  ],
+  "primary_uid": 0,
+  "saved": "v5_free_craft.pcwcraft.json",
+  "main_analysis_mass_kg": 12159.859
+}

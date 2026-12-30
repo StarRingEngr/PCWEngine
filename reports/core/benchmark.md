@@ -1,6 +1,6 @@
-# `__new__.xml` JNO 桥接基准实测报告（v3 原生参数 + 多点刚体地面）
+# `__new__.xml` JNO 桥接基准实测报告（v4 原生参数 + craft-local + 多点刚体地面）
 
-本报告由 `tools/pcwformats/benchmark.py` 自动生成：加载原生包内嵌 `scenario`，通过 `pcw-headless serve` 的 pcw/1 协议驱动 600 tick（30 s，`dt_core=0.05`）。
+本报告由 `tools/pcwformats/benchmark.py` 自动生成（v4 更新了 Derived.engines craft-local 字段、目录 MVP 三件套与 HP/爆炸事件能力校验）：加载原生包内嵌 `scenario`，通过 `pcw-headless serve` 的 pcw/1 协议驱动 600 tick（30 s，`dt_core=0.05`）。
 
 ## 1. 参数来源与 JNO 输入事实
 
@@ -42,6 +42,12 @@
 
 ```json
 {
+  "com_local_m": [
+    -0.0,
+    -2.985530973451328,
+    0.0
+  ],
+  "coordinate_system": "craft_local",
   "delta_v_vac_m_s": 4001.861004912256,
   "dry_mass_kg": 2075.0,
   "engine_count": 1,
@@ -51,11 +57,29 @@
     "sea_level_pressure_pa": 101325.0,
     "surface_gravity_m_s2": 9.820250487063928
   },
+  "inertia_local_kg_m2": [
+    [
+      28176.342402286144,
+      0.0,
+      0.0
+    ],
+    [
+      0.0,
+      5489.841666666666,
+      0.0
+    ],
+    [
+      0.0,
+      0.0,
+      28176.342402286144
+    ]
+  ],
   "isp_sl_s": 269.47803354143844,
   "isp_vac_s": 290.0,
   "part_count": 5,
   "parts": [
     {
+      "alive": true,
       "attach_children": [
         1,
         2,
@@ -65,9 +89,26 @@
       "attach_parent": null,
       "attach_self_node": null,
       "category": "command",
+      "color": "#9aa4b0",
+      "com_relative_local_m": [
+        0.0,
+        2.985530973451328,
+        -0.0
+      ],
       "def": "capsule_mk2",
+      "destroyed": false,
       "dry_mass_kg": 950.0,
+      "height_m": 2.9,
+      "hp": 600.0,
+      "kind": "structure",
+      "max_hp": 600.0,
+      "mvp_visible": false,
       "name": "Capsule Mk2",
+      "position_local_m": [
+        0.0,
+        -0.0,
+        -0.0
+      ],
       "position_m": [
         0.0,
         0.0,
@@ -75,18 +116,38 @@
       ],
       "propellant_capacity_kg": 0.0,
       "propellant_mass_kg": 0.0,
+      "r_bottom_m": 1.0,
+      "r_top_m": 1.0,
       "uid": 0,
       "wet_mass_kg": 950.0
     },
     {
+      "alive": true,
       "attach_children": [],
       "attach_node": "top",
       "attach_parent": 0,
       "attach_self_node": "bottom",
       "category": "structure",
+      "color": "#9aa4b0",
+      "com_relative_local_m": [
+        0.0,
+        4.610530973451327,
+        -0.0
+      ],
       "def": "parachute_canister",
+      "destroyed": false,
       "dry_mass_kg": 65.0,
+      "height_m": 0.35,
+      "hp": 600.0,
+      "kind": "structure",
+      "max_hp": 600.0,
+      "mvp_visible": false,
       "name": "Parachute Canister",
+      "position_local_m": [
+        0.0,
+        1.6249999999999996,
+        -0.0
+      ],
       "position_m": [
         0.0,
         0.0,
@@ -94,10 +155,13 @@
       ],
       "propellant_capacity_kg": 0.0,
       "propellant_mass_kg": 0.0,
+      "r_bottom_m": 0.35,
+      "r_top_m": 0.35,
       "uid": 1,
       "wet_mass_kg": 65.0
     },
     {
+      "alive": true,
       "attach_children": [
         3
       ],
@@ -105,9 +169,26 @@
       "attach_parent": 0,
       "attach_self_node": "top",
       "category": "fuel",
+      "color": "#9aa4b0",
+      "com_relative_local_m": [
+        0.0,
+        -0.2144690265486725,
+        -0.0
+      ],
       "def": "fuel_tank_medium",
+      "destroyed": false,
       "dry_mass_kg": 420.0,
+      "height_m": 3.5,
+      "hp": 600.0,
+      "kind": "structure",
+      "max_hp": 600.0,
+      "mvp_visible": false,
       "name": "Fuel Tank M",
+      "position_local_m": [
+        0.0,
+        -3.2,
+        -0.0
+      ],
       "position_m": [
         0.0,
         0.0,
@@ -115,18 +196,38 @@
       ],
       "propellant_capacity_kg": 6400.0,
       "propellant_mass_kg": 6400.0,
+      "r_bottom_m": 1.0,
+      "r_top_m": 1.0,
       "uid": 2,
       "wet_mass_kg": 6820.0
     },
     {
+      "alive": true,
       "attach_children": [],
       "attach_node": "bottom",
       "attach_parent": 2,
       "attach_self_node": "top",
       "category": "engine",
+      "color": "#9aa4b0",
+      "com_relative_local_m": [
+        0.0,
+        -3.4144690265486726,
+        -0.0
+      ],
       "def": "engine_chem_m2",
+      "destroyed": false,
       "dry_mass_kg": 560.0,
+      "height_m": 2.9,
+      "hp": 600.0,
+      "kind": "structure",
+      "max_hp": 600.0,
+      "mvp_visible": false,
       "name": "Liquid Engine M2",
+      "position_local_m": [
+        0.0,
+        -6.4,
+        -0.0
+      ],
       "position_m": [
         0.0,
         0.0,
@@ -134,18 +235,38 @@
       ],
       "propellant_capacity_kg": 0.0,
       "propellant_mass_kg": 0.0,
+      "r_bottom_m": 0.9,
+      "r_top_m": 0.9,
       "uid": 3,
       "wet_mass_kg": 560.0
     },
     {
+      "alive": true,
       "attach_children": [],
       "attach_node": "interior",
       "attach_parent": 0,
       "attach_self_node": "mount",
       "category": "command",
+      "color": "#9aa4b0",
+      "com_relative_local_m": [
+        0.0,
+        2.985530973451328,
+        -0.0
+      ],
       "def": "crew_member",
+      "destroyed": false,
       "dry_mass_kg": 80.0,
+      "height_m": 0.9,
+      "hp": 600.0,
+      "kind": "structure",
+      "max_hp": 600.0,
+      "mvp_visible": false,
       "name": "Crew Member",
+      "position_local_m": [
+        0.0,
+        -0.0,
+        -0.0
+      ],
       "position_m": [
         0.0,
         0.0,
@@ -153,6 +274,8 @@
       ],
       "propellant_capacity_kg": 0.0,
       "propellant_mass_kg": 0.0,
+      "r_bottom_m": 0.2,
+      "r_top_m": 0.2,
       "uid": 4,
       "wet_mass_kg": 80.0
     }
@@ -193,9 +316,23 @@
       "wet_mass_kg": 2075.0
     }
   ],
+  "total_mass_kg": 8475.0,
   "total_thrust_sl_n": 120800.4977944379,
   "total_thrust_vac_n": 129999.99999999999,
   "twr_sea_level": 1.4534775945344283,
+  "validation": {
+    "warnings": [
+      {
+        "child_radius_m": 0.9,
+        "child_uid": 3,
+        "code": "interface_radius_mismatch",
+        "message": "连接面半径不同：2 bottom 1.000 m / 3 top 0.900 m，按较小端面承载且不生成适配环",
+        "parent_radius_m": 1.0,
+        "parent_uid": 2,
+        "severity": "warning"
+      }
+    ]
+  },
   "wet_mass_kg": 8475.0
 }
 ```
@@ -339,6 +476,8 @@
 | `cutoff_no_further_acceleration` | PASS |
 | `flight_control_tracks_target` | PASS |
 | `derived_engine_fields_complete` | PASS |
+| `mvp_catalog_has_three_parts` | PASS |
+| `legacy_parts_hidden_from_mvp` | PASS |
 | `derived_engine_gimbal_geometry_consistent` | PASS |
 | `derived_engine_unlit_static_geometry` | PASS |
 | `derived_engine_sl_thrust_physics` | PASS |

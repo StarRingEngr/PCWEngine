@@ -6,6 +6,7 @@
 //! `serve` protocol after every successful mutation.
 
 use crate::builder::{AttachmentNodeDef, PartCatalog, PartDef};
+use crate::v4;
 use crate::math::Quat;
 use crate::scenario::Scenario;
 use crate::simulation::Simulation;
@@ -76,13 +77,20 @@ impl CraftEditor {
                 return self.error_response(id, err("invalid_request", "missing string field 'op'"));
             }
         };
+        if op == "catalog" {
+            let catalog = PartCatalog::builtin().catalog_json();
+            return json!({"id": id, "ok": true, "catalog": catalog});
+        }
         let result = match op.as_str() {
             "open" => self.op_open(&req),
+            "new" => self.op_new(&req),
             "get_state" => self.op_get_state(),
             "add_part" => self.op_add_part(&req),
             "move_part" => self.op_move_part(&req),
+            "detach_part" => self.op_detach_part(&req),
             "remove_part" => self.op_remove_part(&req),
             "set_property" => self.op_set_property(&req),
+            "set_geometry" => self.op_set_geometry(&req),
             "set_stage_plan" => self.op_set_stage_plan(&req),
             "undo" => self.op_undo(),
             "redo" => self.op_redo(),
@@ -143,6 +151,236 @@ impl CraftEditor {
     }
 
     // ---- opening & normalization ----------------------------------------------------------
+
+    fn op_new(&mut self, req: &Value) -> Result<Value, ApiError> {
+        let controller = req
+            .get("controller")
+            .and_then(|v| v.as_str())
+            .unwrap_or("ctrl_uncrewed");
+        let catalog = PartCatalog::builtin();
+        let def = catalog
+            .get(controller)
+            .map_err(|e| err("invalid_def", e))?
+            .clone();
+        if def.kind != "controller" && def.role() != "controller" && def.category != "command" {
+            return Err(err("invalid_def", format!("'{controller}' is not a controller part")));
+        }
+        let part = default_part_value(&catalog, &def, 0)?;
+        let craft = normalize_craft(json!({
+            "format": "pcw.craft/1",
+            "label": "MVP 载具",
+            "coordinate_system": "craft_local",
+            "parts": [part],
+            "connections": [],
+            "stage_plan": [],
+            "stages": [],
+        }))
+        .map_err(|e| err(e.code, e.message))?;
+        let mut craft = craft;
+        let base_pkg = wrap_craft_in_default_package(craft.clone());
+        let (pkg, analysis, validation) = sync_and_analyze(&mut craft, &base_pkg, &[])
+            .map_err(|e| err("validation_error", e))?;
+        self.craft = Some(craft);
+        self.base_package = Some(pkg);
+        self.active_path = None;
+        self.revision = 1;
+        self.undo.clear();
+        self.redo.clear();
+        self.analysis = analysis;
+        self.validation = validation;
+        self.pending_warnings.clear();
+        Ok(self.state_parts())
+    }
+
+    fn op_set_geometry(&mut self, req: &Value) -> Result<Value, ApiError> {
+        let craft = self.require_craft()?.clone();
+        let catalog = PartCatalog::builtin();
+        let uid = req_u64(req, "uid")?;
+        let mut candidate = craft;
+        let mut parts = candidate
+            .get("parts")
+            .and_then(|v| v.as_array())
+            .cloned()
+            .ok_or_else(|| err("invalid_craft", "craft.parts missing"))?;
+        let idx = parts
+            .iter()
+            .position(|p| p.get("uid").and_then(|u| u.as_u64()) == Some(uid))
+            .ok_or_else(|| err("not_found", format!("part uid {uid} not found")))?;
+        let def_id = parts[idx].get("def").and_then(|v| v.as_str()).unwrap_or("").to_string();
+        let def = catalog.get(&def_id).map_err(|e| err("invalid_def", e))?.clone();
+        if !def.mvp_visible || def.shape.is_none() || def.kind == "engine" || def.role() == "engine" {
+            return Err(err("not_parametric", format!("part uid {uid} ('{def_id}') has no editable frustum geometry")));
+        }
+        let shape = def.shape.clone().unwrap();
+        let cur = part_geometry(&parts[idx], &def);
+        let mut rb = cur.0;
+        let mut rt = cur.1;
+        let mut h = cur.2;
+        for (key, dst) in [("r_bottom_m", &mut rb), ("r_top_m", &mut rt), ("height_m", &mut h)] {
+            if let Some(v) = req.get(key) {
+                if v.is_null() { continue; }
+                let n = v.as_f64().ok_or_else(|| err("invalid_geometry", format!("'{key}' must be a number")))?;
+                if !n.is_finite() { return Err(err("invalid_geometry", format!("'{key}' must be finite"))); }
+                *dst = n;
+            }
+        }
+        // v5: radius edits are always permitted (subject only to shape range); occupancy only locks
+        // length/end-plane movement.
+        if rb < shape.r_min_m || rb > shape.r_max_m || rt < shape.r_min_m || rt > shape.r_max_m {
+            return Err(err("invalid_geometry", format!("radius out of range {}..{}", shape.r_min_m, shape.r_max_m)));
+        }
+        if h < shape.height_min_m || h > shape.height_max_m {
+            return Err(err("invalid_geometry", format!("height out of range {}..{}", shape.height_min_m, shape.height_max_m)));
+        }
+        let extend_end: Option<bool> = match req.get("extend_end") {
+            None | Some(Value::Null) => None,
+            Some(v) => match v.as_str() {
+                Some("top") => Some(false), // top is the moving end -> bottom fixed
+                Some("bottom") => Some(true), // bottom is the moving end -> top fixed
+                _ => return Err(err("invalid_request", "'extend_end' must be 'top' or 'bottom'")),
+            },
+        };
+        let auto_resize: bool = match req.get("auto_resize") {
+            None | Some(Value::Null) => false,
+            Some(v) => v.as_bool().ok_or_else(|| err("invalid_request", "'auto_resize' must be a boolean"))?,
+        };
+        let eps = 1e-9_f64;
+        let rb_changed = (rb - cur.0).abs() > eps;
+        let rt_changed = (rt - cur.1).abs() > eps;
+        let h_changed = (h - cur.2).abs() > eps;
+        let top_info = node_occupant_info(&parts, uid, "top");
+        let bottom_info = node_occupant_info(&parts, uid, "bottom");
+        let top_occ = top_info.is_occupied();
+        let bottom_occ = bottom_info.is_occupied();
+        // Validate height/occupancy constraints BEFORE mutating anything (atomic commit).
+        let mut new_center_y: Option<f64> = None;
+        if h_changed {
+            if top_occ && bottom_occ {
+                return Err(err(
+                    "node_occupied",
+                    format!(
+                        "cannot change height_m: both top and bottom nodes of uid {uid} are occupied ({}; {}). Detach at least one connection first (e.g. remove/detach child uid {} or detach parent uid {}).",
+                        top_info.describe(uid, "top"),
+                        bottom_info.describe(uid, "bottom"),
+                        top_info.first_child_uid().map(|u| u.to_string()).unwrap_or_else(|| "none".into()),
+                        top_info.parent_uid().map(|u| u.to_string()).unwrap_or_else(|| "none".into())
+                    ),
+                ));
+            }
+            let fixed_top = match extend_end {
+                Some(false) => {
+                    if top_occ {
+                        return Err(err(
+                            "node_occupied",
+                            format!(
+                                "cannot stretch top end of uid {uid}: {}. Use extend_end='bottom' to keep the occupied top plane fixed, or {}.",
+                                top_info.describe(uid, "top"),
+                                top_info.detach_hint(uid)
+                            ),
+                        ));
+                    }
+                    false
+                }
+                Some(true) => {
+                    if bottom_occ {
+                        return Err(err(
+                            "node_occupied",
+                            format!(
+                                "cannot stretch bottom end of uid {uid}: {}. Use extend_end='top' to keep the occupied bottom plane fixed, or {}.",
+                                bottom_info.describe(uid, "bottom"),
+                                bottom_info.detach_hint(uid)
+                            ),
+                        ));
+                    }
+                    true
+                }
+                None => {
+                    if top_occ {
+                        true
+                    } else if bottom_occ {
+                        false
+                    } else {
+                        // Both ends free: backward-compatible default keeps the bottom plane fixed.
+                        false
+                    }
+                }
+            };
+            let old_center = part_position_local(&parts[idx]);
+            let fixed_plane_y = old_center.y + if fixed_top { cur.2 * 0.5 } else { -cur.2 * 0.5 };
+            let nc_y = fixed_plane_y - if fixed_top { h * 0.5 } else { -h * 0.5 };
+            new_center_y = Some(nc_y);
+        }
+        // v5 auto_resize: sync only the directly adjacent part on each changed radius endpoint
+        // (one hop, never recursive). Validate every affected neighbor before any mutation.
+        let mut neighbor_updates: Vec<(usize, &'static str, f64, u64, String)> = Vec::new();
+        if auto_resize {
+            let mut endpoint_checks: Vec<(&str, f64, bool, &NodeOccupantInfo)> = Vec::new();
+            if rt_changed { endpoint_checks.push(("top", rt, top_occ, &top_info)); }
+            if rb_changed { endpoint_checks.push(("bottom", rb, bottom_occ, &bottom_info)); }
+            for (self_side, target_r, occupied, info) in endpoint_checks {
+                if !occupied { continue; }
+                let neighbor = if let Some((pu, pn)) = &info.parent {
+                    Some((*pu, pn.clone()))
+                } else {
+                    info.children.first().map(|(cu, cn)| (*cu, cn.clone()))
+                };
+                let Some((neighbor_uid, neighbor_side)) = neighbor else { continue };
+                if neighbor_side != "top" && neighbor_side != "bottom" { continue; }
+                let Some(ni) = parts.iter().position(|p| p.get("uid").and_then(|u| u.as_u64()) == Some(neighbor_uid)) else { continue };
+                let ndef_id = parts[ni].get("def").and_then(|v| v.as_str()).unwrap_or("");
+                let ndef = catalog.get(ndef_id).map_err(|e| err("invalid_def", e))?.clone();
+                let Some(nshape) = ndef.shape.as_ref() else {
+                    continue;
+                };
+                if target_r < nshape.r_min_m || target_r > nshape.r_max_m {
+                    return Err(err(
+                        "auto_resize_out_of_range",
+                        format!(
+                            "auto_resize target radius {:.4} m for uid {uid} {self_side} is out of range {:.4}..{:.4} m for adjacent uid {neighbor_uid} {neighbor_side} ('{ndef_id}'); no geometry was changed",
+                            target_r, nshape.r_min_m, nshape.r_max_m
+                        ),
+                    ));
+                }
+                let field = if neighbor_side == "top" { "r_top_m" } else { "r_bottom_m" };
+                if let Some(existing) = neighbor_updates.iter_mut().find(|(i, f, _, _, _)| *i == ni && *f == field) {
+                    existing.2 = target_r;
+                } else {
+                    neighbor_updates.push((ni, field, target_r, neighbor_uid, neighbor_side));
+                }
+            }
+        }
+        // Apply validated neighbor radius sync first (same atomic transaction).
+        let mut auto_resized_uids: Vec<u64> = Vec::new();
+        for (ni, field, target_r, neighbor_uid, _side) in &neighbor_updates {
+            let ndef_id = parts[*ni].get("def").and_then(|v| v.as_str()).unwrap_or("").to_string();
+            let ndef = catalog.get(&ndef_id).map_err(|e| err("invalid_def", e))?.clone();
+            let ncur = part_geometry(&parts[*ni], &ndef);
+            let (nrb, nrt) = if *field == "r_top_m" {
+                (ncur.0, *target_r)
+            } else {
+                (*target_r, ncur.1)
+            };
+            apply_part_geometry(&mut parts[*ni], &ndef, nrb, nrt, ncur.2);
+            if !auto_resized_uids.contains(neighbor_uid) {
+                auto_resized_uids.push(*neighbor_uid);
+            }
+        }
+        apply_part_geometry(&mut parts[idx], &def, rb, rt, h);
+        if let Some(nc_y) = new_center_y {
+            let mut new_center = part_position_local(&parts[idx]);
+            new_center.y = nc_y;
+            parts[idx]["position_local_m"] = json!(new_center.to_array());
+            parts[idx]["pos"] = json!(v4::v4_to_legacy(new_center).to_array());
+        }
+        recompute_positions(&mut parts, &catalog)?;
+        candidate["parts"] = Value::Array(parts);
+        let mut resp = self.commit(candidate, "validation_error")?;
+        auto_resized_uids.sort_unstable();
+        if let Some(obj) = resp.as_object_mut() {
+            obj.insert("auto_resized_uids".into(), json!(auto_resized_uids));
+        }
+        Ok(resp)
+    }
 
     fn op_open(&mut self, req: &Value) -> Result<Value, ApiError> {
         let (package, path) = if let Some(p) = req.get("path").and_then(|v| v.as_str()) {
@@ -205,13 +443,20 @@ impl CraftEditor {
 
     // ---- mutations ------------------------------------------------------------------------
 
-    fn commit(&mut self, mut candidate: Value, error_code: &'static str) -> Result<Value, ApiError> {
+    fn commit(&mut self, candidate: Value, error_code: &'static str) -> Result<Value, ApiError> {
         let base = self
             .base_package
             .as_ref()
             .ok_or_else(|| err("no_craft", "no craft is open"))?
             .clone();
         let pending = std::mem::take(&mut self.pending_warnings);
+        let mut candidate = match normalize_craft(candidate) {
+            Ok(c) => c,
+            Err(e) => {
+                self.pending_warnings = pending;
+                return Err(err(error_code, e.message));
+            }
+        };
         match sync_and_analyze(&mut candidate, &base, &pending) {
             Ok((pkg, analysis, validation)) => {
                 self.pending_warnings.clear();
@@ -258,31 +503,44 @@ impl CraftEditor {
             .max()
             .map(|m| m + 1)
             .unwrap_or(0);
-        // ensure no collision
         while parts
             .iter()
             .any(|p| p.get("uid").and_then(|u| u.as_u64()) == Some(new_uid))
         {
             new_uid += 1;
         }
-        let mut new_part = json!({
-            "uid": new_uid,
-            "def": def.id,
-            "name": def.name,
-            "category": def.category,
-            "role": def.role(),
-            "stage": Value::Null,
-            "pos": [0.0, 0.0, 0.0],
-            "rot": [1.0, 0.0, 0.0, 0.0],
-            "size": def.size.to_array(),
-            "fill": 1.0,
-            "render": def.role() != "crew",
-            "crew": if def.role() == "crew" { 1 } else { 0 },
-            "parent": Value::Null,
-            "parent_node": Value::Null,
-            "attach_node": Value::Null,
-            "source_ref": {"created_by": "craft-serve"},
-        });
+        let mut new_part = default_part_value(&catalog, &def, new_uid)?;
+        // Explicit v4 frustum geometry (controller/tank only; engine geometry is not parametric).
+        let geom_req = req.get("geometry").filter(|v| !v.is_null());
+        let mut explicit_geom = false;
+        let mut rb_in: Option<f64> = None;
+        let mut rt_in: Option<f64> = None;
+        let mut h_in: Option<f64> = None;
+        if let Some(g) = geom_req {
+            if !g.is_object() {
+                return Err(err("invalid_geometry", "geometry must be an object"));
+            }
+            if def.kind == "engine" || def.role() == "engine" || !def.mvp_visible || def.shape.is_none() {
+                return Err(err("not_parametric", format!("def '{}' has no editable frustum geometry", def.id)));
+            }
+            let sh = def.shape.clone().unwrap();
+            for (k, dst) in [("r_bottom_m", &mut rb_in), ("r_top_m", &mut rt_in), ("height_m", &mut h_in)] {
+                if let Some(v) = g.get(k) {
+                    if v.is_null() { continue; }
+                    let n = v.as_f64().ok_or_else(|| err("invalid_geometry", format!("geometry.{k} must be a number")))?;
+                    if !n.is_finite() { return Err(err("invalid_geometry", format!("geometry.{k} must be finite"))); }
+                    if k == "height_m" {
+                        if n < sh.height_min_m || n > sh.height_max_m {
+                            return Err(err("invalid_geometry", format!("height out of range {}..{}", sh.height_min_m, sh.height_max_m)));
+                        }
+                    } else if n < sh.r_min_m || n > sh.r_max_m {
+                        return Err(err("invalid_geometry", format!("radius out of range {}..{}", sh.r_min_m, sh.r_max_m)));
+                    }
+                    *dst = Some(n);
+                    explicit_geom = true;
+                }
+            }
+        }
         // property_overrides validation happens before touching the candidate tree.
         if let Some(overrides) = req.get("property_overrides") {
             let obj = overrides
@@ -293,61 +551,134 @@ impl CraftEditor {
                 new_part[key] = value.clone();
             }
         }
+        // Apply geometry / derived engine height.
+        if def.kind == "engine" || def.role() == "engine" {
+            let l = new_part.get("nozzle_length_m").and_then(|v| v.as_f64())
+                .unwrap_or_else(|| def.nozzle_length_m.max(0.78));
+            if !(0.30..=2.00).contains(&l) {
+                return Err(err("invalid_geometry", "nozzle_length_m out of range 0.30..2.00"));
+            }
+            let h = def.base_height_m.max(0.05) + l;
+            new_part["height_m"] = json!(h);
+            new_part["size"] = json!([def.size.x, def.size.y, h]);
+        } else if explicit_geom {
+            let cur = part_geometry(&new_part, &def);
+            apply_part_geometry(&mut new_part, &def, rb_in.unwrap_or(cur.0), rt_in.unwrap_or(cur.1), h_in.unwrap_or(cur.2));
+        }
         let attach = req.get("attach_to").filter(|v| !v.is_null());
         if let Some(attach) = attach {
             let uid = req_u64(attach, "uid")?;
             let node_id = req_str(attach, "node")?;
-            let parent = find_part(&parts, uid)
+            let pi = parts.iter().position(|p| p.get("uid").and_then(|u| u.as_u64()) == Some(uid))
                 .ok_or_else(|| err("not_found", format!("parent part uid {uid} not found")))?;
+            let parent = parts[pi].clone();
             let parent_def_id = parent.get("def").and_then(|v| v.as_str()).unwrap_or("");
             let parent_def = catalog
                 .get(parent_def_id)
                 .map_err(|e| err("invalid_def", e))?;
-            let parent_nodes = def_nodes(parent_def);
+            let parent_nodes = v4_nodes_for_part(&parent, parent_def);
             let pnode = parent_nodes
                 .iter()
                 .find(|n| n.id == node_id)
-                .ok_or_else(|| err("node_not_found", format!("node '{node_id}' not found on uid {uid}")))?;
+                .ok_or_else(|| err("node_not_found", format!("node '{node_id}' not found on uid {uid}")))?
+                .clone();
             if node_occupied(&parts, uid, &node_id, None) {
                 return Err(err("node_occupied", format!("node '{node_id}' on uid {uid} is already occupied")));
             }
-            let child_nodes = def_nodes(&def);
+            let child_nodes = v4_nodes_for_part(&new_part, &def);
             let cnode = choose_child_node(&pnode, &child_nodes, None)
-                .ok_or_else(|| err("incompatible_interface", format!("def '{}' has no node compatible with uid {uid} node '{node_id}'", def.id)))?;
-            let parent_pos = part_vec3(parent, "pos")?;
-            let child_pos = parent_pos + quat_rotate(&part_quat(parent, "rot")?, pnode.position_m)
-                - quat_rotate(&Quat::IDENTITY, cnode.position_m);
+                .ok_or_else(|| err("incompatible_interface", format!("def '{}' has no node compatible with uid {uid} node '{node_id}'", def.id)))?
+                .clone();
+            // Omitted controller/tank geometry inherits the parent interface radius on the mated face.
+            if def.mvp_visible && (def.kind == "tank" || def.kind == "controller") {
+                let sh = def.shape.clone().unwrap();
+                let mut g = part_geometry(&new_part, &def);
+                let mate_radius = pnode.radius_m.clamp(sh.r_min_m, sh.r_max_m);
+                if let Some(cn) = child_nodes.iter().find(|n| n.id == cnode.id) {
+                    if cn.id == "top" && !explicit_geom {
+                        g.1 = mate_radius;
+                    } else if cn.id == "bottom" && !explicit_geom {
+                        g.0 = mate_radius;
+                    }
+                }
+                apply_part_geometry(&mut new_part, &def, g.0, g.1, g.2);
+            }
+            let child_nodes2 = v4_nodes_for_part(&new_part, &def);
+            let cnode2 = child_nodes2.iter().find(|n| n.id == cnode.id).unwrap_or(&cnode);
+            let parent_pos = part_position_local(&parent);
+            let child_pos = parent_pos + pnode.position_m - cnode2.position_m;
             if !child_pos.is_finite() {
                 return Err(err("invalid_value", "computed part position is not finite"));
             }
             new_part["parent"] = json!(uid);
             new_part["parent_node"] = json!(node_id);
             new_part["attach_node"] = json!(cnode.id);
-            new_part["pos"] = json!(child_pos.to_array());
+            new_part["position_local_m"] = json!(child_pos.to_array());
+            sync_legacy_pos(&mut new_part);
         } else {
             let as_root = req.get("as_root").and_then(|v| v.as_bool()).unwrap_or(false);
             let replace_root = req
                 .get("replace_root")
                 .and_then(|v| v.as_bool())
                 .unwrap_or(false);
-            if !parts.is_empty() {
-                if as_root && replace_root {
-                    parts.clear();
-                    candidate["stage_plan"] = json!([]);
-                    candidate["stages"] = json!([]);
-                    new_uid = 0;
-                    new_part["uid"] = json!(new_uid);
-                } else if as_root {
+            if !parts.is_empty() && as_root && replace_root {
+                parts.clear();
+                candidate["stage_plan"] = json!([]);
+                candidate["stages"] = json!([]);
+                new_uid = 0;
+                new_part["uid"] = json!(new_uid);
+                candidate["primary_uid"] = json!(0);
+                new_part["parent"] = Value::Null;
+                new_part["parent_node"] = Value::Null;
+                new_part["attach_node"] = Value::Null;
+                new_part["position_local_m"] = json!([0.0, 0.0, 0.0]);
+                new_part["pos"] = json!([0.0, 0.0, 0.0]);
+            } else if !parts.is_empty() {
+                let legacy = is_legacy_non_mvp_craft(&parts);
+                if legacy {
+                    if as_root {
+                        return Err(err(
+                            "root_exists",
+                            "craft already has parts; as_root requires replace_root=true to replace the existing craft",
+                        ));
+                    }
+                    return Err(err("root_exists", "craft already has a root part"));
+                }
+                if as_root {
                     return Err(err(
                         "root_exists",
                         "craft already has parts; as_root requires replace_root=true to replace the existing craft",
                     ));
-                } else {
-                    return Err(err("root_exists", "craft already has a root part"));
                 }
+                // v5: free (unattached) part placed at an explicit craft-local position.
+                let Some(pos) = parse_position_local_m(req)? else {
+                    return Err(err(
+                        "invalid_request",
+                        "free part (add_part without attach_to) requires 'position_local_m': [x, y, z]",
+                    ));
+                };
+                new_part["parent"] = Value::Null;
+                new_part["parent_node"] = Value::Null;
+                new_part["attach_node"] = Value::Null;
+                new_part["position_local_m"] = json!(pos.to_array());
+                sync_legacy_pos(&mut new_part);
+            } else {
+                // Empty craft: first part becomes the root at origin (legacy behavior).
+                if let Some(pos) = parse_position_local_m(req)? {
+                    new_part["position_local_m"] = json!(pos.to_array());
+                    sync_legacy_pos(&mut new_part);
+                } else {
+                    new_part["position_local_m"] = json!([0.0, 0.0, 0.0]);
+                    new_part["pos"] = json!([0.0, 0.0, 0.0]);
+                }
+                new_part["parent"] = Value::Null;
+                new_part["parent_node"] = Value::Null;
+                new_part["attach_node"] = Value::Null;
+                candidate["primary_uid"] = json!(new_uid);
             }
         }
         parts.push(new_part);
+        let _ = recompute_positions(&mut parts, &catalog);
         candidate["parts"] = Value::Array(parts);
         self.commit(candidate, "validation_error")
     }
@@ -356,11 +687,6 @@ impl CraftEditor {
         let craft = self.require_craft()?.clone();
         let catalog = PartCatalog::builtin();
         let uid = req_u64(req, "uid")?;
-        let attach = req
-            .get("attach_to")
-            .ok_or_else(|| err("invalid_request", "move_part requires 'attach_to'"))?;
-        let target_uid = req_u64(attach, "uid")?;
-        let target_node = req_str(attach, "node")?;
         let mut candidate = craft.clone();
         let mut parts = candidate
             .get("parts")
@@ -371,77 +697,109 @@ impl CraftEditor {
             .iter()
             .position(|p| p.get("uid").and_then(|u| u.as_u64()) == Some(uid))
             .ok_or_else(|| err("not_found", format!("part uid {uid} not found")))?;
-        if parts[idx].get("parent").map(|v| v.is_null()).unwrap_or(true) {
-            return Err(err("cannot_move_root", "root part cannot be moved"));
+        let primary_uid = primary_uid_of_craft(&candidate).unwrap_or(0);
+        if uid == primary_uid {
+            return Err(err("cannot_move_root", "primary controller cannot be moved or detached as a free part"));
         }
-        if target_uid == uid || is_descendant(&parts, target_uid, uid) {
-            return Err(err("cycle", "cannot attach a part to itself or its own subtree"));
+        let attach = req.get("attach_to").filter(|v| !v.is_null());
+        if let Some(attach) = attach {
+            let target_uid = req_u64(attach, "uid")?;
+            let target_node = req_str(attach, "node")?;
+            if target_uid == uid || is_descendant(&parts, target_uid, uid) {
+                return Err(err("cycle", "cannot attach a part to itself or its own subtree"));
+            }
+            let pi = parts
+                .iter()
+                .position(|p| p.get("uid").and_then(|u| u.as_u64()) == Some(target_uid))
+                .ok_or_else(|| err("not_found", format!("target parent uid {target_uid} not found")))?;
+            let target = parts[pi].clone();
+            let target_def_id = target.get("def").and_then(|v| v.as_str()).unwrap_or("");
+            let target_def = catalog
+                .get(target_def_id)
+                .map_err(|e| err("invalid_def", e))?;
+            let target_nodes = v4_nodes_for_part(&target, target_def);
+            let pnode = target_nodes
+                .iter()
+                .find(|n| n.id == target_node)
+                .ok_or_else(|| err("node_not_found", format!("node '{target_node}' not found on uid {target_uid}")))?
+                .clone();
+            if node_occupied(&parts, target_uid, &target_node, Some(uid)) {
+                return Err(err(
+                    "node_occupied",
+                    format!("node '{target_node}' on uid {target_uid} is already occupied"),
+                ));
+            }
+            let child_def_id = parts[idx].get("def").and_then(|v| v.as_str()).unwrap_or("");
+            let child_def = catalog
+                .get(child_def_id)
+                .map_err(|e| err("invalid_def", e))?;
+            let child_nodes = v4_nodes_for_part(&parts[idx], child_def);
+            let existing_self = parts[idx]
+                .get("attach_node")
+                .and_then(|v| v.as_str())
+                .map(|s| s.to_string());
+            let cnode = choose_child_node(&pnode, &child_nodes, existing_self.as_deref())
+                .ok_or_else(|| err("incompatible_interface", format!("def '{child_def_id}' has no node compatible with uid {target_uid} node '{target_node}'")))?;
+            parts[idx]["parent"] = json!(target_uid);
+            parts[idx]["parent_node"] = json!(target_node);
+            parts[idx]["attach_node"] = json!(cnode.id);
+            recompute_positions(&mut parts, &catalog)?;
+            candidate["parts"] = Value::Array(parts);
+            return self.commit(candidate, "validation_error");
         }
-        let target = find_part(&parts, target_uid)
-            .ok_or_else(|| err("not_found", format!("target parent uid {target_uid} not found")))?
-            .clone();
-        let target_def_id = target.get("def").and_then(|v| v.as_str()).unwrap_or("");
-        let target_def = catalog
-            .get(target_def_id)
-            .map_err(|e| err("invalid_def", e))?;
-        let target_nodes = def_nodes(target_def);
-        let pnode = target_nodes
-            .iter()
-            .find(|n| n.id == target_node)
-            .ok_or_else(|| err("node_not_found", format!("node '{target_node}' not found on uid {target_uid}")))?;
-        if node_occupied(&parts, target_uid, &target_node, Some(uid)) {
+        // v5: free move / detach from parent. Requires explicit craft-local position.
+        let Some(pos) = parse_position_local_m(req)? else {
             return Err(err(
-                "node_occupied",
-                format!("node '{target_node}' on uid {target_uid} is already occupied"),
+                "invalid_request",
+                "move_part requires 'attach_to' or free-move 'position_local_m': [x, y, z]",
             ));
-        }
-        let child_def_id = parts[idx].get("def").and_then(|v| v.as_str()).unwrap_or("");
-        let child_def = catalog
-            .get(child_def_id)
-            .map_err(|e| err("invalid_def", e))?;
-        let child_nodes = def_nodes(child_def);
-        let existing_self = parts[idx]
-            .get("attach_node")
-            .and_then(|v| v.as_str())
-            .map(|s| s.to_string());
-        let cnode = choose_child_node(&pnode, &child_nodes, existing_self.as_deref())
-            .ok_or_else(|| err("incompatible_interface", format!("def '{child_def_id}' has no node compatible with uid {target_uid} node '{target_node}'")))?;
-        let target_pos = part_vec3(&target, "pos")?;
-        let target_rot = part_quat(&target, "rot")?;
-        let old_pos = part_vec3(&parts[idx], "pos")?;
-        let child_rot = part_quat(&parts[idx], "rot")?;
-        let new_pos = target_pos + quat_rotate(&target_rot, pnode.position_m)
-            - quat_rotate(&child_rot, cnode.position_m);
-        let delta = new_pos - old_pos;
-        // Move the whole subtree rigidly.
-        let mut moving = vec![uid];
-        let mut cursor = 0usize;
-        while cursor < moving.len() {
-            let cur = moving[cursor];
-            for p in &parts {
-                if p.get("parent").and_then(|v| v.as_u64()) == Some(cur) {
-                    if let Some(cu) = p.get("uid").and_then(|v| v.as_u64()) {
-                        if !moving.contains(&cu) {
-                            moving.push(cu);
-                        }
-                    }
-                }
-            }
-            cursor += 1;
-        }
-        for p in parts.iter_mut() {
-            if let Some(pu) = p.get("uid").and_then(|v| v.as_u64()) {
-                if moving.contains(&pu) {
-                    let pos = part_vec3(p, "pos")? + delta;
-                    p["pos"] = json!(pos.to_array());
-                }
-            }
-        }
-        parts[idx]["parent"] = json!(target_uid);
-        parts[idx]["parent_node"] = json!(target_node);
-        parts[idx]["attach_node"] = json!(cnode.id);
+        };
+        // Detach from parent (if any): selected part becomes the root of its subtree; all
+        // descendants keep their relative geometry because attached positions are recomputed
+        // from the parent node graph.
+        parts[idx]["parent"] = Value::Null;
+        parts[idx]["parent_node"] = Value::Null;
+        parts[idx]["attach_node"] = Value::Null;
+        parts[idx]["position_local_m"] = json!(pos.to_array());
+        sync_legacy_pos(&mut parts[idx]);
+        recompute_positions(&mut parts, &catalog)?;
         candidate["parts"] = Value::Array(parts);
         self.commit(candidate, "validation_error")
+    }
+
+    fn op_detach_part(&mut self, req: &Value) -> Result<Value, ApiError> {
+        let craft = self.require_craft()?.clone();
+        let catalog = PartCatalog::builtin();
+        let uid = req_u64(req, "uid")?;
+        let mut candidate = craft;
+        let mut parts = candidate
+            .get("parts")
+            .and_then(|v| v.as_array())
+            .cloned()
+            .unwrap_or_default();
+        let idx = parts
+            .iter()
+            .position(|p| p.get("uid").and_then(|u| u.as_u64()) == Some(uid))
+            .ok_or_else(|| err("not_found", format!("part uid {uid} not found")))?;
+        let has_parent = parts[idx].get("parent").and_then(|v| v.as_u64()).is_some();
+        if !has_parent {
+            return Ok(json!({
+                "detached": false,
+                "message": format!("part uid {uid} has no parent connection; nothing changed"),
+            }));
+        }
+        parts[idx]["parent"] = Value::Null;
+        parts[idx]["parent_node"] = Value::Null;
+        parts[idx]["attach_node"] = Value::Null;
+        // Keep current position_local_m / pos unchanged; recompute only maintains descendants.
+        recompute_positions(&mut parts, &catalog)?;
+        candidate["parts"] = Value::Array(parts);
+        let mut resp = self.commit(candidate, "validation_error")?;
+        if let Some(obj) = resp.as_object_mut() {
+            obj.insert("detached".into(), json!(true));
+            obj.insert("message".into(), json!(format!("part uid {uid} detached; position_local_m preserved")));
+        }
+        Ok(resp)
     }
 
     fn op_remove_part(&mut self, req: &Value) -> Result<Value, ApiError> {
@@ -454,33 +812,58 @@ impl CraftEditor {
             .and_then(|v| v.as_array())
             .cloned()
             .unwrap_or_default();
-        let idx = parts
+        parts
             .iter()
             .position(|p| p.get("uid").and_then(|u| u.as_u64()) == Some(uid))
             .ok_or_else(|| err("not_found", format!("part uid {uid} not found")))?;
-        if parts[idx].get("parent").map(|v| v.is_null()).unwrap_or(true) {
-            return Err(err("cannot_remove_root", "root part cannot be removed"));
+        let primary_uid = primary_uid_of_craft(&candidate).unwrap_or(0);
+        if uid == primary_uid {
+            return Err(err(
+                "cannot_remove_root",
+                "primary controller part cannot be removed (even with cascade=true)",
+            ));
         }
-        let mut remove_set = vec![uid];
-        let mut cursor = 0usize;
-        while cursor < remove_set.len() {
-            let cur = remove_set[cursor];
-            for p in &parts {
-                if p.get("parent").and_then(|v| v.as_u64()) == Some(cur) {
-                    if let Some(cu) = p.get("uid").and_then(|v| v.as_u64()) {
-                        if !remove_set.contains(&cu) {
-                            remove_set.push(cu);
-                        }
-                    }
-                }
-            }
-            cursor += 1;
-        }
-        if remove_set.len() > 1 && !cascade {
+        let legacy = is_legacy_non_mvp_craft(&parts);
+        let direct_children: Vec<u64> = parts
+            .iter()
+            .filter(|p| p.get("parent").and_then(|v| v.as_u64()) == Some(uid))
+            .filter_map(|p| p.get("uid").and_then(|v| v.as_u64()))
+            .collect();
+        if !cascade && legacy && !direct_children.is_empty() {
             return Err(err(
                 "has_children",
                 format!("part uid {uid} has child parts; pass cascade=true to remove the subtree"),
             ));
+        }
+        let mut remove_set = vec![uid];
+        if cascade {
+            let mut cursor = 0usize;
+            while cursor < remove_set.len() {
+                let cur = remove_set[cursor];
+                for p in &parts {
+                    if p.get("parent").and_then(|v| v.as_u64()) == Some(cur) {
+                        if let Some(cu) = p.get("uid").and_then(|v| v.as_u64()) {
+                            if !remove_set.contains(&cu) {
+                                remove_set.push(cu);
+                            }
+                        }
+                    }
+                }
+                cursor += 1;
+            }
+        } else {
+            // Default v5 semantics: only remove selected part; its direct children become
+            // free assembly roots at their existing position_local_m (subtrees stay connected).
+            for child_uid in &direct_children {
+                if let Some(cp) = parts
+                    .iter_mut()
+                    .find(|p| p.get("uid").and_then(|v| v.as_u64()) == Some(*child_uid))
+                {
+                    cp["parent"] = Value::Null;
+                    cp["parent_node"] = Value::Null;
+                    cp["attach_node"] = Value::Null;
+                }
+            }
         }
         parts.retain(|p| {
             p.get("uid")
@@ -489,7 +872,7 @@ impl CraftEditor {
                 .unwrap_or(true)
         });
         candidate["parts"] = Value::Array(parts);
-        // Keep legacy stage grouping consistent and prune dangling stage-plan references.
+        // Prune only removed uids from stage_plan / stages; retained subtree references stay.
         if let Some(stages) = candidate.get_mut("stages").and_then(|v| v.as_array_mut()) {
             for st in stages.iter_mut() {
                 if let Some(arr) = st.get_mut("parts").and_then(|v| v.as_array_mut()) {
@@ -515,6 +898,14 @@ impl CraftEditor {
             self.pending_warnings
                 .push("stage_plan_pruned: removed part references were dropped from stage_plan".to_string());
         }
+        // Recompute positions for surviving parts so promoted children keep stable geometry.
+        if let Some(arr) = candidate.get("parts").and_then(|v| v.as_array()).cloned() {
+            if !arr.is_empty() {
+                let mut parts_fixed = arr;
+                let _ = recompute_positions(&mut parts_fixed, &PartCatalog::builtin());
+                candidate["parts"] = Value::Array(parts_fixed);
+            }
+        }
         self.commit(candidate, "validation_error")
     }
 
@@ -535,10 +926,23 @@ impl CraftEditor {
             .iter_mut()
             .find(|p| p.get("uid").and_then(|u| u.as_u64()) == Some(uid))
             .ok_or_else(|| err("not_found", format!("part uid {uid} not found")))?;
-        let def_id = part.get("def").and_then(|v| v.as_str()).unwrap_or("");
-        let def = catalog.get(def_id).map_err(|e| err("invalid_def", e))?;
-        validate_property(def, &key, value)?;
+        let def_id = part.get("def").and_then(|v| v.as_str()).unwrap_or("").to_string();
+        let def = catalog.get(&def_id).map_err(|e| err("invalid_def", e))?.clone();
+        validate_property(&def, &key, value)?;
         part[&key] = value.clone();
+        if key == "nozzle_length_m" {
+            if let Some(l) = value.as_f64() {
+                part["height_m"] = json!(def.base_height_m.max(0.05) + l);
+                part["size"] = json!([def.size.x, def.size.y, def.base_height_m.max(0.05) + l]);
+            }
+        }
+        let mut parts_owned = candidate
+            .get("parts")
+            .and_then(|v| v.as_array())
+            .cloned()
+            .unwrap_or_default();
+        recompute_positions(&mut parts_owned, &catalog)?;
+        candidate["parts"] = Value::Array(parts_owned);
         self.commit(candidate, "validation_error")
     }
 
@@ -550,6 +954,35 @@ impl CraftEditor {
             .ok_or_else(|| err("invalid_request", "set_stage_plan requires 'stage_plan'"))?;
         if !plan.is_array() {
             return Err(err("stage_plan_invalid", "stage_plan must be an array"));
+        }
+        if let Some(arr) = plan.as_array() {
+            let known: std::collections::BTreeSet<u64> = craft
+                .get("parts")
+                .and_then(|v| v.as_array())
+                .map(|ps| {
+                    ps.iter()
+                        .filter_map(|p| p.get("uid").and_then(|u| u.as_u64()))
+                        .collect()
+                })
+                .unwrap_or_default();
+            for st in arr {
+                if let Some(actions) = st.get("actions").and_then(|a| a.as_array()) {
+                    for act in actions {
+                        if let Some(ps) = act.get("parts").and_then(|p| p.as_array()) {
+                            for p in ps {
+                                if let Some(u) = p.as_u64() {
+                                    if !known.contains(&u) {
+                                        return Err(err(
+                                            "stage_plan_invalid",
+                                            format!("stage plan references unknown part uid {u}"),
+                                        ));
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
         let mut candidate = craft;
         candidate["stage_plan"] = plan;
@@ -673,12 +1106,283 @@ fn find_part<'a>(parts: &'a [Value], uid: u64) -> Option<&'a Value> {
         .find(|p| p.get("uid").and_then(|v| v.as_u64()) == Some(uid))
 }
 
-fn def_nodes(def: &PartDef) -> Vec<AttachmentNodeDef> {
-    if def.attachment_nodes.is_empty() {
-        def.default_attachment_nodes()
+fn part_geometry(part: &Value, def: &PartDef) -> (f64, f64, f64) {
+    if let Some(sh) = &def.shape {
+        let rb = part.get("r_bottom_m").and_then(|v| v.as_f64()).unwrap_or(sh.r_bottom_m);
+        let rt = part.get("r_top_m").and_then(|v| v.as_f64()).unwrap_or(sh.r_top_m);
+        let h = part.get("height_m").and_then(|v| v.as_f64()).unwrap_or(sh.height_m);
+        (rb, rt, h)
     } else {
-        def.attachment_nodes.clone()
+        let r = def.size.x.min(def.size.y) * 0.5;
+        (r, r, def.size.z)
     }
+}
+
+fn apply_part_geometry(part: &mut Value, def: &PartDef, rb: f64, rt: f64, h: f64) {
+    part["r_bottom_m"] = json!(rb);
+    part["r_top_m"] = json!(rt);
+    part["height_m"] = json!(h);
+    part["size"] = json!([2.0 * rb.max(rt), 2.0 * rb.max(rt), h]);
+    if def.kind != "engine" && def.role() != "engine" {
+        part["pos"] = part.get("pos").cloned().unwrap_or_else(|| json!([0.0, 0.0, 0.0]));
+    }
+}
+
+fn default_color_for_kind(kind: &str) -> &'static str {
+    match kind {
+        "tank" => "#c7d0da",
+        "engine" => "#b06a3a",
+        "controller" => "#8a9099",
+        _ => "#9aa4b0",
+    }
+}
+
+fn default_part_value(catalog: &PartCatalog, def: &PartDef, uid: u64) -> Result<Value, ApiError> {
+    let _ = catalog;
+    let (rb, rt, h) = if let Some(sh) = &def.shape {
+        if def.kind == "engine" || def.role() == "engine" {
+            let l = def.nozzle_length_m.max(0.78);
+            (sh.r_bottom_m, sh.r_top_m, def.base_height_m.max(0.05) + l)
+        } else {
+            (sh.r_bottom_m, sh.r_top_m, sh.height_m)
+        }
+    } else {
+        let r = def.size.x.min(def.size.y) * 0.5;
+        (r, r, def.size.z)
+    };
+    let mut p = json!({
+        "uid": uid,
+        "def": def.id,
+        "name": def.name,
+        "category": def.category,
+        "kind": def.kind,
+        "mvp_visible": def.mvp_visible,
+        "role": def.role(),
+        "stage": Value::Null,
+        "position_local_m": [0.0, 0.0, 0.0],
+        "pos": [0.0, 0.0, 0.0],
+        "rot": [1.0, 0.0, 0.0, 0.0],
+        "r_bottom_m": rb,
+        "r_top_m": rt,
+        "height_m": h,
+        "size": [2.0 * rb.max(rt), 2.0 * rb.max(rt), h],
+        "color": default_color_for_kind(&def.kind),
+        "fill": 1.0,
+        "render": def.role() != "crew",
+        "crew": if def.role() == "crew" { 1 } else { 0 },
+        "parent": Value::Null,
+        "parent_node": Value::Null,
+        "attach_node": Value::Null,
+        "source_ref": {"created_by": "craft-serve"},
+    });
+    if let Some(eng) = &def.engine {
+        p["max_gimbal_deg"] = json!(eng.gimbal_max_deg);
+        p["nozzle_length_m"] = json!(eng.nozzle_length_m.max(def.nozzle_length_m).max(0.78));
+        p["gimbal_rate_deg_s"] = json!(eng.gimbal_max_rate_deg_s);
+        p["min_throttle"] = json!(eng.min_throttle);
+    }
+    if def.id == "ctrl_uncrewed" {
+        p["color"] = json!("#8a9099");
+    }
+    Ok(p)
+}
+
+fn v4_nodes_for_part(part: &Value, def: &PartDef) -> Vec<AttachmentNodeDef> {
+    let (rb, rt, h) = part_geometry(part, def);
+    let kind_engine = def.kind == "engine" || def.role() == "engine";
+    let mut nodes = Vec::new();
+    let is_crew = def.role() == "crew" || def.id == "crew_member";
+    if is_crew {
+        nodes.push(AttachmentNodeDef {
+            id: "mount".into(), position_m: crate::math::Vec3::ZERO, kind: "interior".into(),
+            normal: crate::math::Vec3::new(0.0, -1.0, 0.0), radius_m: rb.max(0.02),
+            interface_type: "interior".into(), accepts: vec!["interior".into()],
+        });
+        return nodes;
+    }
+    nodes.push(AttachmentNodeDef {
+        id: "top".into(), kind: "axial".into(),
+        position_m: crate::math::Vec3::new(0.0, h * 0.5, 0.0),
+        normal: crate::math::Vec3::new(0.0, 1.0, 0.0),
+        radius_m: (if kind_engine { rt } else { rt }).max(0.02),
+        interface_type: "stack".into(), accepts: vec!["stack".into()],
+    });
+    nodes.push(AttachmentNodeDef {
+        id: "bottom".into(), kind: "axial".into(),
+        position_m: crate::math::Vec3::new(0.0, -h * 0.5, 0.0),
+        normal: crate::math::Vec3::new(0.0, -1.0, 0.0),
+        radius_m: rb.max(0.02),
+        interface_type: "stack".into(), accepts: vec!["stack".into()],
+    });
+    if def.id == "capsule_mk2" {
+        nodes.push(AttachmentNodeDef {
+            id: "interior".into(), kind: "interior".into(),
+            position_m: crate::math::Vec3::ZERO,
+            normal: crate::math::Vec3::new(0.0, 1.0, 0.0),
+            radius_m: (rb * 0.6).max(0.05),
+            interface_type: "interior".into(), accepts: vec!["interior".into()],
+        });
+    }
+    nodes
+}
+
+fn part_position_local(part: &Value) -> crate::math::Vec3 {
+    if let Some(arr) = part.get("position_local_m").and_then(|v| v.as_array()) {
+        if arr.len() == 3 {
+            return crate::math::Vec3::new(
+                arr[0].as_f64().unwrap_or(0.0),
+                arr[1].as_f64().unwrap_or(0.0),
+                arr[2].as_f64().unwrap_or(0.0),
+            );
+        }
+    }
+    let legacy = part_vec3(part, "pos").unwrap_or(crate::math::Vec3::ZERO);
+    v4::legacy_to_v4(legacy)
+}
+
+fn sync_legacy_pos(part: &mut Value) {
+    let v = part_position_local(part);
+    let l = v4::v4_to_legacy(v);
+    part["pos"] = json!(l.to_array());
+    part["position_local_m"] = json!(v.to_array());
+}
+
+/// Recompute every non-root part's position_local_m from its parent attachment node pair.
+fn recompute_positions(parts: &mut [Value], catalog: &PartCatalog) -> Result<(), ApiError> {
+    // Iterate to topological order (parents first).
+    let mut done: std::collections::BTreeSet<u64> = std::collections::BTreeSet::new();
+    for _ in 0..(parts.len() + 2) {
+        let mut progress = false;
+        for i in 0..parts.len() {
+            let uid = parts[i].get("uid").and_then(|v| v.as_u64()).unwrap_or(0);
+            if done.contains(&uid) { continue; }
+            let parent = parts[i].get("parent").and_then(|v| v.as_u64());
+            let Some(pu) = parent else {
+                // Preserve an explicitly positioned root. It starts at the origin for new crafts,
+                // but geometry edits that keep an occupied bottom plane fixed may translate the root
+                // along +Y (craft-local), and that anchor must survive later reflows.
+                let has_pos = parts[i]
+                    .get("position_local_m")
+                    .and_then(|v| v.as_array())
+                    .map(|a| a.len() == 3)
+                    .unwrap_or(false);
+                if has_pos {
+                    sync_legacy_pos(&mut parts[i]);
+                } else {
+                    parts[i]["position_local_m"] = json!([0.0, 0.0, 0.0]);
+                    parts[i]["pos"] = json!([0.0, 0.0, 0.0]);
+                }
+                done.insert(uid);
+                progress = true;
+                continue;
+            };
+            if !done.contains(&pu) { continue; }
+            let Some(pi) = parts.iter().position(|p| p.get("uid").and_then(|v| v.as_u64()) == Some(pu)) else {
+                return Err(err("invalid_craft", format!("parent uid {pu} not found")));
+            };
+            let pdef = catalog.get(parts[pi].get("def").and_then(|v| v.as_str()).unwrap_or("")).map_err(|e| err("invalid_def", e))?;
+            let cdef = catalog.get(parts[i].get("def").and_then(|v| v.as_str()).unwrap_or("")).map_err(|e| err("invalid_def", e))?;
+            let pnodes = v4_nodes_for_part(&parts[pi], pdef);
+            let cnodes = v4_nodes_for_part(&parts[i], cdef);
+            let pn_id = parts[i].get("parent_node").and_then(|v| v.as_str()).unwrap_or("bottom");
+            let cn_id = parts[i].get("attach_node").and_then(|v| v.as_str()).unwrap_or("top");
+            let pn = pnodes.iter().find(|n| n.id == pn_id)
+                .or_else(|| pnodes.iter().find(|n| n.id == "bottom"))
+                .ok_or_else(|| err("node_not_found", format!("node '{pn_id}' not found on uid {pu}")))?;
+            let cn = cnodes.iter().find(|n| n.id == cn_id)
+                .or_else(|| cnodes.iter().find(|n| n.id == "top"))
+                .ok_or_else(|| err("node_not_found", format!("node '{cn_id}' not found on uid {uid}")))?;
+            let ppos = part_position_local(&parts[pi]);
+            let cpos = ppos + pn.position_m - cn.position_m;
+            parts[i]["position_local_m"] = json!(cpos.to_array());
+            sync_legacy_pos(&mut parts[i]);
+            done.insert(uid);
+            progress = true;
+        }
+        if !progress { break; }
+    }
+    Ok(())
+}
+
+#[derive(Default)]
+struct NodeOccupantInfo {
+    parent: Option<(u64, String)>,
+    children: Vec<(u64, String)>,
+}
+
+impl NodeOccupantInfo {
+    fn is_occupied(&self) -> bool {
+        self.parent.is_some() || !self.children.is_empty()
+    }
+
+    fn parent_uid(&self) -> Option<u64> {
+        self.parent.as_ref().map(|(u, _)| *u)
+    }
+
+    fn first_child_uid(&self) -> Option<u64> {
+        self.children.first().map(|(u, _)| *u)
+    }
+
+    fn describe(&self, uid: u64, node: &str) -> String {
+        let mut links = Vec::new();
+        if let Some((pu, pn)) = &self.parent {
+            links.push(format!("parent uid {pu} node '{pn}' -> uid {uid} {node}"));
+        }
+        for (cu, cn) in &self.children {
+            links.push(format!("uid {uid} {node} -> child uid {cu} node '{cn}'"));
+        }
+        format!(
+            "{node} node of uid {uid} is occupied by {} connection(s): {}",
+            links.len(),
+            if links.is_empty() { "none".to_string() } else { links.join("; ") }
+        )
+    }
+
+    fn detach_hint(&self, uid: u64) -> String {
+        if let Some(cu) = self.first_child_uid() {
+            format!("remove/detach child uid {cu} first")
+        } else if let Some(pu) = self.parent_uid() {
+            format!("detach the parent connection uid {pu} first (remove/move uid {uid})")
+        } else {
+            "no occupied connection".to_string()
+        }
+    }
+}
+
+/// Occupancy of a part's top/bottom node from both endpoints implied by craft connections:
+/// the part's own link to its parent (via `attach_node`) and every child linked to this node
+/// (via the child's `parent_node`). Non-axial node ids are ignored.
+fn node_occupant_info(parts: &[Value], uid: u64, node: &str) -> NodeOccupantInfo {
+    let mut info = NodeOccupantInfo::default();
+    if let Some(p) = parts
+        .iter()
+        .find(|p| p.get("uid").and_then(|v| v.as_u64()) == Some(uid))
+    {
+        if let Some(pu) = p.get("parent").and_then(|v| v.as_u64()) {
+            if p.get("attach_node").and_then(|v| v.as_str()) == Some(node) {
+                let pn = p
+                    .get("parent_node")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("?")
+                    .to_string();
+                info.parent = Some((pu, pn));
+            }
+        }
+    }
+    for q in parts {
+        if q.get("parent").and_then(|v| v.as_u64()) == Some(uid)
+            && q.get("parent_node").and_then(|v| v.as_str()) == Some(node)
+        {
+            let cu = q.get("uid").and_then(|v| v.as_u64()).unwrap_or(0);
+            let cn = q
+                .get("attach_node")
+                .and_then(|v| v.as_str())
+                .unwrap_or("?")
+                .to_string();
+            info.children.push((cu, cn));
+        }
+    }
+    info
 }
 
 fn node_occupied(parts: &[Value], parent_uid: u64, node: &str, ignore_child: Option<u64>) -> bool {
@@ -718,6 +1422,129 @@ fn choose_child_node(
         .cloned()
 }
 
+fn parse_position_local_m(req: &Value) -> Result<Option<crate::math::Vec3>, ApiError> {
+    match req.get("position_local_m") {
+        None | Some(Value::Null) => Ok(None),
+        Some(v) => {
+            let arr = v
+                .as_array()
+                .ok_or_else(|| err("invalid_request", "'position_local_m' must be [x, y, z]"))?;
+            if arr.len() != 3 {
+                return Err(err("invalid_request", "'position_local_m' must contain 3 numbers"));
+            }
+            let x = arr[0].as_f64().unwrap_or(f64::NAN);
+            let y = arr[1].as_f64().unwrap_or(f64::NAN);
+            let z = arr[2].as_f64().unwrap_or(f64::NAN);
+            let p = crate::math::Vec3::new(x, y, z);
+            if !p.is_finite() {
+                return Err(err("invalid_request", "'position_local_m' must be finite numbers"));
+            }
+            Ok(Some(p))
+        }
+    }
+}
+
+fn subtree_uids(parts: &[Value], root: u64) -> std::collections::BTreeSet<u64> {
+    let mut out = std::collections::BTreeSet::new();
+    out.insert(root);
+    let mut changed = true;
+    while changed {
+        changed = false;
+        for p in parts {
+            if let (Some(u), Some(par)) = (
+                p.get("uid").and_then(|v| v.as_u64()),
+                p.get("parent").and_then(|v| v.as_u64()),
+            ) {
+                if out.contains(&par) && out.insert(u) {
+                    changed = true;
+                }
+            }
+        }
+    }
+    out
+}
+
+fn filter_stage_plan_for_members(
+    plan: &Value,
+    members: &std::collections::BTreeSet<u64>,
+) -> Value {
+    let Some(stages) = plan.as_array() else {
+        return plan.clone();
+    };
+    let mut out: Vec<Value> = Vec::new();
+    for st in stages {
+        let mut new_st = st.clone();
+        if let Some(actions) = st.get("actions").and_then(|v| v.as_array()) {
+            let mut kept_actions: Vec<Value> = Vec::new();
+            for act in actions {
+                let mut new_act = act.clone();
+                let mut keep_action = true;
+                if let Some(parts) = act.get("parts").and_then(|v| v.as_array()) {
+                    let filtered: Vec<Value> = parts
+                        .iter()
+                        .filter(|v| v.as_u64().map(|u| members.contains(&u)).unwrap_or(false))
+                        .cloned()
+                        .collect();
+                    if filtered.is_empty() && !parts.is_empty() {
+                        keep_action = false;
+                    }
+                    new_act["parts"] = Value::Array(filtered);
+                }
+                if keep_action {
+                    kept_actions.push(new_act);
+                }
+            }
+            if kept_actions.is_empty() && !actions.is_empty() {
+                continue;
+            }
+            new_st["actions"] = Value::Array(kept_actions);
+        }
+        new_st["index"] = json!(out.len());
+        out.push(new_st);
+    }
+    Value::Array(out)
+}
+
+fn primary_uid_of_craft(craft: &Value) -> Option<u64> {
+    if let Some(u) = craft.get("primary_uid").and_then(|v| v.as_u64()) {
+        return Some(u);
+    }
+    let parts = craft.get("parts").and_then(|v| v.as_array())?;
+    parts
+        .iter()
+        .find(|p| {
+            p.get("parent").map(|v| v.is_null()).unwrap_or(true)
+                && p.get("def").and_then(|v| v.as_str()) == Some("ctrl_uncrewed")
+        })
+        .or_else(|| {
+            parts.iter().find(|p| {
+                p.get("parent").map(|v| v.is_null()).unwrap_or(true)
+                    && matches!(
+                        p.get("def").and_then(|v| v.as_str()),
+                        Some("capsule_mk2") | Some("ctrl_uncrewed")
+                    )
+            })
+        })
+        .or_else(|| {
+            parts.iter().find(|p| {
+                p.get("parent").map(|v| v.is_null()).unwrap_or(true)
+                    && p.get("category").and_then(|v| v.as_str()) == Some("command")
+            })
+        })
+        .or_else(|| parts.iter().find(|p| p.get("parent").map(|v| v.is_null()).unwrap_or(true)))
+        .and_then(|p| p.get("uid").and_then(|v| v.as_u64()))
+}
+
+fn is_legacy_non_mvp_craft(parts: &[Value]) -> bool {
+    !parts.is_empty()
+        && !parts.iter().any(|p| {
+            matches!(
+                p.get("def").and_then(|v| v.as_str()),
+                Some("ctrl_uncrewed") | Some("tank_steel_kerolox") | Some("engine_kerolox_liquid")
+            )
+        })
+}
+
 fn part_vec3(part: &Value, key: &str) -> Result<crate::math::Vec3, ApiError> {
     let arr = part
         .get(key)
@@ -750,10 +1577,6 @@ fn part_quat(part: &Value, key: &str) -> Result<Quat, ApiError> {
         }
     }
     Ok(Quat::IDENTITY)
-}
-
-fn quat_rotate(q: &Quat, v: crate::math::Vec3) -> crate::math::Vec3 {
-    q.rotate_vec(v)
 }
 
 fn is_descendant(parts: &[Value], candidate: u64, ancestor: u64) -> bool {
@@ -789,6 +1612,15 @@ fn validate_property(def: &PartDef, key: &str, value: &Value) -> Result<(), ApiE
         return Err(err(
             "property_not_editable",
             format!("property '{key}' on def '{}' is read-only", def.id),
+        ));
+    }
+    if field.submit == "set_geometry" {
+        return Err(err(
+            "property_not_editable",
+            format!(
+                "property '{key}' on def '{}' must be changed via op 'set_geometry' (submit=set_geometry)",
+                def.id
+            ),
         ));
     }
     match field.kind.as_str() {
@@ -894,43 +1726,152 @@ fn normalize_craft(raw: Value) -> Result<Value, ApiError> {
     if !craft.is_object() {
         return Err(err("invalid_craft", "craft must be a JSON object"));
     }
-    let parts = craft
+    let parts_in = craft
         .get("parts")
         .and_then(|v| v.as_array())
-        .ok_or_else(|| err("invalid_craft", "craft.parts must be an array"))?;
-    if parts.is_empty() {
+        .ok_or_else(|| err("invalid_craft", "craft.parts must be an array"))?
+        .clone();
+    if parts_in.is_empty() {
         return Err(err("invalid_craft", "craft.parts must be non-empty"));
     }
-    let mut normalized: Vec<Value> = Vec::with_capacity(parts.len());
+    let catalog = PartCatalog::builtin();
+    // Determine the primary root candidate and its raw legacy position for old-format files
+    // that only carry `pos`. Explicit primary_uid wins; otherwise prefer ctrl_uncrewed, then
+    // controller/command, then first parentless part.
+    let is_root = |p: &Value| p.get("parent").map(|v| v.is_null()).unwrap_or(p.get("parent").is_none());
+    let explicit_primary = craft.get("primary_uid").and_then(|v| v.as_u64());
+    let mut root_idx = parts_in
+        .iter()
+        .position(|p| explicit_primary.is_some() && p.get("uid").and_then(|v| v.as_u64()) == explicit_primary)
+        .or_else(|| parts_in.iter().position(|p| is_root(p) && p.get("def").and_then(|v| v.as_str()) == Some("ctrl_uncrewed")))
+        .or_else(|| {
+            parts_in.iter().position(|p| {
+                is_root(p)
+                    && matches!(
+                        p.get("def").and_then(|v| v.as_str()),
+                        Some("capsule_mk2") | Some("ctrl_uncrewed")
+                    )
+            })
+        })
+        .or_else(|| {
+            parts_in.iter().position(|p| {
+                is_root(p)
+                    && (p.get("kind").and_then(|v| v.as_str()) == Some("controller")
+                        || p.get("category").and_then(|v| v.as_str()) == Some("command"))
+            })
+        })
+        .or_else(|| parts_in.iter().position(|p| is_root(p)))
+        .unwrap_or(0);
+    if root_idx >= parts_in.len() {
+        root_idx = 0;
+    }
+    let root_legacy = part_vec3(&parts_in[root_idx], "pos").unwrap_or(crate::math::Vec3::ZERO);
+
+    let mut normalized: Vec<Value> = Vec::with_capacity(parts_in.len());
     let mut seen: std::collections::BTreeSet<u64> = std::collections::BTreeSet::new();
-    for (i, p) in parts.iter().enumerate() {
-        let mut p = p.clone();
+    for (i, p0) in parts_in.iter().enumerate() {
+        let mut p = p0.clone();
         let uid = p.get("uid").and_then(|v| v.as_u64()).unwrap_or(i as u64);
         if !seen.insert(uid) {
             return Err(err("invalid_craft", format!("duplicate part uid {uid}")));
         }
         p["uid"] = json!(uid);
-        if let Some(arr) = p.get("pos").and_then(|v| v.as_array()) {
-            let v = crate::math::Vec3::new(
-                arr.first().and_then(|x| x.as_f64()).unwrap_or(0.0),
-                arr.get(1).and_then(|x| x.as_f64()).unwrap_or(0.0),
-                arr.get(2).and_then(|x| x.as_f64()).unwrap_or(0.0),
-            );
-            if !v.is_finite() {
-                return Err(err("invalid_craft", format!("part uid {uid} has non-finite pos")));
-            }
-        } else {
-            return Err(err("invalid_craft", format!("part uid {uid} pos must be [x,y,z]")));
+        let leg_pos = part_vec3(&p, "pos").unwrap_or_else(|_| {
+            if p.get("position_local_m").is_some() { crate::math::Vec3::ZERO } else { crate::math::Vec3::ZERO }
+        });
+        if !leg_pos.is_finite() {
+            return Err(err("invalid_craft", format!("part uid {uid} has non-finite pos")));
         }
-        normalized.push(p);
-    }
-    normalized.sort_by_key(|p| p.get("uid").and_then(|v| v.as_u64()).unwrap_or(0));
-    // Normalize fill and validate parent uids.
-    for p in &mut normalized {
+        let local_v4 = if let Some(arr) = p.get("position_local_m").and_then(|v| v.as_array()) {
+            if arr.len() != 3 { return Err(err("invalid_craft", format!("part uid {uid} position_local_m must be [x,y,z]"))); }
+            let v = crate::math::Vec3::new(
+                arr[0].as_f64().unwrap_or(f64::NAN),
+                arr[1].as_f64().unwrap_or(f64::NAN),
+                arr[2].as_f64().unwrap_or(f64::NAN),
+            );
+            if !v.is_finite() { return Err(err("invalid_craft", format!("part uid {uid} has non-finite position_local_m"))); }
+            v
+        } else {
+            v4::legacy_to_v4(leg_pos - root_legacy)
+        };
+        let def_id = p.get("def").and_then(|v| v.as_str()).unwrap_or("").to_string();
+        let def = catalog.get(&def_id).map_err(|e| err("invalid_def", e))?.clone();
+        if !p.get("kind").map(|v| v.is_string()).unwrap_or(false) || p.get("kind").and_then(|v| v.as_str()) == Some("") {
+            p["kind"] = json!(def.kind);
+        }
+        p["mvp_visible"] = json!(def.mvp_visible);
+        if !p.get("name").map(|v| v.is_string()).unwrap_or(false) {
+            p["name"] = json!(def.name);
+        }
+        if !p.get("category").map(|v| v.is_string()).unwrap_or(false) {
+            p["category"] = json!(def.category);
+        }
+        if !p.get("role").map(|v| v.is_string()).unwrap_or(false) {
+            p["role"] = json!(def.role());
+        }
         if p.get("fill").and_then(|v| v.as_f64()).is_none() {
             p["fill"] = json!(1.0);
         }
+        let is_engine = def.kind == "engine" || def.role() == "engine";
+        if is_engine {
+            if p.get("max_gimbal_deg").and_then(|v| v.as_f64()).is_none() {
+                p["max_gimbal_deg"] = json!(def.engine.as_ref().map(|e| e.gimbal_max_deg).unwrap_or(8.0));
+            }
+            if p.get("nozzle_length_m").and_then(|v| v.as_f64()).is_none() {
+                p["nozzle_length_m"] = json!(def.nozzle_length_m.max(0.78));
+            }
+            if p.get("gimbal_rate_deg_s").and_then(|v| v.as_f64()).is_none() {
+                p["gimbal_rate_deg_s"] = json!(def.engine.as_ref().map(|e| e.gimbal_max_rate_deg_s).unwrap_or(18.0));
+            }
+            if p.get("min_throttle").and_then(|v| v.as_f64()).is_none() {
+                p["min_throttle"] = json!(def.engine.as_ref().map(|e| e.min_throttle).unwrap_or(0.05));
+            }
+            let l = p.get("nozzle_length_m").and_then(|v| v.as_f64()).unwrap_or(0.78);
+            if !(0.30..=2.00).contains(&l) {
+                return Err(err("invalid_geometry", "nozzle_length_m out of range 0.30..2.00"));
+            }
+            let h = def.base_height_m.max(0.05) + l;
+            p["height_m"] = json!(h);
+            if p.get("r_bottom_m").and_then(|v| v.as_f64()).is_none() {
+                p["r_bottom_m"] = json!(def.shape.as_ref().map(|s| s.r_bottom_m).unwrap_or(def.size.x * 0.5));
+            }
+            if p.get("r_top_m").and_then(|v| v.as_f64()).is_none() {
+                p["r_top_m"] = json!(def.shape.as_ref().map(|s| s.r_top_m).unwrap_or(def.size.y * 0.5));
+            }
+            p["size"] = json!([p.get("size").and_then(|v| v.as_array()).and_then(|a| a.first()).and_then(|v| v.as_f64()).unwrap_or(def.size.x), p.get("size").and_then(|v| v.as_array()).and_then(|a| a.get(1)).and_then(|v| v.as_f64()).unwrap_or(def.size.y), h]);
+        } else if def.mvp_visible {
+            if let Some(sh) = def.shape.clone() {
+                let (mut rb, mut rt, mut h) = part_geometry(&p, &def);
+                for (k, dst) in [("r_bottom_m", &mut rb), ("r_top_m", &mut rt), ("height_m", &mut h)] {
+                    if let Some(v) = p.get(k) {
+                        if !v.is_null() {
+                            let n = v.as_f64().ok_or_else(|| err("invalid_geometry", format!("'{k}' must be a number")))?;
+                            if !n.is_finite() { return Err(err("invalid_geometry", format!("'{k}' must be finite"))); }
+                            *dst = n;
+                        }
+                    }
+                }
+                if rb < sh.r_min_m || rb > sh.r_max_m || rt < sh.r_min_m || rt > sh.r_max_m {
+                    return Err(err("invalid_geometry", format!("radius out of range {}..{}", sh.r_min_m, sh.r_max_m)));
+                }
+                if h < sh.height_min_m || h > sh.height_max_m {
+                    return Err(err("invalid_geometry", format!("height out of range {}..{}", sh.height_min_m, sh.height_max_m)));
+                }
+                apply_part_geometry(&mut p, &def, rb, rt, h);
+            }
+        } else {
+            let (rb, rt, h) = part_geometry(&p, &def);
+            apply_part_geometry(&mut p, &def, rb, rt, h);
+        }
+        if p.get("color").and_then(|v| v.as_str()).is_none() {
+            p["color"] = json!(default_color_for_kind(&def.kind));
+        }
+        p["position_local_m"] = json!(local_v4.to_array());
+        p["pos"] = json!(v4::v4_to_legacy(local_v4).to_array());
+        normalized.push(p);
     }
+    normalized.sort_by_key(|p| p.get("uid").and_then(|v| v.as_u64()).unwrap_or(0));
+    // Validate parent uids and acyclicity.
     for p in &normalized {
         if let Some(par) = p.get("parent").and_then(|v| v.as_u64()) {
             let own = p.get("uid").and_then(|v| v.as_u64()).unwrap_or(u64::MAX);
@@ -942,8 +1883,57 @@ fn normalize_craft(raw: Value) -> Result<Value, ApiError> {
             }
         }
     }
-    // Infer missing attachment node ids from positions; explicit valid nodes are kept.
-    let catalog = PartCatalog::builtin();
+    // v5 primary controller selection: explicit primary_uid wins, else first parentless
+    // ctrl_uncrewed, else controller/command root, else first parentless part. Additional
+    // parentless parts are allowed as free assembly roots.
+    let mvp_craft = normalized
+        .iter()
+        .any(|p| p.get("mvp_visible").and_then(|v| v.as_bool()).unwrap_or(false));
+    let primary_part = explicit_primary
+        .and_then(|u| normalized.iter().find(|p| p.get("uid").and_then(|v| v.as_u64()) == Some(u)))
+        .or_else(|| {
+            normalized.iter().find(|p| {
+                p.get("parent").map(|v| v.is_null()).unwrap_or(p.get("parent").is_none())
+                    && p.get("def").and_then(|v| v.as_str()) == Some("ctrl_uncrewed")
+            })
+        })
+        .or_else(|| {
+            normalized.iter().find(|p| {
+                let is_r = p.get("parent").map(|v| v.is_null()).unwrap_or(p.get("parent").is_none());
+                let def = p.get("def").and_then(|v| v.as_str()).unwrap_or("");
+                let kind = p.get("kind").and_then(|v| v.as_str()).unwrap_or("");
+                is_r && (kind == "controller" || kind == "command" || def == "capsule_mk2")
+            })
+        })
+        .or_else(|| {
+            normalized
+                .iter()
+                .find(|p| p.get("parent").map(|v| v.is_null()).unwrap_or(p.get("parent").is_none()))
+        })
+        .ok_or_else(|| err("invalid_controller", "craft has no root/controller part"))?;
+    let primary_uid = primary_part
+        .get("uid")
+        .and_then(|v| v.as_u64())
+        .unwrap_or(0);
+    if primary_part.get("parent").and_then(|v| v.as_u64()).is_some() {
+        return Err(err(
+            "invalid_controller",
+            format!("primary_uid {primary_uid} must be a root part (parent=null)"),
+        ));
+    }
+    if mvp_craft {
+        let pdef = primary_part.get("def").and_then(|v| v.as_str()).unwrap_or("");
+        let pkind = primary_part.get("kind").and_then(|v| v.as_str()).unwrap_or("");
+        let pcat = primary_part.get("category").and_then(|v| v.as_str()).unwrap_or("");
+        if pdef != "ctrl_uncrewed" && pkind != "controller" && pcat != "command" {
+            return Err(err("invalid_controller", "new MVP craft primary part must be a controller part"));
+        }
+        if pdef != "ctrl_uncrewed" && catalog.get(pdef).map(|d| d.kind != "controller").unwrap_or(true) {
+            return Err(err("invalid_controller", "new MVP craft must contain a valid ctrl_uncrewed primary controller"));
+        }
+    }
+    craft["primary_uid"] = json!(primary_uid);
+    // Infer missing attachment node ids from v4 geometry; explicit valid nodes are kept.
     let mut updates: Vec<(usize, String, String)> = Vec::new();
     for i in 0..normalized.len() {
         let parent_uid = normalized[i].get("parent").and_then(|v| v.as_u64());
@@ -957,31 +1947,17 @@ fn normalize_craft(raw: Value) -> Result<Value, ApiError> {
             .iter()
             .position(|p| p.get("uid").and_then(|v| v.as_u64()) == Some(pu))
             .ok_or_else(|| err("invalid_craft", format!("parent uid {pu} not found")))?;
-        let pdef_id = normalized[pi].get("def").and_then(|v| v.as_str()).unwrap_or("");
-        let cdef_id = normalized[i].get("def").and_then(|v| v.as_str()).unwrap_or("");
-        let pdef = catalog
-            .get(pdef_id)
-            .map_err(|e| err("invalid_def", e))?
-            .clone();
-        let cdef = catalog
-            .get(cdef_id)
-            .map_err(|e| err("invalid_def", e))?
-            .clone();
-        let pnodes = def_nodes(&pdef);
-        let cnodes = def_nodes(&cdef);
-        let existing_pn = normalized[i]
-            .get("parent_node")
-            .and_then(|v| v.as_str())
-            .map(|s| s.to_string());
-        let existing_cn = normalized[i]
-            .get("attach_node")
-            .and_then(|v| v.as_str())
-            .map(|s| s.to_string());
+        let pdef = catalog.get(normalized[pi].get("def").and_then(|v| v.as_str()).unwrap_or("")).map_err(|e| err("invalid_def", e))?.clone();
+        let cdef = catalog.get(normalized[i].get("def").and_then(|v| v.as_str()).unwrap_or("")).map_err(|e| err("invalid_def", e))?.clone();
+        let pnodes = v4_nodes_for_part(&normalized[pi], &pdef);
+        let cnodes = v4_nodes_for_part(&normalized[i], &cdef);
+        let existing_pn = normalized[i].get("parent_node").and_then(|v| v.as_str()).map(|s| s.to_string());
+        let existing_cn = normalized[i].get("attach_node").and_then(|v| v.as_str()).map(|s| s.to_string());
         let (pn, cn) = infer_node_pair(
             &pnodes,
             &cnodes,
-            part_vec3(&normalized[pi], "pos").map_err(|e| err("invalid_craft", e.message))?,
-            part_vec3(&normalized[i], "pos").map_err(|e| err("invalid_craft", e.message))?,
+            part_position_local(&normalized[pi]),
+            part_position_local(&normalized[i]),
             exist_valid(&pnodes, &cnodes, existing_pn.as_deref(), existing_cn.as_deref()),
         )
         .ok_or_else(|| {
@@ -998,6 +1974,39 @@ fn normalize_craft(raw: Value) -> Result<Value, ApiError> {
     }
     craft["parts"] = Value::Array(normalized);
     craft["connections"] = json!(build_connections(&craft["parts"]));
+    // v4 MVP crafts get a usable default stage plan (ignite all engines in stage 0)
+    // when no explicit plan already references an engine. Explicit user plans are preserved.
+    let mvp = craft["parts"].as_array().map(|a| a.iter().any(|p| p.get("mvp_visible").and_then(|v| v.as_bool()).unwrap_or(false))).unwrap_or(false);
+    if mvp {
+        let primary_members = subtree_uids(craft["parts"].as_array().map(|a| a.as_slice()).unwrap_or(&[]), primary_uid);
+        let engines: Vec<u64> = craft["parts"].as_array().unwrap().iter().filter(|p| p.get("kind").and_then(|v| v.as_str()) == Some("engine")).filter_map(|p| p.get("uid").and_then(|v| v.as_u64())).filter(|u| primary_members.contains(u)).collect();
+        if !engines.is_empty() {
+            let plan_refs_engine = craft.get("stage_plan").and_then(|v| v.as_array()).map(|stages| stages.iter().any(|st| st.get("actions").and_then(|a| a.as_array()).map(|acts| acts.iter().any(|act| act.get("parts").and_then(|p| p.as_array()).map(|ps| ps.iter().filter_map(|u| u.as_u64()).any(|u| engines.contains(&u))).unwrap_or(false))).unwrap_or(false))).unwrap_or(false);
+            if !plan_refs_engine {
+                let stages = json!([{ "index": 0, "parts": engines }]);
+                let actions = json!([{ "type": "ignite_engines", "parts": engines, "label": "点火 主发动机" }]);
+                craft["stages"] = stages;
+                craft["stage_plan"] = json!([{ "index": 0, "name": "第一级", "actions": actions }]);
+            } else if craft.get("stages").and_then(|v| v.as_array()).map(|a| a.is_empty()).unwrap_or(true) {
+                craft["stages"] = json!([{ "index": 0, "parts": engines }]);
+            }
+        }
+    }
+    // Package metadata expected by `pcw.craft/1` consumers (UI / pcwformats).
+    if !craft.get("name").and_then(|v| v.as_str()).map(|s| !s.is_empty()).unwrap_or(false) {
+        craft["name"] = json!("mvp_craft");
+    }
+    if !craft.get("label").and_then(|v| v.as_str()).map(|s| !s.is_empty()).unwrap_or(false) {
+        craft["label"] = json!("MVP 载具");
+    }
+    if !craft.get("source").map(|v| v.is_object()).unwrap_or(false) {
+        craft["source"] = json!({"kind": "native", "adapter": "craft-serve", "version": 1});
+    }
+    craft["axes"] = json!("pcw_body_z_down"); // legacy coordinate alias; v4 fields are craft-local
+    craft["units"] = json!("m,kg,s");
+    if !craft.get("warnings").map(|v| v.is_array()).unwrap_or(false) {
+        craft["warnings"] = json!([]);
+    }
     Ok(craft)
 }
 
@@ -1049,10 +2058,10 @@ fn infer_node_pair(
     if let Some((_, p, c)) = best {
         return Some((p, c));
     }
-    // 2. Directional fallback for imported layouts: child below parent (+Z) -> bottom/top.
-    let dz = child_pos.z - parent_pos.z;
-    let prefer_parent = if dz >= 0.0 { "bottom" } else { "top" };
-    let prefer_child = if dz >= 0.0 { "top" } else { "bottom" };
+    // 2. Directional fallback: child below parent (-Y in craft-local) -> bottom/top.
+    let dy = child_pos.y - parent_pos.y;
+    let prefer_parent = if dy <= 0.0 { "bottom" } else { "top" };
+    let prefer_child = if dy <= 0.0 { "top" } else { "bottom" };
     for (pn_id, cn_id) in [(prefer_parent, prefer_child), ("bottom", "top"), ("top", "bottom")] {
         if let (Some(pn), Some(cn)) = (
             pnodes.iter().find(|n| n.id == pn_id),
@@ -1088,6 +2097,7 @@ fn build_connections(parts: &Value) -> Value {
                 "parent_node": pnode,
                 "child_uid": child,
                 "child_node": cnode,
+                "kind": ctype,
                 "type": ctype,
             }));
         }
@@ -1216,6 +2226,10 @@ fn sync_and_analyze(
     if parts.is_empty() {
         return Err("craft has no parts".to_string());
     }
+    let primary_uid = primary_uid_of_craft(craft)
+        .ok_or_else(|| "craft has no primary_uid/root part".to_string())?;
+    craft["primary_uid"] = json!(primary_uid);
+    let primary_members = subtree_uids(&parts, primary_uid);
     let mut uid_to_index: std::collections::BTreeMap<u64, usize> = std::collections::BTreeMap::new();
     for (i, p) in parts.iter().enumerate() {
         let uid = p
@@ -1224,37 +2238,105 @@ fn sync_and_analyze(
             .ok_or_else(|| format!("craft.parts[{i}].uid missing"))?;
         uid_to_index.insert(uid, i);
     }
-    // Mass / COM / bounds / contact radius from the native catalog definitions and part fills.
-    let mut total_mass = 0.0_f64;
-    let mut weighted_com = crate::math::Vec3::ZERO;
-    let mut bounds_min = crate::math::Vec3::new(f64::INFINITY, f64::INFINITY, f64::INFINITY);
-    let mut bounds_max = crate::math::Vec3::new(f64::NEG_INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY);
-    let mut rotated_corners: Vec<crate::math::Vec3> = Vec::new();
+    // Build scenario part placements. v4 craft-local positions are converted once into the
+    // internal legacy coordinate frame used for physics/scenario serialization.
+    let mut placements = Vec::with_capacity(parts.len());
     for (i, p) in parts.iter().enumerate() {
-        let def_id = p
-            .get("def")
-            .and_then(|v| v.as_str())
-            .ok_or_else(|| format!("craft.parts[{i}].def missing"))?;
-        let def = catalog.get(def_id)?;
+        let uid = p.get("uid").and_then(|v| v.as_u64()).unwrap_or(i as u64);
+        let local_v4 = part_position_local(p);
+        let pos = v4::v4_to_legacy(local_v4);
         let fill = p.get("fill").and_then(|v| v.as_f64()).unwrap_or(1.0);
         if !(0.0..=1.0).contains(&fill) || !fill.is_finite() {
             return Err(format!("craft.parts[{i}].fill must be in [0,1]"));
         }
-        let pos = part_vec3(p, "pos").map_err(|e| e.message)?;
-        let rot = part_quat(p, "rot").map_err(|e| e.message)?;
-        let mut part_mass = def.dry_mass;
-        for rd in def.resources.values() {
-            part_mass += rd.capacity * rd.fill * fill * rd.density;
+        let parent_idx = p
+            .get("parent")
+            .and_then(|v| v.as_u64())
+            .map(|pu| {
+                uid_to_index
+                    .get(&pu)
+                    .copied()
+                    .ok_or_else(|| format!("part uid {uid} parent uid {pu} missing"))
+            })
+            .transpose()?;
+        let def_id = p.get("def").and_then(|v| v.as_str()).unwrap_or("");
+        let def = catalog.get(def_id)?;
+        let (rb, rt, h) = part_geometry(p, def);
+        let mut pl = json!({
+            "def": def_id,
+            "pos": {"x": pos.x, "y": pos.y, "z": pos.z},
+            "position_local_m": {"x": local_v4.x, "y": local_v4.y, "z": local_v4.z},
+            "fill": fill,
+            "parent": parent_idx,
+            "uid": uid,
+            "r_bottom_m": rb,
+            "r_top_m": rt,
+            "height_m": h,
+            "color": p.get("color").and_then(|v| v.as_str()).unwrap_or(default_color_for_kind(&def.kind)),
+        });
+        if let Some(pn) = p.get("parent_node").and_then(|v| v.as_str()) {
+            pl["parent_node"] = json!(pn);
         }
-        total_mass += part_mass;
-        weighted_com += pos * part_mass;
-        let hx = def.size.x * 0.5;
-        let hy = def.size.y * 0.5;
-        let hz = def.size.z * 0.5;
-        for sx in [-1.0, 1.0] {
-            for sy in [-1.0, 1.0] {
-                for sz in [-1.0, 1.0] {
-                    let corner = pos + rot.rotate_vec(crate::math::Vec3::new(sx * hx, sy * hy, sz * hz));
+        if let Some(cn) = p.get("attach_node").and_then(|v| v.as_str()) {
+            pl["attach_node"] = json!(cn);
+        }
+        for key in ["max_gimbal_deg", "nozzle_length_m", "gimbal_rate_deg_s", "min_throttle"] {
+            if let Some(v) = p.get(key) {
+                if !v.is_null() {
+                    pl[key] = v.clone();
+                }
+            }
+        }
+        placements.push(pl);
+    }
+    let parsed_placements: Vec<crate::builder::PartPlacement> = placements
+        .iter()
+        .cloned()
+        .map(serde_json::from_value)
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|e| format!("placement parse: {e}"))?;
+    let assembly = crate::builder::build_assembly(&parsed_placements, &catalog)?;
+    let mut total_mass = 0.0_f64;
+    let mut weighted_com = crate::math::Vec3::ZERO;
+    let mut primary_mass = 0.0_f64;
+    let mut primary_weighted = crate::math::Vec3::ZERO;
+    let mut primary_corners: Vec<crate::math::Vec3> = Vec::new();
+    let mut bounds_min = crate::math::Vec3::new(f64::INFINITY, f64::INFINITY, f64::INFINITY);
+    let mut bounds_max = crate::math::Vec3::new(f64::NEG_INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY);
+    let mut rotated_corners: Vec<crate::math::Vec3> = Vec::new();
+    for (i, p) in placements.iter().enumerate() {
+        let pl: &crate::builder::PartPlacement = &parsed_placements[i];
+        let mass = assembly
+            .parts
+            .get(i)
+            .map(|ap| ap.mass)
+            .unwrap_or(pl.fill * 1.0 + 1.0);
+        let pos = crate::math::Vec3::new(pl.pos.x, pl.pos.y, pl.pos.z);
+        let rot = parts[i]
+            .get("rot")
+            .map(|_| part_quat(&parts[i], "rot"))
+            .transpose()
+            .map_err(|e| e.message)?
+            .unwrap_or(crate::math::Quat::IDENTITY);
+        let is_primary_part = parts[i]
+            .get("uid")
+            .and_then(|v| v.as_u64())
+            .map(|u| primary_members.contains(&u))
+            .unwrap_or(false);
+        total_mass += mass;
+        weighted_com += pos * mass;
+        if is_primary_part {
+            primary_mass += mass;
+            primary_weighted += pos * mass;
+        }
+        let ap = assembly.parts.get(i);
+        let (sx, sy, sz) = ap
+            .map(|ap| (ap.size.x * 0.5, ap.size.y * 0.5, ap.size.z * 0.5))
+            .unwrap_or((0.5, 0.5, 0.5));
+        for ix in [-1.0, 1.0] {
+            for iy in [-1.0, 1.0] {
+                for iz in [-1.0, 1.0] {
+                    let corner = pos + rot.rotate_vec(crate::math::Vec3::new(ix * sx, iy * sy, iz * sz));
                     bounds_min = crate::math::Vec3::new(
                         bounds_min.x.min(corner.x),
                         bounds_min.y.min(corner.y),
@@ -1266,18 +2348,27 @@ fn sync_and_analyze(
                         bounds_max.z.max(corner.z),
                     );
                     rotated_corners.push(corner);
+                    if is_primary_part {
+                        primary_corners.push(corner);
+                    }
                 }
             }
         }
+        let _ = p;
     }
     let com = if total_mass > 0.0 {
         weighted_com / total_mass
     } else {
         crate::math::Vec3::ZERO
     };
+    let primary_com = if primary_mass > 0.0 {
+        primary_weighted / primary_mass
+    } else {
+        com
+    };
     let mut contact_radius = 0.0_f64;
-    for c in &rotated_corners {
-        contact_radius = contact_radius.max(c.z - com.z);
+    for c in &primary_corners {
+        contact_radius = contact_radius.max(c.z - primary_com.z);
     }
     contact_radius = contact_radius.max(0.0);
     craft["com"] = json!([fmt_num(com.x), fmt_num(com.y), fmt_num(com.z)]);
@@ -1285,38 +2376,8 @@ fn sync_and_analyze(
     craft["bounds_max"] = json!([fmt_num(bounds_max.x), fmt_num(bounds_max.y), fmt_num(bounds_max.z)]);
     craft["contact_radius_m"] = json!(fmt_num(contact_radius));
     craft["entity_id"] = json!(1);
+    craft["coordinate_system"] = json!("craft_local");
     craft["connections"] = build_connections(&craft["parts"]);
-    // Build scenario part placements (parent index in sorted parts array; stable uid metadata).
-    let mut placements = Vec::with_capacity(parts.len());
-    for (i, p) in parts.iter().enumerate() {
-        let uid = p.get("uid").and_then(|v| v.as_u64()).unwrap_or(i as u64);
-        let pos = part_vec3(p, "pos").map_err(|e| e.message)?;
-        let fill = p.get("fill").and_then(|v| v.as_f64()).unwrap_or(1.0);
-        let parent_idx = p
-            .get("parent")
-            .and_then(|v| v.as_u64())
-            .map(|pu| {
-                uid_to_index
-                    .get(&pu)
-                    .copied()
-                    .ok_or_else(|| format!("part uid {uid} parent uid {pu} missing"))
-            })
-            .transpose()?;
-        let mut pl = json!({
-            "def": p.get("def").cloned().unwrap_or(Value::Null),
-            "pos": {"x": pos.x, "y": pos.y, "z": pos.z},
-            "fill": fill,
-            "parent": parent_idx,
-            "uid": uid,
-        });
-        if let Some(pn) = p.get("parent_node").and_then(|v| v.as_str()) {
-            pl["parent_node"] = json!(pn);
-        }
-        if let Some(cn) = p.get("attach_node").and_then(|v| v.as_str()) {
-            pl["attach_node"] = json!(cn);
-        }
-        placements.push(pl);
-    }
     let mut pkg = base_pkg.clone();
     pkg["format"] = json!("pcw.craft/1");
     pkg["craft"] = craft.clone();
@@ -1359,11 +2420,14 @@ fn sync_and_analyze(
         entity["name"] = json!(label);
     }
     entity["parts"] = Value::Array(placements);
+    entity["primary_uid"] = json!(primary_uid);
     if let Some(plan) = craft.get("stage_plan") {
         if plan.is_null() {
             entity.as_object_mut().map(|o| o.remove("stage_plan"));
         } else {
-            entity["stage_plan"] = plan.clone();
+            // Runtime stage plan only addresses parts in the primary assembly; free assemblies
+            // never receive staging commands. The craft document keeps its full plan.
+            entity["stage_plan"] = filter_stage_plan_for_members(plan, &primary_members);
         }
     } else {
         entity.as_object_mut().map(|o| o.remove("stage_plan"));
@@ -1389,15 +2453,50 @@ fn sync_and_analyze(
             }
         }
     }
+    if let Some(arr) = analysis
+        .get("validation")
+        .and_then(|v| v.get("warnings"))
+        .and_then(|v| v.as_array())
+    {
+        for w in arr {
+            let found = if let Some(s) = w.as_str() {
+                Some(s.to_string())
+            } else if let Some(obj) = w.as_object() {
+                obj.get("code").and_then(|v| v.as_str()).map(|code| {
+                    let msg = obj.get("message").and_then(|v| v.as_str()).unwrap_or("");
+                    if msg.is_empty() { code.to_string() } else { format!("{code}: {msg}") }
+                })
+            } else {
+                None
+            };
+            if let Some(s) = found {
+                if !warnings.iter().any(|x| x == &s) {
+                    warnings.push(s);
+                }
+            }
+        }
+    }
     // Lightweight additional core checks (non-fatal).
     let engine_count = analysis.get("engine_count").and_then(|v| v.as_u64()).unwrap_or(0);
     if engine_count == 0 {
         warnings.push("no_engine: craft has no engine part".to_string());
     }
-    let has_command = parts.iter().any(|p| p.get("role").and_then(|v| v.as_str()) == Some("command"));
+    let has_command = parts.iter().any(|p| {
+        let uid = p.get("uid").and_then(|v| v.as_u64()).unwrap_or(u64::MAX);
+        if !primary_members.contains(&uid) {
+            return false;
+        }
+        let did = p.get("def").and_then(|v| v.as_str()).unwrap_or("");
+        catalog
+            .get(did)
+            .map(|d| d.kind == "controller" || d.role() == "controller" || d.category == "command")
+            .unwrap_or(false)
+    });
     if !has_command {
-        warnings.push("no_command_part: craft has no command pod".to_string());
+        warnings.push("no_command_part: craft has no command part".to_string());
     }
+    warnings.sort();
+    warnings.dedup();
     let validation = json!({"errors": [], "warnings": warnings});
     Ok((pkg, analysis, validation))
 }

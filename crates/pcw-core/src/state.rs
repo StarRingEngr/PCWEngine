@@ -1,6 +1,6 @@
 //! Entity state store, snapshots (full / delta), sparse history and deterministic state hashing.
 
-use crate::builder::Assembly;
+use crate::builder::{Assembly, AssemblyPart};
 use crate::domain::propulsion::EngineSpec;
 use crate::frames::{FrameGraph, FrameId};
 use crate::math::{fnv1a64, Mat3, Quat, Vec3};
@@ -234,6 +234,52 @@ impl Default for FlightControlRuntimeState {
     }
 }
 
+/// Lightweight per-part runtime inside a free (non-primary) v5 assembly.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct FreePartRuntime {
+    pub uid: u32,
+    pub def: String,
+    pub name: String,
+    pub hp: f64,
+    pub max_hp: f64,
+    pub destroyed: bool,
+    pub dry_mass_kg: f64,
+    pub propellant_mass_kg: f64,
+    pub propellant_capacity_kg: f64,
+    pub local_position_craft_m: Vec3,
+    pub r_bottom_m: f64,
+    pub r_top_m: f64,
+    pub height_m: f64,
+}
+
+/// v5 lightweight free assembly (a connected component not containing `primary_uid`).
+/// It integrates gravity as an independent point/rigid-body stand-in, collides with the
+/// central body's ground via part geometry, and takes HP damage; it has no propulsion,
+/// attitude control, fuel consumption, or inter-assembly collision in this MVP.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct FreeAssemblyRuntime {
+    pub id: u32,
+    pub part_uids: Vec<u32>,
+    pub mass_kg: f64,
+    pub dry_mass_kg: f64,
+    pub alive: bool,
+    pub frame: FrameId,
+    pub position_frame_m: Vec3,
+    pub velocity_frame_m_s: Vec3,
+    /// Reported craft-local -> local ENU attitude (same frame as Derived.attitude), fixed in MVP.
+    pub attitude: Quat,
+    /// Legacy body -> frame orientation used to rotate part offsets into ECI/frame space.
+    pub orientation_legacy: Quat,
+    pub min_altitude_m: f64,
+    pub on_ground: bool,
+    pub contact_reported: bool,
+    pub parts: Vec<FreePartRuntime>,
+    /// Collision probe corners relative to the free assembly COM, in craft-local v4 axes.
+    pub collision_offsets_craft_m: Vec<Vec3>,
+    #[serde(default)]
+    pub last_ground_event_tick: u64,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Entity {
     pub id: EntityId,
@@ -276,6 +322,17 @@ pub struct Entity {
     /// Flight-control runtime state; Some only when the new flight_control domain is enabled.
     #[serde(default)]
     pub flight_control: Option<FlightControlRuntimeState>,
+    /// v5 multi-assembly metadata: full craft parts (only populated when the craft contains
+    /// more than one connected component; empty preserves legacy snapshots byte-for-byte).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub craft_parts: Vec<AssemblyPart>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub craft_assembly_ids: BTreeMap<u32, u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub primary_uid: Option<u32>,
+    /// v5 free assemblies simulated as independent lightweight bodies.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub free_assemblies: Vec<FreeAssemblyRuntime>,
 }
 
 impl Entity {
@@ -302,6 +359,10 @@ impl Entity {
             engine_states: BTreeMap::new(),
             parachute_states: BTreeMap::new(),
             flight_control: None,
+            craft_parts: Vec::new(),
+            craft_assembly_ids: BTreeMap::new(),
+            primary_uid: None,
+            free_assemblies: Vec::new(),
         }
     }
 
@@ -359,7 +420,7 @@ impl Entity {
             .parts
             .iter()
             .find(|p| p.engine.is_some())
-            .map(|p| p.pos_local);
+            .map(|p| p.pos_local + p.engine_pivot_offset);
         self.body.mass = total_mass.max(1e-9);
         self.body.dry_mass = dry_mass;
         self.body.inertia = inertia;

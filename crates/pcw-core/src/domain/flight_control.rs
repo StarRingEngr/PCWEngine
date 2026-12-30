@@ -430,8 +430,31 @@ impl FlightControlModel {
         q_base = quat_sign_continuous(q_base, prev_q);
 
         let q_target = q_base;
-        let control_disabled = snap.tag_bool("crashed", false)
-            || snap.tag_bool("structure_failed", false);
+        // v4: only losing the controller part removes attitude authority. Global crashed /
+        // structure_failed / ground contact never auto-disable or reset flight control.
+        let is_v4_mvp_entity = snap
+            .assembly
+            .as_ref()
+            .map(|a| a.parts.iter().any(|p| p.mvp_visible))
+            .unwrap_or(false);
+        let has_controller_model = snap
+            .assembly
+            .as_ref()
+            .map(|a| a.parts.iter().any(|p| p.kind == "controller" || (p.category == "command" && !p.def.contains("crew"))))
+            .unwrap_or(false);
+        let controller_alive = snap
+            .assembly
+            .as_ref()
+            .map(|a| a.parts.iter().any(|p| {
+                (p.kind == "controller" || (p.category == "command" && !p.def.contains("crew")))
+                    && !p.destroyed && p.hp > 0.0
+            }))
+            .unwrap_or(false);
+        let control_disabled = if is_v4_mvp_entity {
+            !controller_alive
+        } else {
+            has_controller_model && !controller_alive
+        };
         let (err_vec_raw, err_deg_raw) = attitude_error_body(world, &snap, q_target);
         let (err_vec, err_deg) = if control_disabled {
             (Vec3::ZERO, 0.0)
@@ -452,8 +475,16 @@ impl FlightControlModel {
             .get("ground_collision_model")
             .map(|s| s == "rigid_body")
             .unwrap_or(false);
+        let is_v4_mvp = snap
+            .assembly
+            .as_ref()
+            .map(|a| a.parts.iter().any(|p| p.mvp_visible))
+            .unwrap_or(false);
         let ground_locked = if rigid_model {
+            // Launch clamp only acts before liftoff; touchdown attitude is pure contact physics.
             snap.tag_bool("launch_clamp", true)
+        } else if is_v4_mvp {
+            false
         } else {
             on_ground && !self.cfg.allow_ground_rotation
         };
@@ -494,6 +525,9 @@ impl FlightControlModel {
             let Some(spec) = &part.engine else {
                 continue;
             };
+            if part.destroyed || part.hp <= 0.0 {
+                continue;
+            }
             let uid = part.uid;
             let st = engine_states.entry(uid).or_default();
             let gate = !control_disabled && if has_plan { st.active } else { true };
@@ -537,7 +571,8 @@ impl FlightControlModel {
             let mut col_y = Vec3::ZERO;
             if thrust_est > 0.0 && max_g_deg > 0.0 {
                 let eps = 1e-4_f64;
-                let tau_of = |p: f64, y: f64| part.pos_local.cross(gimbal_dir(spec, p, y));
+                let pivot_local = part.pos_local + part.engine_pivot_offset;
+                let tau_of = |p: f64, y: f64| pivot_local.cross(gimbal_dir(spec, p, y));
                 col_p = (tau_of(cur_p + eps, cur_y) - tau_of(cur_p - eps, cur_y))
                     / (2.0 * eps)
                     * thrust_est;
@@ -548,7 +583,7 @@ impl FlightControlModel {
             alloc_entries.push(EngineAlloc {
                 uid,
                 spec: spec.clone(),
-                mount: part.pos_local,
+                mount: part.pos_local + part.engine_pivot_offset,
                 cur_p_rad: cur_p,
                 cur_y_rad: cur_y,
                 max_g_rad: max_g_deg.to_radians().max(0.0),
@@ -751,7 +786,12 @@ impl FlightControlModel {
 
             // RCS / reaction wheels take residual torque, clipped per body axis.
             let residual = tau_des - tau_tvc;
-            let limits = self.cfg.rcs_torque_nm.abs();
+            let mut limits = self.cfg.rcs_torque_nm.abs();
+            if is_v4_mvp_entity {
+                // v4 MVP controller reaction wheels/gyro only provide a small trim authority,
+                // well below the full-thrust gimbal torque (reported in reports/core/mvp_v4.md).
+                limits = Vec3::new(limits.x.min(600.0), limits.y.min(600.0), limits.z.min(300.0));
+            }
             let cmd = Vec3::new(
                 clamp(residual.x, -limits.x, limits.x),
                 clamp(residual.y, -limits.y, limits.y),

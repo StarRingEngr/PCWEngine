@@ -1,0 +1,47 @@
+{
+  "label": "mock_adapter_v5, real window",
+  "uid": 1,
+  "before": {
+    "r_top_m": 1.0,
+    "r_bottom_m": 1.0,
+    "height_m": 3.5
+  },
+  "preview": {
+    "r_top_m": 0.8599999999999985,
+    "r_bottom_m": 0.8599999999999985,
+    "height_m": 3.5
+  },
+  "committed": {
+    "r_top_m": 0.86,
+    "r_bottom_m": 0.86,
+    "height_m": 3.5
+  },
+  "revision": 3,
+  "auto_resize": false,
+  "target_radius_m": 0.86,
+  "drag_projection_debug": {
+    "c3": [
+      0.0,
+      -0.10403200000000012,
+      0.0
+    ],
+    "d0": [
+      1.0,
+      0.0,
+      0.0
+    ],
+    "r0": 1.0,
+    "s0": 1.0,
+    "plane_y": -0.10403200000000012,
+    "sp": [
+      714.8772182395921,
+      469.1356677725317
+    ],
+    "hit": [
+      0.8599999999999985,
+      -0.10403200000000012,
+      1.7763568394002505e-15
+    ],
+    "target": 0.86
+  }
+}

@@ -1,14 +1,12 @@
-"""PCWEngine v3 unified launcher — two independent applications under one module name.
+"""PCWEngine entry point.
 
-Usage::
+Default (v4):  py -m pcw_ui [craft.pcwcraft.json] [--mock] [--smoke ...]
+    Single top-level window with an in-window page stack: home / design / flight.
+    Design and flight pages own independent controllers sharing only the window shell.
 
-    py -m pcw_ui                    # launcher home: new design / open craft / import JNO → design or flight
-    py -m pcw_ui design [craft]     # designer: edits via core craft-serve, launches test flights
-    py -m pcw_ui flight [craft]     # flight: runs a vehicle in the core simulation
-
-Both apps share only pure helpers under ``pcw_ui`` (render, model, assets, input/layout stores,
-shared QML).  Neither app instantiates the other's controller: the designer never creates an
-``EngineDriver`` and the flight app never edits vehicles.
+Legacy v3 subcommands are preserved for compatibility:
+    py -m pcw_ui design [craft]     # legacy standalone designer window
+    py -m pcw_ui flight [craft]     # legacy standalone flight window
 """
 
 from __future__ import annotations
@@ -17,22 +15,26 @@ import sys
 from typing import List, Optional
 
 
+def run_launcher(argv: Optional[List[str]] = None) -> int:
+    """Compatibility export: legacy v3 launcher entry (v4 default uses the single-window shell)."""
+    from .launcher import run_launcher as _legacy_run_launcher
+    return _legacy_run_launcher(argv)
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
     if args and args[0] in ("design", "flight"):
         app = args.pop(0)
-    elif args and args[0] in ("-h", "--help"):
+        if app == "flight":
+            from .flight.__main__ import main as flight_main
+            return flight_main(args)
+        from .design.__main__ import main as design_main
+        return design_main(args)
+    if args and args[0] in ("-h", "--help"):
         print(__doc__)
         return 0
-    else:
-        from .launcher import run_launcher
-
-        return run_launcher(args)
-    if app == "flight":
-        from .flight.__main__ import main as flight_main
-        return flight_main(args)
-    from .design.__main__ import main as design_main
-    return design_main(args)
+    from .v4.shell import run_app
+    return run_app([sys.argv[0] if sys.argv else "pcw_ui"] + args)
 
 
 if __name__ == "__main__":

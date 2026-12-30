@@ -37,4 +37,4 @@ pub use simulation::Simulation;
 pub use state::{Entity, EntityId};
 
 /// Core version string reported by the protocol / C ABI.
-pub const CORE_VERSION: &str = env!("CARGO_PKG_VERSION");
+pub const CORE_VERSION: &str = env!("CARGO_PKG_VERSION");pub mod v4;

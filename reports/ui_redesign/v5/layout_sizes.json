@@ -1,0 +1,93 @@
+{
+  "label": "mock_adapter_v5, real desktop window",
+  "sizes": [
+    {
+      "page": "design",
+      "w": 1320,
+      "h": 800,
+      "shot": "layout_design_1320x800.png",
+      "ok": true
+    },
+    {
+      "page": "flight",
+      "w": 1320,
+      "h": 800,
+      "shot": "layout_flight_1320x800.png",
+      "ok": true,
+      "window": {
+        "visible_windows": 1,
+        "windows": [
+          {
+            "type": "QQuickView",
+            "title": "PCWEngine · v4",
+            "width": 1320,
+            "height": 800
+          }
+        ],
+        "visible_top_level_widgets": 0,
+        "widgets": [],
+        "label": "v5_layout",
+        "page": "flight"
+      }
+    },
+    {
+      "page": "design",
+      "w": 1600,
+      "h": 900,
+      "shot": "layout_design_1600x900.png",
+      "ok": true
+    },
+    {
+      "page": "flight",
+      "w": 1600,
+      "h": 900,
+      "shot": "layout_flight_1600x900.png",
+      "ok": true,
+      "window": {
+        "visible_windows": 1,
+        "windows": [
+          {
+            "type": "QQuickView",
+            "title": "PCWEngine · v4",
+            "width": 1539,
+            "height": 844
+          }
+        ],
+        "visible_top_level_widgets": 0,
+        "widgets": [],
+        "label": "v5_layout",
+        "page": "flight"
+      }
+    },
+    {
+      "page": "design",
+      "w": 1920,
+      "h": 1080,
+      "shot": "layout_design_1920x1080.png",
+      "ok": true
+    },
+    {
+      "page": "flight",
+      "w": 1920,
+      "h": 1080,
+      "shot": "layout_flight_1920x1080.png",
+      "ok": true,
+      "window": {
+        "visible_windows": 1,
+        "windows": [
+          {
+            "type": "QQuickView",
+            "title": "PCWEngine · v4",
+            "width": 1539,
+            "height": 844
+          }
+        ],
+        "visible_top_level_widgets": 0,
+        "widgets": [],
+        "label": "v5_layout",
+        "page": "flight"
+      }
+    }
+  ],
+  "qt_messages": []
+}

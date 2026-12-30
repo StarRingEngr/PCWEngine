@@ -413,3 +413,133 @@
   `refresh` 后以 craft-serve `analysis` 与运行时 `CraftAnalysis` 为权威。
 - 遗留边界（详见 `12_OpenItems.md`）：单点/样本碰撞几何非解析连续碰撞检测、结构载荷 0.03 s 平滑假设、
   `move_part` 非单位子旋转、Windows 保存原子性、外部 JNO 节点回退仅桥接用途。
+
+---
+
+## v4 核心引擎与冻结接口补充（craft_local / MVP 三件套 / 编辑服务 / 轨迹）
+
+### 1. 坐标与对外字段
+- 对外统一 **craft-local 右手系**：+X 右/东、+Y 上（鼻锥向 +Y）、+Z 后/南；`North=(0,0,-1)`、`East=(1,0,0)`、`Up=(0,1,0)`；方位角自北顺时针：`dir=(cos(el)sin(az), sin(el), -cos(el)cos(az))`。内部 legacy `pcw_body_z_down` 仅在存储/旧接口保留，输出时由 `v4.rs` 转换。
+- `CraftAnalysis` 顶层：`coordinate_system:"craft_local"`、`com_local_m`、`inertia_local_kg_m2`、`total_mass_kg/dry_mass_kg/wet_mass_kg`、`parts[]`、`stages[]`、`engines[]`、`validation.warnings[]`（半径不匹配等非阻断告警）及 `entity/format` 元数据。
+- `CraftAnalysis.parts[]` 字段：`uid,def,name,kind,category,mvp_visible,position_local_m,position_m(legacy),r_bottom_m,r_top_m,height_m,attach_parent,attach_node,attach_self_node,attach_children,dry_mass_kg,propellant_mass_kg,propellant_capacity_kg,wet_mass_kg,hp,max_hp,destroyed,alive,com_relative_local_m,color,interface_radius_m`；发动机另有 `engine_geometry{base_height_m,bell_mass_kg,divergence_efficiency,fixed_mass_kg,height_m,nozzle_exit_radius_m,nozzle_exit_static_local_m,nozzle_length_m,nozzle_throat_radius_m,pivot_local_m,pivot_offset_m}`。
+- `Derived` 新增/冻结：`coordinate_system,com_local_m,attitude(craft-local→ENU [w,x,y,z]),attitude_legacy_body_to_enu,parts[{uid,hp,max_hp,destroyed,alive}],engines[]`。`position_frame_m` = 瞬时 COM 世界/场景坐标，`position_root_m` = 根零件坐标。`engines[]` 含 `uid,active,throttle,thrust_n,mass_flow_kg_s,chamber_pressure_pa,exit_pressure_pa,ambient_pressure_pa,area_ratio,exit_radius_m,exit_velocity_m_s,design_altitude_m,propellant_kind,gimbal_pitch_deg,gimbal_yaw_deg,gimbal_saturated,gimbal_pivot_local_m,nozzle_exit_local_m,thrust_dir_local,exhaust_dir_local,nozzle_length_m,divergence_efficiency`，同时保留 `gimbal_pivot_legacy_m/nozzle_exit_legacy_m/thrust_dir_body/exhaust_dir_body` 旧别名。
+- `actuators` 增 `rcs_torque_body_nm,tvc_torque_body_nm`（body 系 N·m）与 `gimbal_pitch_deg,gimbal_yaw_deg,gimbal_saturated,rcs_saturated`；v4 反作用轮/陀螺力矩上限 `(600,600,300) N·m`（假设不消耗推进剂，仅作为姿态控制容量）。
+- `control_authority`：v4 MVP 仅当装配中至少一个存活（`!destroyed && hp>0`）且连接于根的控制舱时 true；无控制舱不控制。旧场景/旧件保持兼容。
+
+### 2. craft-serve 操作（JSONL）
+- `catalog`：直接返回目录（无需 `serve --script`）；`mvp_visible:true` 仅 `ctrl_uncrewed/tank_steel_kerolox/engine_kerolox_liquid`，其余旧件 `mvp_visible:false`。
+- `new {"controller":"ctrl_uncrewed"}`：返回默认三件套/单控制器载具的完整 `craft/analysis/validation/revision/can_undo/can_redo`。
+- `add_part`：支持 `parent_uid,parent_node,def,geometry,property_overrides`；半径不匹配允许并给出 `interface_radius_mismatch` warning；默认 v4 自动生成单级 `stage_plan`（`stage0 ignite_engines`，用户已有 plan 引用发动机时保留）。
+- `set_geometry`：仅 `ctrl_uncrewed/tank_steel_kerolox` 可编辑圆台 `r_bottom_m/r_top_m/height_m`，越界返回 `invalid_geometry` 且不改 revision；engine/旧件返回 `not_parametric`。
+- `set_property`：`fill,color,max_gimbal_deg,nozzle_length_m,gimbal_rate_deg_s,min_throttle`（按 `property_schema.editable`）；几何键走 `set_property` 拒绝（`property_not_found`/`property_not_editable`，不误改）。
+- 其余保留：`move_part/remove_part/set_stage_plan/undo/redo/save/save_as/open/get_state`；每次成功修改返回完整状态，`revision/can_undo/can_redo` 单调；错误响应带 `ok:false,error.code,error.message` 且不改变 revision。
+- capabilities 增量字符串：`coords:craft_local_v4, parts:mvp_v4, damage:hp_explosion, query:trajectory, craft-serve:catalog/new/set_geometry`。
+
+### 3. 事件契约（v4）
+- `PartDamaged` data：`{uid,def,hp,max_hp,damage,cause}`（cause=`ground_impact` 等）。
+- `PartDestroyed` data：`{uid,def,cause,position_local_m}`。
+- `Explosion` data：`{uid,def,position_local_m,radius_m,propellant_mass_kg,energy_j,blast_impulse_n_s}`。
+- `GroundContact`/`GroundImpact`：`points[]` 含 `part_uid,part_def,position_local_m,position_body_frame_m(legacy),normal_body_frame,normal_impulse_n_s,normal_approach_speed_m_s,penetration_m,tangent_impulse_n_s`。
+- `Landed/Liftoff/StageActivated/StagePlanCompleted/StructuralBreakup/ComponentSeparated/EngineIgnition/EngineCutoff` 沿用；`SpeedLimitClamped` 属保护性上限事件（正常 v4 碰撞/残骸不应触发）。
+
+### 4. `trajectory` 查询
+- 请求：`{"query":"trajectory","entity":1,"history_seconds":600}`；JSON 查询名 `trajectory`。
+- 返回：`frame:"eci", body:"Earth", earth_radius_m:6371000, mu_m3_s2:398600441800000, position_eci_m[3], velocity_eci_m_s[3], altitude_m, speed_m_s, apoapsis_altitude_m, periapsis_altitude_m, eccentricity, semi_major_axis_m, period_s, history[{t_rel_s, position_eci_m}], predicted[{t_rel_s, position_eci_m}], history_sample_interval_s`。
+- `history`：每 0.25 s 采样、每实体 cap 24000 点，按 `history_seconds` 截取，时间严格单调递增；`predicted`：二体 RK4 外推、撞地表截断、抽稀 ≤241 点且时间严格递增；无有效预测时返回空数组（UI 必须容忍）。
+- 默认三件套 fill=1 海平面 TWR≈0.7305（真空优化喷管出口 0.55 m 海平面压力损失约 96293 N），不要求默认载具入轨；飞控/轨迹验证使用 fill=0.55（TWR≈1.2006）或 fill=0.5 亚轨道上抛场景，不修改物理常数/放大推力。
+
+### 5. 自动干预移除
+- 触地、`Landed`、`crashed`、`structure_failed` 均不得自动关发动机、锁姿态、取消控制或复位；仅 `GroundContact` 首次接地前的发射台夹具（`launch_clamp`）在起飞前约束，释放后不再重新夹紧。
+- 发动机 `active/thrust` 只由玩家/分级点火、推进剂、发动机自身 HP、供料连通（BFS joints）决定；部分零件失效不互相越权。控制舱 HP 仅影响 `control_authority`；发动机 HP 仅影响该发动机推力；储罐损坏/爆炸仅影响自身资源与相邻爆炸链。
+- 结构断裂/全毁：destroyed 端点的关节强制断开；存活连通分量为独立刚体；全毁组件（无存活质量）成为零质量 inert 残骸标记并冻结（不参与轨道/地面求解、无穷大/光速/NaN）。
+
+---
+
+## v5 核心引擎补充（多集合体 / 几何联动 / launch_site / 油门与速度口径）
+
+### 1. 多集合体编辑模型（`pcw.craft/1` 与 `CraftAnalysis`）
+- **集合体** = `craft.parts[]` 按 `parent` 边求出的无向连通分量；`craft.parts[]` 仍保留原 `parent/parent_node/attach_node` 字段，不引入第二套树。允许存在多个 `parent=null` 的根；`craft.primary_uid` 指向主指令舱根（MVP 必须为 `ctrl_uncrewed`），其余根是自由集合体根。旧 craft 缺省 `primary_uid` 时按主指令舱根推断并写回。
+- `CraftAnalysis` 新增：
+  ```json
+  "primary_uid": 0,
+  "assemblies": [
+    {"id":0,"part_uids":[0,1,2],"part_count":3,"primary":true,"has_controller":true,"controllable":true,
+     "mass_kg":12741.6,"dry_mass_kg":1660.6,"com_local_m":[0.0,-3.1596,0.0]},
+    {"id":1,"part_uids":[3],"part_count":1,"primary":false,"has_controller":false,"controllable":false,
+     "mass_kg":11759.2,"dry_mass_kg":678.2,"com_local_m":[6.0,25.0,0.0]}
+  ]
+  ```
+  - `id`：主集合体固定 `0`；其余按最小 `part_uid` 升序编号。`mass_kg` 为当前湿重（含当前剩余推进剂），另给 `dry_mass_kg`；复数值与 `parts[]` 同源。
+  - `CraftAnalysis.parts[]` 每个零件新增 `assembly_id`；旧字段仍保留。对单个连通 craft，`assemblies` 只有一条，旧顶层质量/质心/惯量/推力/Δv/TWR/engine_count 等字段语义不变。
+  - `CraftAnalysis` 顶层旧字段（`total_mass_kg/dry_mass_kg/wet_mass_kg/propellant_kg/com_local_m/inertia_local_kg_m2/engines[]/stages[]/twr_* /delta_v_*`）**只描述主集合体**，绝不包含自由集合体质量或发动机；`parts[]` 列出全部零件（各带 `assembly_id`）。
+- `CraftAnalysis.parts[]` 几何字段（在 v4.1 的 `node_occupancy` / `geometry_locks` 上补充）：
+  - `node_occupancy: {"top":"occupied"|"free","bottom":"occupied"|"free"}`：节点是否被父连接或子件连接到该端占用（权威）。
+  - `geometry_locks: {"top":bool,"bottom":bool,"height":bool}`：仅表示轴向/端面移动锁；`height = top_occupied && bottom_occupied`；**不锁半径**。
+  - `geometry_editability: {"r_top":true,"r_bottom":true,"extend_top":bool,"extend_bottom":bool,"height":bool,"mean_diameter":true}`：`extend_top = !top_occupied`，`extend_bottom = !bottom_occupied`，`height = !(top_occupied && bottom_occupied)`；半径/平均直径始终允许（仍受 shape 范围限制）。
+  - `validation.warnings` 中接口不匹配为字符串 `interface_radius_mismatch: ...`，包含两侧 `uid`、端（top/bottom）、两侧半径、差值和建议（匹配两端或开启 `auto_resize=true`）。
+
+### 2. `craft-serve` 编辑命令（JSONL，成功一次修改 revision+1）
+- `catalog`：保持旧 `property_schema`，并为三件套每个零件输出完整 `properties[]`（每个字段含 `key/label/group/type/kind/unit/min/max/step/editable/affects_physics/submit` 等，保留 `null` 的 min/max/step）：
+  - `ctrl_uncrewed`：`r_top_m/r_bottom_m/height_m`（`editable=true, submit="set_geometry", affects_physics=true`），`color`（`editable=true, affects_physics=false, submit="set_property"`），`dry_mass_kg`（只读 `submit="read_only"`）。
+  - `tank_steel_kerolox`：`fill`（0..1，`set_property`, affects=true）、`r_top_m/r_bottom_m/height_m`（`set_geometry`, affects=true）、`color`（`set_property`, affects=false）、`capacity_kg/dry_mass_kg/propellant_density_kg_m3`（只读）。
+  - `engine_kerolox_liquid`：`max_gimbal_deg/nozzle_length_m/gimbal_rate_deg_s/min_throttle`（可编辑 `set_property`, affects=true）、`color`（`set_property`, affects=false）、`nozzle_exit_radius_m/vacuum_thrust_n/vacuum_isp_s/base_height_m/pivot_offset_m/height_m/dry_mass_kg`（只读）。
+  - `set_property` 对 `color` 做字符串校验并回读，不改变质量/几何；对 `submit="set_geometry"` 的几何键返回 `property_not_editable`（必须走 `set_geometry`，避免绕过范围/占用/auto_resize 规则）。
+- `new {"controller":"ctrl_uncrewed"}`：同 v4；返回 `primary_uid=0`、`assemblies=[{id:0,...}]`。
+- `add_part`：
+  - 带 `attach_to`：同 v4 吸附语义；可吸附到自由根/自由子树节点。
+  - 无 `attach_to`（或空）且 craft 非空：MVP craft 新增**自由零件**，必须提供 `position_local_m:[x,y,z]`；缺失返回 `invalid_request`（message 提示自由零件必须给位置）；新件 `parent/parent_node/attach_node=null`，写入 `position_local_m` 并同步 legacy `pos`，不继承父半径/节点。`as_root:true, replace_root:true` 保持清空重建并把 `primary_uid` 置为新根。
+  - 旧非 MVP legacy craft 保留旧 `root_exists` 兼容。
+- `move_part`：
+  - 请求带 `attach_to:{"uid":N,"node":"..."}`：保持吸附语义（可把自由根/自由子树吸附到另一节点；仍校验 cycle/node_occupied/节点兼容）。
+  - 请求不带 `attach_to`（或 `attach_to:null`）且带 `position_local_m`：把选中零件从父节点拆下成为其子树根（清空 `parent/parent_node/attach_node`），整棵子树相对位置不变，移到给定 craft-local 位置（`recompute_positions` 保留显式位置）。
+  - 移动 `primary_uid` 主指令舱本身返回 `cannot_move_root`；移动其子树中的零件允许。
+- `detach_part {"uid":N}`：仅断开与父节点连接，清空 `parent/parent_node/attach_node`，保留当前 `position_local_m`（位置不变）使其成为自由集合体根；成功响应带 `detached:true`。若本已无父节点：**成功无变化**（`ok:true`, `detached:false`, `message` 说明无父节点，revision 不变、不写入 undo）。
+- `remove_part {"uid":N,"cascade":false?}`：
+  - 默认 `cascade=false`：只删选中件自身；其直接子件变为自由集合体根（`parent/parent_node/attach_node=null`），保留原 `position_local_m`，各自子树连接不变；删除后清理 `stage_plan`/`stages` 中已删 uid 引用，保留子树的 stage_plan 引用不误清。
+  - `cascade=true`：删选中件及其整棵子树并清理相关 stage_plan 引用。
+  - 选中 `primary_uid` 主指令舱始终返回 `cannot_remove_root`（即使 `cascade=true`）。
+  - 旧非 MVP legacy craft 保留旧 `has_children`（未传 cascade 且删除有子件中间件）兼容。
+  - `undo`/`redo` 恢复完整删除前结构（含被删件连接）。
+- `set_geometry`（`ctrl_uncrewed`/`tank_steel_kerolox` 圆台参数化件）：
+  - 请求：`{"op":"set_geometry","uid":N,"r_top_m":?,"r_bottom_m":?,"height_m":?,"extend_end":"top"|"bottom"?,"auto_resize":false?}`；engine/旧件仍返回 `not_parametric`；越界返回 `invalid_geometry` 且不改 revision。
+  - **半径永远允许修改**（无论该端是否 occupied，先按本件 shape `[r_min_m,r_max_m]` 校验）；不再因 occupied 返回 `node_occupied`（v4.1 旧语义已废除）。
+  - 高度：两端 occupied → `node_occupied`（revision/craft 不变，message 说明两端被占用及应先拆下哪端）；仅一端 occupied → 固定该 occupied 端平面，只能移动空闲端；`extend_end` 指定的移动端若 occupied → `node_occupied`（message 提示改用另一端）；两端 free 时按 `extend_end` 固定另一端，未给 `extend_end` 时沿用旧约定固定底面（`extend_end="top"` 固定底面、`"bottom"` 固定顶面）。固定端平面在 `recompute_positions` 后保持原坐标，已连接子树随移动端重排。
+  - `auto_resize`（默认 `false`）：
+    - `true`：对本次变更的半径端，把该端**直接相邻一个零件**（父或子，一对连接）的对应接口半径（按连接节点判定 top/bottom）设为同一目标值；不递归、不沿链传播；目标值必须同时在相邻件 `[r_min_m,r_max_m]` 内，任一越界则整笔失败 `auto_resize_out_of_range`（双方几何、高度、craft、revision 全不变，原子回滚）；成功时一次提交并返回 `auto_resized_uids:[...]`（升序）。同时给 `r_top_m`+`r_bottom_m`（平均直径）时两端各自直接邻居分别同步，均只一跳。
+    - `false`：只改自身，不改邻居；connected 端半径与邻居不一致时在响应/状态 `warnings` 给 `interface_radius_mismatch` warning（不拒绝）。
+  - 同时改高度+半径时先完成全部校验再提交，失败整笔回滚。
+- `set_property`：除 v4 字段外支持 `color` 字符串校验与回读；几何键（`submit="set_geometry"`）拒绝为 `property_not_editable`；只读键 `property_not_editable`。
+- 新错误码语义：`node_occupied`（长度/端面移动被占用端锁，半径不触发）；`auto_resize_out_of_range`（自动联动邻居越界，原子失败）；`cannot_remove_root`（主指令舱）；`invalid_request`（自由添加缺 `position_local_m` 等）；其余沿用 v3/v4 错误码。
+
+### 3. 发射时多集合体（轻量自由体）
+- 初始化：主集合体沿用现有完整 `Assembly`/质量/质心/惯量/推进/飞控/轨道逻辑；每个自由集合体建立轻量独立对象：`id`、`part_uids`、`mass_kg`（湿重）、`dry_mass_kg`、各件 HP、`alive`、`position_frame_m`、`velocity_frame_m_s`、`attitude`、`min_altitude_m`、`on_ground`。初始世界位置 = 主载具参考位置 + 发射姿态旋转(`自由集合体 com_local_m - 主集合体 com_local_m`)（craft-local→ENU 同一入口换算），与编辑态相对质心一致。
+- 运动：每步仅受中心引力积分（`position_frame_m`/`velocity_frame_m_s` 在实体 frame，Earth 默认 ECI）；不产生推力、不消耗燃料、不做气动/姿态控制、不响应 `set_throttle`/姿态/分级；不并入主集合体质量/推力/气动/轨道。
+- 触地：按各零件几何相对自由 COM 求最低点（8 角点）与地面半径 `R_EARTH` 比较；首次到达地面沿径向推出不穿地、速度归零、`on_ground=true`；按 `0.5*m*v_impact² / damage_energy_per_hp_j` 分配 HP 伤害并产生 `GroundContact`/`PartDamaged`/`PartDestroyed`；余推进剂储罐被毁时产生 `Explosion`（`energy_j = propellant_kg * explosion_energy_per_kg_j`，`radius_m=(2*(E/1e6)^(1/3)).clamp(0.5,500)`）并对同自由体内近场做一次性爆炸伤害；所有零件损毁则 `alive=false`、`mass_kg=0` 并冻结不再积分。
+- **MVP 明确限制**：自由集合体无自转/翻滚/弹跳刚体动力学、无集合体间相互碰撞、无自由体控制/推力/燃料消耗/分级；只有主集合体能控制与飞控。
+- `Derived` 新增（主集合体条目也列出，便于统一遍历）；顶层 `Derived.parts[]`/`engines[]` 仍仅主集合体：
+  ```json
+  "assemblies": [
+    {"id":0,"primary":true,"alive":true,"part_uids":[0,1,2],"mass_kg":12741.6,
+     "position_frame_m":[6371003.3,0,0],"velocity_frame_m_s":[0,0,0],"attitude":[0.7071,0.7071,0,0],
+     "min_altitude_m":0.0},
+    {"id":1,"primary":false,"alive":true,"part_uids":[3],"mass_kg":11759.2,
+     "position_frame_m":[6371031.48,6.0,0],"velocity_frame_m_s":[0,-0.49,0],"attitude":[0.7071,0.7071,0,0],
+     "min_altitude_m":29.73,"on_ground":false}
+  ]
+  ```
+  - 各字段口径：`position_frame_m` 为实体 frame（Earth ECI）自由/主 COM 世界位置（m）；`velocity_frame_m_s` 为同 frame COM 惯性速度（m/s）；`attitude` 为 craft-local→ENU `[w,x,y,z]`（与 `Derived.attitude` 同口径）；`min_altitude_m` 为主/自由最低点相对地表/海平面高度（AGL，m）；`alive`/`on_ground` 仅自由体状态（主条目无 `on_ground` 键）。
+  - 自由体触地/伤害/爆炸事件 `data` 额外带：`free_assembly:true`、`assembly_id`、`part_uids`（部分事件）、`impact_speed_m_s`（GroundContact/PartDamaged/PartDestroyed）、`position_frame_m`（GroundContact）、`energy_j`/`radius_m`（Explosion）；主集合体事件保持原字段且 `assembly_id` 缺省/0 不误报。
+- `Derived.controls` 新增只读真实油门回读：`{"throttle":<e.control.throttle>,"pitch":..,"yaw":..,"roll":..}`；`set_throttle`/`SendInput throttle` 直接写 `e.control.throttle`，进入飞行页前初始值为 `0.0`，UI 发送 1.0 后回读 1.0，0.42/0.0 一致；`Derived.control` 与 `engines[].throttle`（运行时上一拍实际节流）保留。
+
+### 4. `launch_site` / 速度 / 轨迹口径
+- `CraftAnalysis` 与 `Derived` 新增 `launch_site`：
+  ```json
+  {"ground_altitude_m":0.0,"pad_top_altitude_m":0.0,"earth_radius_m":6371000.0}
+  ```
+  口径：内置 Earth 场景为球面地表 `R=6371000 m`，地面高度基准 `ground_altitude_m=0`（相对该球面）；发射台/夹具为理想贴地夹持，台面高度 `pad_top_altitude_m=0`（与地面同基准；箭体最低点被夹持在地表 `R` 处，即 `|position_frame_m|=R+lowest_offset`）；`earth_radius_m` 取中心体半径（Earth=6371000）。UI 禁止再用 Mock `PAD_TOP_Y=5.0`；首帧应以 `Derived.position_frame_m`（ECI COM）、`Derived.com_local_m`/`CraftAnalysis.parts[].position_local_m` 与 `height_m`/`nozzle_exit_local_m` 推导最低点。
+- 速度口径：`Derived.velocity_frame_m_s` 为实体 frame 轴系下主 COM 惯性速度（Earth 默认 ECI，单位 m/s）；`Derived.speed_m_s = |velocity_frame_m_s|`；`vertical_speed_m_s = dot(velocity_frame_m_s, r_hat)`（`r_hat=position_frame_m/|position_frame_m|`，向外为正）；`horizontal_speed_m_s = sqrt(max(0,speed²-vertical²))`；轨道速度可由 `sqrt(mu/|position_frame_m|)` 或 `trajectory.velocity_eci_m_s` 取得。Earth 默认 `rotation_rate` 为 0，故地表速度/惯性速度数值一致（若配置非零自转需由 UI 用核心接触体速度换算，不应位置差分伪造）。
+- `trajectory` 查询结构保持不变：`frame:"eci"`, `body:"Earth"`, `earth_radius_m`, `mu_m3_s2`, `position_eci_m`, `velocity_eci_m_s`, `altitude_m`, `speed_m_s`, `apoapsis_altitude_m`/`periapsis_altitude_m`（无有效值保持 `null`）、`eccentricity`, `semi_major_axis_m`, `period_s`, `history[]`, `predicted[]`；亚轨道抛物线/上抛轨迹有效，不要求默认载具入轨。
+
+### 5. v5 证据与限制
+- 真实证据见 `reports/core/v5/`：`README.md`、`assemblies_editor.json`、`auto_resize.json`、`free_assembly_flight.json`、`catalog_properties.json`、`cargo_test.txt`、`release_exe.json`。
+- 已知限制：自由集合体为轻量独立体（仅中心引力 + 最低点触地损伤/爆炸；无自转/翻滚弹跳、无集合体互撞、无推力/气动/耗燃料/分级/油门响应）；旧乘员/降落伞/五件套/JNO 桥接与旧 craft 语义保留兼容。

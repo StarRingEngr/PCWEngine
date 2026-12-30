@@ -178,3 +178,17 @@ cargo test --release -p pcw-core --test v3_engine
 - 旧场景回归：legacy 模型默认不变，`v2_engine::legacy_scenario_keeps_old_behaviour_and_clear_errors` 通过；
   基准 `new_benchmark.scenario.json` 因 rigid 压紧释放延迟 1 tick，30 s 高度为 1835.42 m（v2 1833.30 m），
   属物理/离散时序变化，非改常数。
+
+<!-- v4-core-report:begin -->
+
+# v4 核心地面刚体碰撞/HP/爆炸/残骸补充实测（`mvp_v4`）
+
+- 来源：`tools/pcwformats/mvp_v4_report.py` 真实 headless 运行；默认三件套、25 m 高度 -45 m/s 径向撞击、rigid_body。
+- 初始（step5）：高度 16.78 m，速度 47.32 m/s。
+- 事件计数：`{'ComponentSeparated': 1, 'Explosion': 1, 'GroundContact': 3, 'GroundImpact': 3, 'Landed': 1, 'Liftoff': 1, 'PartDamaged': 4, 'PartDestroyed': 2, 'StructuralBreakup': 1}`。
+- v4 模型参数：`damage_energy_per_hp_j=180`、`damage_min_impact_speed_m_s=1.0`（静止支撑接触不计损）、`explosion_energy_per_kg_j=2.0e7`、半径 `clamp(2*(E/1e6)^(1/3),0.5,500)` m、冲量 `6e-5*sqrt(2mE)` N·s、近场 dv 上限 30 m/s、链式上限 4。
+- 实测 Explosion：tick=29，uid=1 tank_steel_kerolox，E=221619583377.3 J，radius=121.032 m，propellant=11080.979 kg，impulse=4204.94 N·s。
+- PartDestroyed：tick=11 uid=2 engine_kerolox_liquid cause=ground_impact；tick=29 uid=1 tank_steel_kerolox cause=ground_impact
+- 1800 tick 实体 1：mass=0.000 kg，speed=0.0000 m/s，alt=1.748 m，landed=False，存活零件 uid=[]。
+- 1800 tick 实体 2：mass=522.447 kg，speed=0.0000 m/s，alt=1.448 m，landed=True，存活零件 uid=[0]。
+- 结论：全毁组件成为零质量 inert 残骸且冻结；存活控制舱残骸受爆炸冲量后受重力落回并静止，无 NaN/光速钳制/静止接触累计损伤。

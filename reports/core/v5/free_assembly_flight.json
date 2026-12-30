@@ -1,0 +1,725 @@
+{
+  "analysis": {
+    "assemblies": [
+      {
+        "com_local_m": [
+          0.0,
+          -3.159586810245705,
+          0.0
+        ],
+        "controllable": true,
+        "dry_mass_kg": 1660.637999215659,
+        "has_controller": true,
+        "id": 0,
+        "mass_kg": 12741.617168082234,
+        "part_count": 3,
+        "part_uids": [
+          0,
+          1,
+          2
+        ],
+        "primary": true
+      },
+      {
+        "com_local_m": [
+          6.000000000000001,
+          25.0,
+          0.0
+        ],
+        "controllable": false,
+        "dry_mass_kg": 678.1913140936966,
+        "has_controller": false,
+        "id": 1,
+        "mass_kg": 11759.170482960271,
+        "part_count": 1,
+        "part_uids": [
+          3
+        ],
+        "primary": false
+      },
+      {
+        "com_local_m": [
+          -3.0000000000000004,
+          31.905320905243663,
+          0.0
+        ],
+        "controllable": false,
+        "dry_mass_kg": 1138.1913140936967,
+        "has_controller": false,
+        "id": 2,
+        "mass_kg": 12219.170482960271,
+        "part_count": 2,
+        "part_uids": [
+          4,
+          5
+        ],
+        "primary": false
+      }
+    ],
+    "launch_site": {
+      "earth_radius_m": 6371000.0,
+      "ground_altitude_m": 0.0,
+      "pad_top_altitude_m": 0.0
+    },
+    "primary_uid": 0,
+    "total_mass_kg_primary": 12741.617168082234
+  },
+  "derived_end_assemblies": [
+    {
+      "alive": true,
+      "attitude": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0.0,
+        0.0
+      ],
+      "id": 0,
+      "mass_kg": 12591.878004019367,
+      "min_altitude_m": -5.984546191939444e-11,
+      "part_uids": [
+        0,
+        1,
+        2
+      ],
+      "position_frame_m": [
+        6371003.32041319,
+        0.0,
+        0.0
+      ],
+      "primary": true,
+      "velocity_frame_m_s": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "alive": false,
+      "attitude": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0.0,
+        0.0
+      ],
+      "id": 1,
+      "mass_kg": 0.0,
+      "min_altitude_m": 0.0,
+      "on_ground": true,
+      "part_uids": [
+        3
+      ],
+      "position_frame_m": [
+        6371001.7499979595,
+        5.999972001392112,
+        0.0
+      ],
+      "primary": false,
+      "velocity_frame_m_s": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "alive": false,
+      "attitude": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0.0,
+        0.0
+      ],
+      "id": 2,
+      "mass_kg": 0.0,
+      "min_altitude_m": 0.0,
+      "on_ground": true,
+      "part_uids": [
+        4,
+        5
+      ],
+      "position_frame_m": [
+        6371003.185320439,
+        -2.999983424993695,
+        0.0
+      ],
+      "primary": false,
+      "velocity_frame_m_s": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    }
+  ],
+  "derived_initial_assemblies": [
+    {
+      "alive": true,
+      "attitude": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0.0,
+        0.0
+      ],
+      "id": 0,
+      "mass_kg": 12741.617168082234,
+      "min_altitude_m": -5.984546191939444e-11,
+      "part_uids": [
+        0,
+        1,
+        2
+      ],
+      "position_frame_m": [
+        6371003.32041319,
+        0.0,
+        0.0
+      ],
+      "primary": true,
+      "velocity_frame_m_s": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "alive": true,
+      "attitude": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0.0,
+        0.0
+      ],
+      "id": 1,
+      "mass_kg": 11759.170482960271,
+      "min_altitude_m": 29.730002040974796,
+      "on_ground": false,
+      "part_uids": [
+        3
+      ],
+      "position_frame_m": [
+        6371031.48,
+        6.000000000000001,
+        0.0
+      ],
+      "primary": false,
+      "velocity_frame_m_s": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "alive": true,
+      "attitude": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0.0,
+        0.0
+      ],
+      "id": 2,
+      "mass_kg": 12219.170482960271,
+      "min_altitude_m": 35.200000466778874,
+      "on_ground": false,
+      "part_uids": [
+        4,
+        5
+      ],
+      "position_frame_m": [
+        6371038.385320906,
+        -3.0000000000000004,
+        0.0
+      ],
+      "primary": false,
+      "velocity_frame_m_s": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    }
+  ],
+  "derived_initial_controls": {
+    "pitch": 0.0,
+    "roll": 0.0,
+    "throttle": 0.0,
+    "yaw": 0.0
+  },
+  "derived_initial_launch_site": {
+    "earth_radius_m": 6371000.0,
+    "ground_altitude_m": 0.0,
+    "pad_top_altitude_m": 0.0
+  },
+  "derived_initial_speed_fields": {
+    "horizontal_speed_m_s": 0.0,
+    "speed_m_s": 0.0,
+    "velocity_frame_m_s": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "vertical_speed_m_s": 0.0
+  },
+  "derived_mid_assemblies": [
+    {
+      "alive": true,
+      "attitude": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0.0,
+        0.0
+      ],
+      "id": 0,
+      "mass_kg": 12591.878004019367,
+      "min_altitude_m": -5.984546191939444e-11,
+      "part_uids": [
+        0,
+        1,
+        2
+      ],
+      "position_frame_m": [
+        6371003.32041319,
+        0.0,
+        0.0
+      ],
+      "primary": true,
+      "velocity_frame_m_s": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "alive": false,
+      "attitude": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0.0,
+        0.0
+      ],
+      "id": 1,
+      "mass_kg": 0.0,
+      "min_altitude_m": 0.0,
+      "on_ground": true,
+      "part_uids": [
+        3
+      ],
+      "position_frame_m": [
+        6371001.7499979595,
+        5.999972001392112,
+        0.0
+      ],
+      "primary": false,
+      "velocity_frame_m_s": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "alive": false,
+      "attitude": [
+        0.7071067811865476,
+        0.7071067811865476,
+        0.0,
+        0.0
+      ],
+      "id": 2,
+      "mass_kg": 0.0,
+      "min_altitude_m": 0.0,
+      "on_ground": true,
+      "part_uids": [
+        4,
+        5
+      ],
+      "position_frame_m": [
+        6371003.185320439,
+        -2.999983424993695,
+        0.0
+      ],
+      "primary": false,
+      "velocity_frame_m_s": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    }
+  ],
+  "evidence": "v5 launch multi-assembly lightweight free bodies: real Simulation run (gravity, ground contact damage/explosion, isolation, throttle readback)",
+  "free_event_counts": {
+    "Explosion": 2,
+    "GroundContact": 2,
+    "PartDamaged": 3,
+    "PartDestroyed": 3
+  },
+  "free_events": [
+    {
+      "causal_parent": null,
+      "data": {
+        "assembly_id": 1,
+        "free_assembly": true,
+        "impact_speed_m_s": 24.059450100685083,
+        "min_altitude_m": 0.0,
+        "part_uids": [
+          3
+        ],
+        "position_frame_m": [
+          6371001.7499979595,
+          5.999972001392112,
+          0.0
+        ]
+      },
+      "entity": 1,
+      "id": 4,
+      "kind": "GroundContact",
+      "message": "free assembly 1 contacted ground at 24.06 m/s",
+      "source": "ground",
+      "tick": 49
+    },
+    {
+      "causal_parent": null,
+      "data": {
+        "assembly_id": 1,
+        "damage": 18907.99940142336,
+        "free_assembly": true,
+        "hp": 0.0,
+        "impact_speed_m_s": 24.059450100685083,
+        "max_hp": 900.0,
+        "part_uids": [
+          3
+        ],
+        "uid": 3
+      },
+      "entity": 1,
+      "id": 5,
+      "kind": "PartDamaged",
+      "message": "free assembly 1 part 3 damaged by 18908.0 HP (impact 24.06 m/s)",
+      "source": "ground",
+      "tick": 49
+    },
+    {
+      "causal_parent": null,
+      "data": {
+        "assembly_id": 1,
+        "free_assembly": true,
+        "impact_speed_m_s": 24.059450100685083,
+        "part_uids": [
+          3
+        ],
+        "uid": 3
+      },
+      "entity": 1,
+      "id": 6,
+      "kind": "PartDestroyed",
+      "message": "free assembly 1 part 3 destroyed on impact",
+      "source": "ground",
+      "tick": 49
+    },
+    {
+      "causal_parent": null,
+      "data": {
+        "assembly_id": 1,
+        "energy_j": 221619583377.3315,
+        "free_assembly": true,
+        "part_uids": [
+          3
+        ],
+        "radius_m": 121.03176697103137,
+        "uid": 3
+      },
+      "entity": 1,
+      "id": 7,
+      "kind": "Explosion",
+      "message": "free assembly 1 tank part 3 exploded (radius 121.0 m)",
+      "source": "ground",
+      "tick": 49
+    },
+    {
+      "causal_parent": null,
+      "data": {
+        "assembly_id": 2,
+        "free_assembly": true,
+        "impact_speed_m_s": 26.514456092621476,
+        "min_altitude_m": 0.0,
+        "part_uids": [
+          4,
+          5
+        ],
+        "position_frame_m": [
+          6371003.185320439,
+          -2.999983424993695,
+          0.0
+        ]
+      },
+      "entity": 1,
+      "id": 8,
+      "kind": "GroundContact",
+      "message": "free assembly 2 contacted ground at 26.51 m/s",
+      "source": "ground",
+      "tick": 54
+    },
+    {
+      "causal_parent": null,
+      "data": {
+        "assembly_id": 2,
+        "damage": 13422.307847809223,
+        "free_assembly": true,
+        "hp": 0.0,
+        "impact_speed_m_s": 26.514456092621476,
+        "max_hp": 900.0,
+        "part_uids": [
+          4,
+          5
+        ],
+        "uid": 4
+      },
+      "entity": 1,
+      "id": 9,
+      "kind": "PartDamaged",
+      "message": "free assembly 2 part 4 damaged by 13422.3 HP (impact 26.51 m/s)",
+      "source": "ground",
+      "tick": 54
+    },
+    {
+      "causal_parent": null,
+      "data": {
+        "assembly_id": 2,
+        "free_assembly": true,
+        "impact_speed_m_s": 26.514456092621476,
+        "part_uids": [
+          4,
+          5
+        ],
+        "uid": 4
+      },
+      "entity": 1,
+      "id": 10,
+      "kind": "PartDestroyed",
+      "message": "free assembly 2 part 4 destroyed on impact",
+      "source": "ground",
+      "tick": 54
+    },
+    {
+      "causal_parent": null,
+      "data": {
+        "assembly_id": 2,
+        "energy_j": 221619583377.3315,
+        "free_assembly": true,
+        "part_uids": [
+          4,
+          5
+        ],
+        "radius_m": 121.03176697103137,
+        "uid": 4
+      },
+      "entity": 1,
+      "id": 11,
+      "kind": "Explosion",
+      "message": "free assembly 2 tank part 4 exploded (radius 121.0 m)",
+      "source": "ground",
+      "tick": 54
+    },
+    {
+      "causal_parent": null,
+      "data": {
+        "assembly_id": 2,
+        "damage": 307804976.9129604,
+        "free_assembly": true,
+        "hp": 0.0,
+        "part_uids": [
+          4,
+          5
+        ],
+        "uid": 5
+      },
+      "entity": 1,
+      "id": 12,
+      "kind": "PartDamaged",
+      "message": "free assembly 2 part 5 hit by blast 307804976.9 HP",
+      "source": "ground",
+      "tick": 54
+    },
+    {
+      "causal_parent": null,
+      "data": {
+        "assembly_id": 2,
+        "free_assembly": true,
+        "part_uids": [
+          4,
+          5
+        ],
+        "uid": 5
+      },
+      "entity": 1,
+      "id": 13,
+      "kind": "PartDestroyed",
+      "message": "free assembly 2 part 5 destroyed by blast",
+      "source": "ground",
+      "tick": 54
+    }
+  ],
+  "free_frozen_after_10_more_ticks": [
+    {
+      "alive": false,
+      "id": 1,
+      "position_delta_after_10_ticks_m": 0.0
+    },
+    {
+      "alive": false,
+      "id": 2,
+      "position_delta_after_10_ticks_m": 0.0
+    }
+  ],
+  "free_initial_masses_kg": [
+    {
+      "id": 1,
+      "mass_kg": 11759.170482960271,
+      "part_uids": [
+        3
+      ],
+      "position_offset_norm_m": 28.791705912267044
+    },
+    {
+      "id": 2,
+      "mass_kg": 12219.170482960271,
+      "part_uids": [
+        4,
+        5
+      ],
+      "position_offset_norm_m": 35.1930071620409
+    }
+  ],
+  "initial_offsets": {
+    "actual_free1_eci_m": [
+      6371031.48,
+      6.000000000000001,
+      0.0
+    ],
+    "actual_free2_eci_m": [
+      6371038.385320906,
+      -3.0000000000000004,
+      0.0
+    ],
+    "craft_local_free1_com_m": [
+      6.000000000000001,
+      25.0,
+      0.0
+    ],
+    "craft_local_free2_com_m": [
+      -3.0000000000000004,
+      31.905320905243663,
+      0.0
+    ],
+    "craft_local_primary_com_m": [
+      0.0,
+      -3.159586810245706,
+      -0.0
+    ],
+    "edit_com_distance_free1_m": 28.791705912011604,
+    "edit_com_distance_free2_m": 35.19300716187501,
+    "error_free1_norm_m": 0.0,
+    "error_free2_norm_m": 0.0,
+    "expected_free1_eci_m": [
+      6371031.48,
+      6.000000000000001,
+      0.0
+    ],
+    "expected_free2_eci_m": [
+      6371038.385320906,
+      -3.0000000000000004,
+      0.0
+    ],
+    "primary_com_eci_m": [
+      6371003.32041319,
+      0.0,
+      0.0
+    ],
+    "world_com_distance_free1_m": 28.791705912267044,
+    "world_com_distance_free2_m": 35.1930071620409
+  },
+  "known_limitations": [
+    "free assemblies are lightweight independent bodies: gravity translation + minimum-point ground contact only",
+    "no free-body rotation, no tumbling/bounce rigid-body dynamics, no assembly-vs-assembly collision",
+    "free assemblies never produce thrust, consume propellant, respond to throttle/attitude/stage commands, or receive flight control",
+    "when every part of a free assembly is destroyed it is marked alive=false and frozen (position no longer integrated)"
+  ],
+  "landed_events": [],
+  "main_telemetry_at_end": {
+    "controls": {
+      "pitch": 0.0,
+      "roll": 0.0,
+      "throttle": 1.0,
+      "yaw": 0.0
+    },
+    "engine_uids": [
+      2
+    ],
+    "landed": false,
+    "mass_kg": 12591.878004019367,
+    "part_uids": [
+      0,
+      1,
+      2
+    ]
+  },
+  "max_main_thrust_n": 91319.37949577546,
+  "observed_checks": {
+    "free_contacts": [
+      true,
+      true
+    ],
+    "free_damaged": [
+      true,
+      true
+    ],
+    "free_destroyed": [
+      true,
+      true
+    ],
+    "free_exploded": [
+      true,
+      true
+    ]
+  },
+  "setup": {
+    "free_assembly_1": {
+      "description": "single free tank at craft-local [6,25,0]",
+      "part_uids": [
+        3
+      ]
+    },
+    "free_assembly_2": {
+      "description": "free tank+engine subtree at craft-local [-3,32,0]",
+      "part_uids": [
+        4,
+        5
+      ]
+    },
+    "primary_assembly": {
+      "description": "ctrl_uncrewed + tank_steel_kerolox + engine_kerolox_liquid",
+      "part_uids": [
+        0,
+        1,
+        2
+      ]
+    }
+  },
+  "simulated_ticks": 50,
+  "throttle_readback": [
+    {
+      "commanded": 0.42,
+      "derived_controls_throttle": 0.42,
+      "state_control_throttle": 0.42
+    },
+    {
+      "commanded": 1.0,
+      "derived_controls_throttle": 1.0,
+      "state_control_throttle": 1.0
+    },
+    {
+      "commanded": 0.0,
+      "derived_controls_throttle": 0.0,
+      "state_control_throttle": 0.0
+    },
+    {
+      "commanded": 1.0,
+      "derived_controls_throttle": 1.0,
+      "state_control_throttle": 1.0
+    }
+  ]
+}

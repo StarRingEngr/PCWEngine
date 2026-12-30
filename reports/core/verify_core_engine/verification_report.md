@@ -3,7 +3,7 @@
 - 报告版本：`PCWVerificationReport/1`
 - 核心版本：`pcw-core 0.1.0`
 - 平台：`windows/x86_64`
-- 生成时间：2026-12-29 06:00:59 UTC（unix 1798524059）
+- 生成时间：2026-12-29 15:08:58 UTC（unix 1798556938）
 - 汇总：**8/8 项通过**，AI 自测全部通过；阈值均为**草案**，最终通过标准**待人工签核**
 
 > 说明：本报告由 AI 执行系统按 `10_Verification.md` 自动运行生成。所有阈值来自草案数值，未经过人工签核（见 10 / 12 文档）。
@@ -19,7 +19,7 @@
 | B5 5 | 相对论速度上限 v < c | `max_observed_speed / c` | 1.000000 | ratio | < 1.000000 | PASS（AI 自测通过） |
 | B6 6 | 固定步长（加速下步长序列不变、不丢步） | `step_sequence_mismatch_count` | 0.000000 | count | == 0.000000 | PASS（AI 自测通过） |
 | B7 7 | 回放确定性（哈希一致） | `replay_mismatch_count` | 0.000000 | count | == 0.000000 | PASS（AI 自测通过） |
-| B8 8 | 4GB 内存预算 | `peak_working_set` | 270.687500 | MiB | <= 4096.000000 | PASS（AI 自测通过） |
+| B8 8 | 4GB 内存预算 | `peak_working_set` | 352.296875 | MiB | <= 4096.000000 | PASS（AI 自测通过） |
 
 ## 逐项明细
 
@@ -28,7 +28,7 @@
 - 指标：`position_error / orbital_radius` = 7.454445e-8 ratio
 - 判定：7.454445e-8 < 0.010000 → **PASS（AI 自测通过）**
 - 阈值状态：draft — pending human sign-off (10_Verification)
-- 耗时：4.4 ms
+- 耗时：8.9 ms
 - 细节：
 
 ```json
@@ -57,7 +57,7 @@
 - 指标：`landing_range_deviation / reference_range` = 2.271415e-5 ratio
 - 判定：2.271415e-5 < 0.050000 → **PASS（AI 自测通过）**
 - 阈值状态：draft — pending human sign-off (10_Verification)
-- 耗时：26.9 ms
+- 耗时：41.5 ms
 - 细节：
 
 ```json
@@ -90,7 +90,7 @@
 - 指标：`max(energy_rel_err, mass_rel_err, rocket_eq_dv_rel_err)` = 1.112574e-4 ratio
 - 判定：1.112574e-4 < 0.001000 → **PASS（AI 自测通过）**
 - 阈值状态：draft — pending human sign-off (10_Verification)
-- 耗时：7.1 ms
+- 耗时：9.1 ms
 - 细节：
 
 ```json
@@ -138,7 +138,7 @@
 - 指标：`max_observed_speed / c` = 1.000000 ratio
 - 判定：1.000000 < 1.000000 → **PASS（AI 自测通过）**
 - 阈值状态：draft — pending human sign-off (10_Verification)
-- 耗时：1.1 ms
+- 耗时：1.5 ms
 - 细节：
 
 ```json
@@ -159,7 +159,7 @@
 - 指标：`step_sequence_mismatch_count` = 0.000000 count
 - 判定：0.000000 == 0.000000 → **PASS（AI 自测通过）**
 - 阈值状态：draft — pending human sign-off (10_Verification)
-- 耗时：7.6 ms
+- 耗时：8.3 ms
 - 细节：
 
 ```json
@@ -171,7 +171,7 @@
   },
   "a_dropped_ticks": 0,
   "a_executed_ticks": 2000,
-  "a_state_hash": "db4ea12d6e979dac",
+  "a_state_hash": "0abaaa3b2abfe86b",
   "a_step_digest": "2b7376f09fd7f80e",
   "a_time_scale": 1.0,
   "b_budget_overruns": 2000,
@@ -184,7 +184,7 @@
   "b_effective_time_scale": 0.001,
   "b_executed_ticks": 2000,
   "b_requested_time_scale": 1000.0,
-  "b_state_hash": "db4ea12d6e979dac",
+  "b_state_hash": "0abaaa3b2abfe86b",
   "b_step_digest": "2b7376f09fd7f80e",
   "mismatches": [],
   "ticks": 2000
@@ -196,7 +196,7 @@
 - 指标：`replay_mismatch_count` = 0.000000 count
 - 判定：0.000000 == 0.000000 → **PASS（AI 自测通过）**
 - 阈值状态：draft — pending human sign-off (10_Verification)
-- 耗时：156.5 ms
+- 耗时：185.2 ms
 - 细节：
 
 ```json
@@ -205,18 +205,18 @@
   "failures": [],
   "recorded_commands": 4,
   "recording_final_events_hash": "02413daed76f63a3",
-  "recording_final_hash": "96af77e00181ca22",
+  "recording_final_hash": "2c2e834f3df9f1f5",
   "replay1": {
     "checkpoints_compared": 5001,
     "commands_applied": 4,
     "final_events_hash": "02413daed76f63a3",
-    "final_state_hash": "96af77e00181ca22",
+    "final_state_hash": "2c2e834f3df9f1f5",
     "mismatches": [],
     "ok": true
   },
   "replay2": {
     "final_events_hash": "02413daed76f63a3",
-    "final_state_hash": "96af77e00181ca22",
+    "final_state_hash": "2c2e834f3df9f1f5",
     "ok": true
   },
   "total_ticks": 5000
@@ -225,10 +225,10 @@
 
 ### B8 4GB 内存预算（8）
 
-- 指标：`peak_working_set` = 270.687500 MiB
-- 判定：270.687500 <= 4096.000000 → **PASS（AI 自测通过）**
+- 指标：`peak_working_set` = 352.296875 MiB
+- 判定：352.296875 <= 4096.000000 → **PASS（AI 自测通过）**
 - 阈值状态：draft — pending human sign-off (10_Verification)
-- 耗时：3159.9 ms
+- 耗时：4684.4 ms
 - 细节：
 
 ```json
@@ -239,10 +239,10 @@
   "history_max_frames": 24,
   "history_retained_frames": 24,
   "peak_working_set_measurement": "GetProcessMemoryInfo.PeakWorkingSetSize",
-  "peak_working_set_mib": 270.6875,
+  "peak_working_set_mib": 352.296875,
   "recording_checkpoints": 11,
   "ticks": 1000,
-  "wall_seconds": 3.1599405
+  "wall_seconds": 4.6843665
 }
 ```
 

@@ -196,3 +196,32 @@ def test_validate_rejects_missing_or_malformed_package(fixture_craft_path: Path)
     assert any("scenario.entities must be a non-empty array" in e for e in validate_package(no_entity))
     pkg["craft"]["contact_radius_m"] = -1.0
     assert any("contact_radius_m" in e for e in validate_package(pkg))
+
+def test_v4_mvp_fixture_schema_and_offline_summary() -> None:
+    repo = Path(__file__).resolve().parents[3]
+    pkg = load_package(repo / "fixtures" / "crafts" / "mvp_v4.pcwcraft.json")
+    assert validate_package(pkg) == []
+    craft = pkg["craft"]
+    assert craft["coordinate_system"] == "craft_local"
+    assert craft["source"]["kind"] == "native"
+    assert [p["def"] for p in craft["parts"]] == [
+        "ctrl_uncrewed", "tank_steel_kerolox", "engine_kerolox_liquid",
+    ]
+    assert [p["kind"] for p in craft["parts"]] == ["controller", "tank", "engine"]
+    assert all(p["mvp_visible"] is True for p in craft["parts"])
+    assert all("position_local_m" in p for p in craft["parts"])
+    assert craft["parts"][1]["position_local_m"] == pytest.approx([0.0, -3.2, 0.0])
+    assert craft["parts"][2]["position_local_m"] == pytest.approx([0.0, -5.715, 0.0])
+    assert all(c["kind"] == "stack" for c in craft["connections"])
+    s = summarize_package(pkg)
+    assert s["dry_mass_kg"] == pytest.approx(1660.637999215659, abs=1e-6)
+    assert s["propellant_capacity_kg"] == pytest.approx(11080.979168866575, abs=1e-6)
+    assert s["wet_mass_kg"] == pytest.approx(12741.617168082234, abs=1e-6)
+    assert s["engine_count"] == 1
+    assert s["total_thrust_vac_n"] == pytest.approx(187574.138874278, abs=1e-3)
+    assert s["isp_vac_s"] == pytest.approx(309.497329142559, abs=1e-3)
+    assert s["delta_v_vac_m_s"] == pytest.approx(6184.602586499453, abs=1e-2)
+    # Mutating a v4 geometry field invalidates validation when malformed.
+    bad = copy.deepcopy(pkg)
+    bad["craft"]["parts"][1]["position_local_m"] = [0.0, "x", 0.0]
+    assert any("position_local_m" in e for e in validate_package(bad))

@@ -33,6 +33,7 @@ Item {
     property real panelH: 240
     property bool collapsed: false
     property bool panelVisible: true
+    property bool forceHidden: false
     property int zOrder: 1
     property string snapEdge: ""
     property real expandedH: 240
@@ -41,7 +42,7 @@ Item {
     y: panelY
     width: panelW
     height: collapsed ? Theme.titleH : panelH
-    visible: panelVisible
+    visible: panelVisible && !forceHidden
     z: zOrder
     clip: true
 

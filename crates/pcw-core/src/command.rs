@@ -319,6 +319,17 @@ pub enum Query {
     CraftAnalysis { entity: EntityId },
     /// Read-only staged activation plan state for a vessel.
     StagePlan { entity: EntityId },
+    /// v4 ECI trajectory history + two-body prediction for planet/orbit views.
+    Trajectory {
+        #[serde(default)]
+        entity: Option<EntityId>,
+        #[serde(default = "default_trajectory_history")]
+        history_seconds: f64,
+    },
+}
+
+fn default_trajectory_history() -> f64 {
+    600.0
 }
 
 impl Query {
@@ -339,6 +350,7 @@ impl Query {
             Query::PartCatalog => "part_catalog",
             Query::CraftAnalysis { .. } => "craft_analysis",
             Query::StagePlan { .. } => "stage_plan",
+            Query::Trajectory { .. } => "trajectory",
         }
     }
 }

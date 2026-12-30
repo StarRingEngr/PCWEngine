@@ -1,0 +1,139 @@
+{
+  "label": "real core pcw-headless + real desktop window",
+  "screenshots": [
+    {
+      "name": "real_core_first_frame",
+      "path": "screenshots\\real_core_first_frame.png",
+      "ok": true,
+      "width": 1650,
+      "height": 1000
+    }
+  ],
+  "service_ready": true,
+  "service_status": "真实核心飞行（v4 core）",
+  "service_detail": "EngineDriver · pcw-headless.exe · D:\\PCWEngine\\fixtures\\crafts\\mvp_v4.pcwcraft.json",
+  "first_frame_seen": true,
+  "tick": null,
+  "frame_name": "Earth",
+  "position_frame_m": [
+    6371003.32041319,
+    0.0,
+    0.0
+  ],
+  "com_local_m": [
+    0.0,
+    -3.159586810245706,
+    -0.0
+  ],
+  "altitude_m": 3.3204131899401546,
+  "attitude_core_enu": [
+    0.7071067811865476,
+    0.7071067811865476,
+    0.0,
+    0.0
+  ],
+  "attitude_render_quat": [
+    1.0,
+    0.0,
+    0.0,
+    0.0
+  ],
+  "rocket_scene_quat": [
+    1.0,
+    0.0,
+    0.0,
+    0.0
+  ],
+  "rocket_up_world": [
+    0.0,
+    1.0,
+    0.0
+  ],
+  "projection": {
+    "com_screen": [
+      659.9999999999999,
+      399.99999999999994
+    ],
+    "top_screen": [
+      659.9999999999999,
+      301.67646215654264
+    ],
+    "axis_screen_dx_px": 0.0,
+    "axis_screen_length_px": 98.3235,
+    "tilt_from_screen_up_deg": 0.0,
+    "upright_tolerance_deg": 2.0,
+    "upright": true,
+    "anchor_screen": [
+      659.9999999999999,
+      399.99999999999994
+    ],
+    "anchor_center_error_px": 0.0
+  },
+  "camera": {
+    "yaw": 32.0,
+    "pitch": 10.5,
+    "dist": 21.2056,
+    "mode": "locked",
+    "locked_target": [
+      0.0,
+      0.0,
+      0.0
+    ]
+  },
+  "screenshot": {
+    "name": "real_core_first_frame",
+    "path": "screenshots\\real_core_first_frame.png",
+    "ok": true,
+    "width": 1650,
+    "height": 1000
+  },
+  "window": {
+    "visible_windows": 1,
+    "windows": [
+      {
+        "type": "QQuickView",
+        "title": "PCWEngine · v4",
+        "width": 1320,
+        "height": 800
+      }
+    ],
+    "visible_top_level_widgets": 0,
+    "widgets": [],
+    "label": "sample",
+    "page": "flight"
+  },
+  "qt_messages": {
+    "warning_count": 0,
+    "error_count": 0,
+    "python_exception_count": 0,
+    "qml_typeerror_count": 0,
+    "qml_referenceerror_count": 0,
+    "swapped_times_error_count": 0,
+    "warnings": [],
+    "errors": [],
+    "other": [],
+    "python_exceptions": []
+  },
+  "engine_geometry": {
+    "base_height_m": 0.75,
+    "bell_mass_kg": 180.0,
+    "divergence_efficiency": 0.9378706943713924,
+    "fixed_mass_kg": 280.0,
+    "height_m": 1.53,
+    "nozzle_exit_radius_m": 0.55,
+    "nozzle_exit_static_local_m": [
+      0.0,
+      -0.765,
+      0.0
+    ],
+    "nozzle_length_m": 0.78,
+    "nozzle_throat_radius_m": 0.12,
+    "pivot_local_m": [
+      0.0,
+      0.015000000000000013,
+      0.0
+    ],
+    "pivot_offset_m": 0.75
+  },
+  "ok": true
+}

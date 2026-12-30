@@ -48,6 +48,7 @@ pub fn point_entity(name: &str, frame: &str, pos: Vec3, vel: Vec3, mass: f64) ->
         inertia_diag: None,
         resources: BTreeMap::new(),
         parts: None,
+        primary_uid: None,
         engine: None,
         throttle: 0.0,
         tags: BTreeMap::new(),
@@ -344,6 +345,7 @@ pub fn rocket_assembly_scenario() -> Scenario {
         inertia_diag: None,
         resources: BTreeMap::new(),
         parts: Some(rocket_assembly_placements()),
+        primary_uid: None,
         engine: None,
         throttle: 0.0,
         tags: BTreeMap::new(),
@@ -471,6 +473,7 @@ pub fn memory_budget_scenario(n_entities: usize) -> Scenario {
                 m
             },
             parts: Some(placements.clone()),
+            primary_uid: None,
             engine: None,
             throttle: 0.0,
             tags: BTreeMap::new(),

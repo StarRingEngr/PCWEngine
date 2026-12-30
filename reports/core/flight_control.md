@@ -201,3 +201,13 @@ cargo test -p pcw-core --test v2_engine -- --test-threads=1
 v3 新增 `crates/pcw-core/tests/v3_engine.rs`（12 项全过，release/debug），覆盖 7 类地面场景、gimbal 几何/力矩、craft-serve 全操作/错误码/50 件性能与 legacy 确定性；
 协议层 `v2_shared_contract_protocol_and_recording_replay` 另覆盖 `Query::Capabilities`、目录 schema、
 `CraftAnalysis`、`StagePlan`、`Derived` 新字段、新命令/事件与录制回放哈希一致性。
+
+<!-- v4-core-report:begin -->
+
+# v4 核心飞控/气动补充实测（`mvp_v4`）
+
+- 画面/数据来源：`tools/pcwformats/mvp_v4_report.py` 真实 headless 运行，详细数据见 `reports/core/mvp_v4.json`；默认三件套 fill=0.55（TWR≈1.20，避免用不物理的默认满载 TWR 0.73 硬起飞）。
+- 30 s：高度 1246.77 m（增益 1243.42 m），速度 94.93 m/s（垂向 92.45 m/s）；质量 7755.18 → 5905.91 kg；COM y -3.133602 → -3.112811 m（随推进剂消耗实时更新）。
+- 姿态跟踪：最大误差 2.6553°，8° 倾斜后最大 1.0558°；最大 gimbal pitch 0.0000° / yaw 0.3692°，饱和=False。
+- 力矩：最大 |RCS torque| = [4.2570746736631425e-12, 45.11048516335293, 3.795561255304067e-12] N·m（反作用轮上限 600/600/300 N·m 限制）；最大 |TVC torque| = [1.0285304506741585e-11, 1538.853614046175, 0.0] N·m；pivot 到瞬时质心力臂 3.1278 m；满 8° 摆管理论真空 81652.37 N·m / 海平面 39735.61 N·m。
+- Stage 0 事件：`{'causal_parent': None, 'data': {'actions': [{'label': '点火 主发动机', 'parts': [2], 'type': 'ignite_engines'}], 'name': '第一级', 'skipped_actions': 0, 'stage': 0}, 'entity': 1, 'id': 1, 'kind': 'StageActivated', 'message': "stage 0 '第一级' activated", 'source': 'stage', 'tick': 5}`；点火：`{'causal_parent': None, 'data': {'ambient_pressure_pa': 101285.11681695185, 'chamber_pressure_pa': 1896361.676485673, 'engine': 'Kerolox-L', 'exit_pressure_pa': 9024.838442193433, 'kind': 'chemical', 'mdot_kg_s': 39.065671660251425, 'thrust_n': 22315.00436668306, 'uid': 2}, 'entity': 1, 'id': 3, 'kind': 'EngineIgnition', 'message': 'Kerolox-L ignition', 'source': 'propulsion', 'tick': 7}`；重复激活新增事件数 0；最终 `control_authority`=True。

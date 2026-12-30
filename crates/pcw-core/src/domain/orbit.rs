@@ -95,7 +95,16 @@ impl DomainModel for OrbitModel {
 
         for id in ids {
             let (frame, p0, v0) = match world.state.get(id) {
-                Some(e) => (e.frame, e.frame_pos(), e.body.vel),
+                Some(e) => {
+                    // Fully destroyed inert wreck markers have zero live mass and are
+                    // intentionally frozen (no gravity integration).
+                    if e.body.mass <= 1e-6
+                        || e.tags.get("inert_debris").map(|s| s == "true").unwrap_or(false)
+                    {
+                        continue;
+                    }
+                    (e.frame, e.frame_pos(), e.body.vel)
+                }
                 None => continue,
             };
             let frames = &world.frames;

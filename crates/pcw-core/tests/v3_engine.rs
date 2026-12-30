@@ -271,15 +271,15 @@ fn v3_ground_high_speed_impact_crashes_breaks_and_settles() {
     let d = derived(&mut sim, 1);
     assert_eq!(d["crashed"], json!(true));
     assert_eq!(d["landed"], json!(true));
-    assert_eq!(d["control_authority"], json!(false));
-    // crashed propulsion is disabled even if the pilot tries to ignite/throttle afterwards
+    // v4: crash flags are informational; a live controller keeps authority and the pilot command is not zeroed.
+    assert_eq!(d["control_authority"], json!(true));
     sim.execute("test", Command::SendInput { entity: 1, throttle: Some(1.0), pitch: None, yaw: None, roll: None })
         .unwrap();
     sim.execute("test", Command::ActivateNextStage { entity: 1 }).unwrap();
     step(&mut sim, 5);
     let d_after = derived(&mut sim, 1);
-    close(d_after["thrust_n"].as_f64().unwrap(), 0.0, 1e-9);
-    assert_eq!(d_after["control_authority"], json!(false));
+    assert_eq!(d_after["control_authority"], json!(true));
+    close(sim.world.state.get(1).unwrap().control.throttle, 1.0, 1e-9);
     // all live entities (including debris) are finite and settled, not vanished/NaN
     for cs_ev in &cs {
         let ids = cs_ev["data"]["separated_ids"].as_array().cloned().unwrap_or_default();
@@ -393,8 +393,9 @@ fn v3_gimbal_geometry_and_torque_match_theory() {
     let w_after = sim.world.state.get(1).unwrap().body.ang_vel;
     let d = derived(&mut sim, 1);
     let eng = d["engines"][0].clone();
-    let pivot = vec3(&eng["gimbal_pivot_local_m"]);
-    let nozzle = vec3(&eng["nozzle_exit_local_m"]);
+    // Legacy fixture engines expose both v4 local fields and legacy body aliases; verify the v3 theory on aliases.
+    let pivot = vec3(&eng["gimbal_pivot_legacy_m"]);
+    let nozzle = vec3(&eng["nozzle_exit_legacy_m"]);
     let thrust_dir = vec3(&eng["thrust_dir_body"]);
     let exhaust_dir = vec3(&eng["exhaust_dir_body"]);
     let p = pitch_deg.to_radians();
@@ -430,8 +431,8 @@ fn v3_gimbal_geometry_and_torque_match_theory() {
     close(e_off["thrust_n"].as_f64().unwrap(), 0.0, 1e-9);
     close((vec3(&e_off["thrust_dir_body"]) - Vec3::new(0.0, 0.0, -1.0)).norm(), 0.0, 1e-9);
     close((vec3(&e_off["exhaust_dir_body"]) - Vec3::new(0.0, 0.0, 1.0)).norm(), 0.0, 1e-9);
-    let piv_off = vec3(&e_off["gimbal_pivot_local_m"]);
-    let noz_off = vec3(&e_off["nozzle_exit_local_m"]);
+    let piv_off = vec3(&e_off["gimbal_pivot_legacy_m"]);
+    let noz_off = vec3(&e_off["nozzle_exit_legacy_m"]);
     close(noz_off.z - piv_off.z, 1.45, 1e-9);
     assert!(w_off.norm() < 1e-9, "no thrust => no gimbal torque: {:?}", w_off.to_array());
 }
@@ -532,7 +533,11 @@ fn v3_craft_serve_add_move_remove_and_errors() {
     assert_eq!(eng["parent"], json!(1));
     assert_eq!(eng["parent_node"], json!("top"));
     assert_eq!(eng["attach_node"], json!("bottom"));
-    close(eng["pos"][2].as_f64().unwrap(), -5.3795380265, 1e-6);
+    let chute = r_move["craft"]["parts"].as_array().unwrap().iter().find(|p| p["uid"] == 1).unwrap();
+    // v4 craft-local +Y is up: moving the engine onto the chute top places it above the chute center.
+    assert!(eng["position_local_m"][1].as_f64().unwrap()
+        > chute["position_local_m"][1].as_f64().unwrap() + chute["height_m"].as_f64().unwrap() * 0.5);
+    assert!(eng["pos"].as_array().unwrap().iter().all(|x| x.as_f64().unwrap().is_finite()));
     let conns = r_move["craft"]["connections"].as_array().unwrap();
     assert!(conns.iter().any(|c| c["child_uid"] == 3 && c["parent_uid"] == 1 && c["parent_node"] == "top" && c["child_node"] == "bottom"));
 

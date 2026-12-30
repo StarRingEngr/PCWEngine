@@ -1,0 +1,101 @@
+{
+  "mock_adapter_v5": {
+    "label": "mock_adapter_v5, real window",
+    "launch_site": {
+      "ground_altitude_m": 0.0,
+      "pad_top_altitude_m": 0.0,
+      "earth_radius_m": 6371000.0
+    },
+    "pad_top_y_render": -3.054,
+    "ground_y_render": -3.304,
+    "lowest_part_render_y": -3.054,
+    "lowest_to_pad_m": -0.0,
+    "pad_to_ground_m": 0.25,
+    "telemetry_altitude_m": 3.054,
+    "hardcoded_pad_5_used": false,
+    "derivation": "launch_site.pad_top_altitude_m/ground_altitude_m + parts[].position_local_m/height_m - com_local_m"
+  },
+  "real_core_v5": {
+    "label": "real_core_v5, real window + pcw-headless serve",
+    "launch_site": {
+      "earth_radius_m": 6371000.0,
+      "ground_altitude_m": 0.0,
+      "pad_top_altitude_m": 0.0
+    },
+    "earth_radius_m": 6371000.0,
+    "com_altitude_m": 3.32041,
+    "com_local_m": [
+      0.0,
+      -3.159586810245706,
+      -0.0
+    ],
+    "position_frame_m": [
+      6371003.32041319,
+      0.0,
+      0.0
+    ],
+    "parts_lowest": [
+      {
+        "uid": 0,
+        "def": "ctrl_uncrewed",
+        "lowest_local_y": -1.45,
+        "height_m": 2.9,
+        "position_local_m": [
+          0.0,
+          -0.0,
+          -0.0
+        ],
+        "engine_geometry_keys": []
+      },
+      {
+        "uid": 1,
+        "def": "tank_steel_kerolox",
+        "lowest_local_y": -4.95,
+        "height_m": 3.5,
+        "position_local_m": [
+          0.0,
+          -3.2,
+          -0.0
+        ],
+        "engine_geometry_keys": []
+      },
+      {
+        "uid": 2,
+        "def": "engine_kerolox_liquid",
+        "lowest_local_y": -6.48,
+        "height_m": 1.53,
+        "position_local_m": [
+          0.0,
+          -5.715,
+          -0.0
+        ],
+        "engine_geometry_keys": [
+          "base_height_m",
+          "bell_mass_kg",
+          "divergence_efficiency",
+          "fixed_mass_kg",
+          "height_m",
+          "nozzle_exit_radius_m",
+          "nozzle_exit_static_local_m",
+          "nozzle_length_m",
+          "nozzle_throat_radius_m",
+          "pivot_local_m",
+          "pivot_offset_m"
+        ]
+      }
+    ],
+    "lowest_part_relative_to_com_m": -3.32041,
+    "lowest_point_altitude_m": 0.0,
+    "pad_top_altitude_m": 0.0,
+    "ground_altitude_m": 0.0,
+    "clearance_above_pad_m": 0.0,
+    "clearance_above_ground_m": 0.0,
+    "above_pad": true,
+    "not_below_ground": true,
+    "render_pad_top_y": -3.3204,
+    "render_ground_y": -3.5704,
+    "telemetry_altitude_m": 3.3204131899401546,
+    "hardcoded_pad_5_used": false,
+    "method": "lowest altitude = |position_frame_m| - R_earth + (min part local lowest - com_local_m[1]); parts lowest = min(position_local_m.y - height/2, nozzle_exit_local_m.y)"
+  }
+}

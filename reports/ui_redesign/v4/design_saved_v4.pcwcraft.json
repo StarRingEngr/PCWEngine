@@ -1,0 +1,103 @@
+{
+  "format": "pcw.craft/1",
+  "craft": {
+    "name": "MVP 演示载具",
+    "label": "MVP 演示载具",
+    "source": "native",
+    "root_uid": 0,
+    "parts": [
+      {
+        "uid": 0,
+        "def": "ctrl_uncrewed",
+        "kind": "controller",
+        "position_local_m": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "r_bottom_m": 1.0,
+        "r_top_m": 1.0,
+        "height_m": 2.9,
+        "color": "#9BA7B4",
+        "properties": {}
+      },
+      {
+        "uid": 1,
+        "def": "tank_steel_kerolox",
+        "kind": "tank",
+        "position_local_m": [
+          0.0,
+          -3.2,
+          0.0
+        ],
+        "r_bottom_m": 1.0,
+        "r_top_m": 1.0,
+        "height_m": 3.5,
+        "color": "#7D8A96",
+        "properties": {
+          "fill": 1.0,
+          "color": "#7D8A96"
+        }
+      },
+      {
+        "uid": 2,
+        "def": "engine_kerolox_liquid",
+        "kind": "engine",
+        "position_local_m": [
+          0.0,
+          -5.55,
+          0.0
+        ],
+        "r_bottom_m": 0.34,
+        "r_top_m": 0.46,
+        "height_m": 1.2,
+        "color": "#8B6B4A",
+        "properties": {
+          "max_gimbal_deg": 8.0,
+          "nozzle_length_m": 0.78,
+          "gimbal_rate_deg_s": 25.0,
+          "color": "#8B6B4A"
+        }
+      }
+    ],
+    "connections": [
+      {
+        "parent_uid": 0,
+        "parent_node": "bottom",
+        "child_uid": 1,
+        "child_node": "top",
+        "kind": "axial"
+      },
+      {
+        "parent_uid": 1,
+        "parent_node": "bottom",
+        "child_uid": 2,
+        "child_node": "top",
+        "kind": "axial"
+      }
+    ],
+    "stages": [],
+    "stage_plan": [
+      {
+        "name": "第一级",
+        "actions": [
+          {
+            "type": "ignite_engines",
+            "label": "点火发动机",
+            "parts": []
+          }
+        ]
+      }
+    ],
+    "warnings": []
+  },
+  "scenario": {
+    "name": "mvp-earth-pad",
+    "dt_core": 0.05,
+    "entities": [
+      {
+        "name": "craft"
+      }
+    ]
+  }
+}

@@ -3,6 +3,7 @@
 
 use crate::domain::propulsion::{EngineKind, EngineSpec};
 use crate::math::{Mat3, Vec3};
+use crate::v4;
 use crate::state::ResourceState;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -18,12 +19,14 @@ pub struct PartResourceDef {
 fn one() -> f64 {
     1.0
 }
+fn default_axial() -> String { "axial".to_string() }
 fn default_break_force() -> f64 {
     5.0e5
 }
 fn default_stiffness() -> f64 {
     1.0e8
 }
+fn default_max_hp() -> f64 { 600.0 }
 
 /// Per-placement override for one resource kind. All fields are optional; omitted fields
 /// fall back to the catalog definition.
@@ -99,8 +102,11 @@ pub struct ParachuteSpec {
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub struct AttachmentNodeDef {
     pub id: String,
-    /// Node position in part-local axes (origin = part geometric center, +Z tail/down, -Z nose/up).
+    /// Legacy part-local node position (+Z tail/down, -Z nose/up). Catalog JSON emits
+    /// `local_position_m` in v4 craft-local (+Y up) and keeps this field as a legacy alias.
     pub position_m: Vec3,
+    #[serde(default = "default_axial")]
+    pub kind: String,
     /// Outward unit normal in part-local axes.
     pub normal: Vec3,
     /// Nominal interface radius (m) for compatible stack/mount placement and UI markers.
@@ -126,6 +132,12 @@ pub struct PropertySchemaField {
     pub max: Option<f64>,
     pub step: Option<f64>,
     pub options: Vec<String>,
+    /// v5 schema metadata: whether editing this field changes simulated physics.
+    #[serde(default)]
+    pub affects_physics: bool,
+    /// v5 schema metadata: which editor operation submits this field (set_geometry / set_property / read_only).
+    #[serde(default)]
+    pub submit: String,
 }
 
 impl PropertySchemaField {
@@ -150,6 +162,8 @@ impl PropertySchemaField {
             max: None,
             step: None,
             options: Vec::new(),
+            affects_physics: false,
+            submit: "read_only".to_string(),
         }
     }
     fn min(mut self, v: f64) -> Self { self.min = Some(v); self }
@@ -161,6 +175,23 @@ impl PropertySchemaField {
         self
     }
     fn editable(mut self) -> Self { self.editable = true; self }
+    fn affects(mut self, affects: bool) -> Self { self.affects_physics = affects; self }
+    fn submit(mut self, s: &str) -> Self { self.submit = s.to_string(); self }
+}
+
+
+/// Parametric frustum shape exposed by v4 MVP controller/tank catalog objects.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct PartShapeSpec {
+    pub r_bottom_m: f64,
+    pub r_top_m: f64,
+    pub height_m: f64,
+    pub r_min_m: f64,
+    pub r_max_m: f64,
+    pub height_min_m: f64,
+    pub height_max_m: f64,
+    #[serde(default)]
+    pub editable: bool,
 }
 
 /// Definition (archetype) of a part.
@@ -169,6 +200,25 @@ pub struct PartDef {
     pub id: String,
     pub name: String,
     pub category: String,
+    /// v4 catalog kind: controller / tank / engine / structure / crew ...
+    #[serde(default)]
+    pub kind: String,
+    /// v4 MVP visibility flag (old parts remain available but hidden from the MVP palette).
+    #[serde(default)]
+    pub mvp_visible: bool,
+    /// v4 parametric frustum shape defaults/ranges (controller/tank); None for legacy parts.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shape: Option<PartShapeSpec>,
+    /// v4 engine geometry generation parameters (catalog top-level convenience mirrors).
+    #[serde(default)]
+    pub base_height_m: f64,
+    #[serde(default)]
+    pub pivot_offset_m: f64,
+    #[serde(default)]
+    pub nozzle_length_m: f64,
+    /// Nominal max HP for v4 damage model (legacy parts get a sensible default).
+    #[serde(default = "default_max_hp")]
+    pub max_hp: f64,
     /// Structural dry mass (kg), excluding resources.
     pub dry_mass: f64,
     /// Bounding box (m) used for a solid-box inertia approximation in part-local axes.
@@ -209,6 +259,13 @@ impl Default for PartDef {
             id: String::new(),
             name: String::new(),
             category: "structure".to_string(),
+            kind: "structure".to_string(),
+            mvp_visible: false,
+            shape: None,
+            base_height_m: 0.0,
+            pivot_offset_m: 0.0,
+            nozzle_length_m: 0.0,
+            max_hp: default_max_hp(),
             dry_mass: 1.0,
             size: Vec3::splat(1.0),
             resources: BTreeMap::new(),
@@ -278,6 +335,7 @@ impl PartDef {
             nodes.push(AttachmentNodeDef {
                 id: "mount".to_string(),
                 position_m: Vec3::ZERO,
+                kind: "interior".to_string(),
                 normal: Vec3::new(0.0, 0.0, 1.0),
                 radius_m: radius,
                 interface_type: "interior".to_string(),
@@ -288,6 +346,7 @@ impl PartDef {
         nodes.push(AttachmentNodeDef {
             id: "top".to_string(),
             position_m: Vec3::new(0.0, 0.0, -self.size.z * 0.5),
+            kind: "axial".to_string(),
             normal: Vec3::new(0.0, 0.0, -1.0),
             radius_m: radius,
             interface_type: "stack".to_string(),
@@ -296,6 +355,7 @@ impl PartDef {
         nodes.push(AttachmentNodeDef {
             id: "bottom".to_string(),
             position_m: Vec3::new(0.0, 0.0, self.size.z * 0.5),
+            kind: "axial".to_string(),
             normal: Vec3::new(0.0, 0.0, 1.0),
             radius_m: radius,
             interface_type: "stack".to_string(),
@@ -305,6 +365,7 @@ impl PartDef {
             nodes.push(AttachmentNodeDef {
                 id: "interior".to_string(),
                 position_m: Vec3::ZERO,
+                kind: "interior".to_string(),
                 normal: Vec3::new(0.0, 0.0, -1.0),
                 radius_m: (radius * 0.6).max(0.05),
                 interface_type: "interior".to_string(),
@@ -344,8 +405,92 @@ impl PartDef {
         }
     }
 
+    /// v4 MVP parameter schema (controller / tank / engine).
+    pub fn mvp_property_schema(&self) -> Option<Vec<PropertySchemaField>> {
+        let num = |key: &str, label: &str, group: &str, unit: &str, value: f64| {
+            PropertySchemaField::new(key, label, group, unit, "number", serde_json::json!(value))
+        };
+        let mut f = Vec::new();
+        let color_field = |value: &str| {
+            PropertySchemaField::new("color", "颜色", "外观", "", "string", serde_json::json!(value))
+                .editable()
+                .affects(false)
+                .submit("set_property")
+        };
+        let geom_r = |key: &str, label: &str, value: f64| {
+            let (rmin, rmax) = self.shape.as_ref().map(|s| (s.r_min_m, s.r_max_m)).unwrap_or((0.15, 5.0));
+            num(key, label, "结构", "m", value)
+                .min(rmin)
+                .max(rmax)
+                .step(0.05)
+                .editable()
+                .affects(true)
+                .submit("set_geometry")
+        };
+        let geom_h = |value: f64, default_h: f64| {
+            let (hmin, hmax) = self.shape.as_ref().map(|s| (s.height_min_m, s.height_max_m)).unwrap_or((0.4, 20.0));
+            num("height_m", "高度", "结构", "m", if value > 0.0 { value } else { default_h })
+                .min(hmin)
+                .max(hmax)
+                .step(0.1)
+                .editable()
+                .affects(true)
+                .submit("set_geometry")
+        };
+        match self.id.as_str() {
+            "ctrl_uncrewed" => {
+                f.push(color_field("#8a9099"));
+                let s = self.shape.as_ref();
+                f.push(num("dry_mass_kg", "干质量", "基础", "kg", self.dry_mass).affects(true));
+                f.push(geom_r("r_bottom_m", "底半径", s.map(|x| x.r_bottom_m).unwrap_or(1.0)));
+                f.push(geom_r("r_top_m", "顶半径", s.map(|x| x.r_top_m).unwrap_or(1.0)));
+                f.push(geom_h(s.map(|x| x.height_m).unwrap_or(2.9), 2.9));
+            }
+            "tank_steel_kerolox" => {
+                f.push(num("fill", "加注比例", "推进", "", 1.0)
+                    .min(0.0).max(1.0).step(0.05).editable().affects(true).submit("set_property"));
+                let full = self.resources.get("kerolox").map(|r| r.capacity).unwrap_or(0.0);
+                f.push(num("capacity_kg", "推进剂容量", "推进", "kg", full).affects(true));
+                f.push(num("dry_mass_kg", "干质量", "基础", "kg", self.dry_mass).affects(true));
+                let s = self.shape.as_ref();
+                f.push(geom_r("r_bottom_m", "底半径", s.map(|x| x.r_bottom_m).unwrap_or(1.0)));
+                f.push(geom_r("r_top_m", "顶半径", s.map(|x| x.r_top_m).unwrap_or(1.0)));
+                f.push(geom_h(s.map(|x| x.height_m).unwrap_or(3.5), 3.5));
+                f.push(color_field("#c7d0da"));
+                f.push(num("propellant_density_kg_m3", "推进剂密度", "推进", "kg/m³", v4::TANK_PROPELLANT_DENSITY).affects(true));
+            }
+            "engine_kerolox_liquid" => {
+                f.push(num("max_gimbal_deg", "摆管最大角度", "推进", "°", self.engine.as_ref().map(|e| e.gimbal_max_deg).unwrap_or(8.0))
+                    .min(0.0).max(15.0).step(0.5).editable().affects(true).submit("set_property"));
+                f.push(num("nozzle_length_m", "喷管长度", "推进", "m", self.nozzle_length_m.max(0.78))
+                    .min(0.30).max(2.00).step(0.01).editable().affects(true).submit("set_property"));
+                f.push(num("gimbal_rate_deg_s", "摆管角速度", "推进", "°/s", self.engine.as_ref().map(|e| e.gimbal_max_rate_deg_s).unwrap_or(18.0))
+                    .min(0.0).max(60.0).step(1.0).editable().affects(true).submit("set_property"));
+                f.push(num("min_throttle", "最小节流", "推进", "", self.engine.as_ref().map(|e| e.min_throttle).unwrap_or(0.05))
+                    .min(0.0).max(0.8).step(0.01).editable().affects(true).submit("set_property"));
+                f.push(color_field("#b06a3a"));
+                f.push(num("nozzle_exit_radius_m", "喷口出口半径", "推进", "m", self.nozzle_exit_radius_m.unwrap_or(0.55))
+                    .min(0.05).max(2.0).step(0.01).affects(true));
+                f.push(num("vacuum_thrust_n", "真空推力", "推进", "N", self.engine.as_ref().map(|e| e.thrust_vac).unwrap_or(200000.0)).affects(true));
+                f.push(num("vacuum_isp_s", "真空比冲", "推进", "s", self.engine.as_ref().map(|e| e.isp_vac).unwrap_or(330.0)).affects(true));
+                f.push(num("base_height_m", "固定基座高度", "结构", "m", self.base_height_m).affects(true));
+                f.push(num("pivot_offset_m", "枢轴偏移", "结构", "m", self.pivot_offset_m).affects(true));
+                f.push(num("height_m", "总高度(生成)", "结构", "m", self.size.z).affects(true));
+                f.push(num("dry_mass_kg", "干质量", "基础", "kg", self.dry_mass).affects(true));
+            }
+            _ => return None,
+        }
+        for field in f.iter_mut() {
+            if !field.editable {
+                field.submit = "read_only".to_string();
+            }
+        }
+        Some(f)
+    }
+
     /// Build the read-only property schema for the five native benchmark parts.
     pub fn build_property_schema(&self) -> Option<Vec<PropertySchemaField>> {
+        if let Some(s) = self.mvp_property_schema() { return Some(s); }
         let native = [
             "capsule_mk2",
             "crew_member",
@@ -614,6 +759,14 @@ impl PartDef {
                 serde_json::json!(r != "false"),
             ));
         }
+        for f in &mut fields {
+            if f.editable && f.submit == "read_only" {
+                f.submit = "set_property".to_string();
+            }
+            if !f.editable {
+                f.submit = "read_only".to_string();
+            }
+        }
         Some(fields)
     }
 
@@ -632,7 +785,16 @@ impl PartDef {
 }
 
 /// Solid-box principal inertia for a bounding box `size` (m) and mass (kg).
-pub fn box_inertia(mass: f64, size: Vec3) -> Mat3 {
+pub fn cylinder_inertia(mass: f64, radius: f64, height: f64) -> Mat3 {
+    let m = mass.max(0.0);
+    let r2 = radius.max(0.0).powi(2);
+    let h2 = height.max(0.0).powi(2);
+    let i_ax = 0.5 * m * r2;
+    let i_tr = m * (3.0 * r2 + h2) / 12.0;
+    Mat3::from_diag(Vec3::new(i_tr, i_tr, i_ax))
+}
+
+fn box_inertia(mass: f64, size: Vec3) -> Mat3 {
     let ix = mass / 12.0 * (size.y * size.y + size.z * size.z);
     let iy = mass / 12.0 * (size.x * size.x + size.z * size.z);
     let iz = mass / 12.0 * (size.x * size.x + size.y * size.y);
@@ -661,6 +823,29 @@ pub struct PartPlacement {
     /// Optional per-instance overrides (procedural mass/size/resources/engine specialization).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub overrides: Option<PartOverrides>,
+    /// v4 craft-local geometric center relative to the root controller center (+Y up).
+    /// When present, physics converts it once into the internal legacy frame; `pos` remains
+    /// the legacy internal coordinate (kept for old scenarios/fixtures).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub position_local_m: Option<Vec3>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kind: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub r_bottom_m: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub r_top_m: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub height_m: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_gimbal_deg: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nozzle_length_m: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gimbal_rate_deg_s: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub min_throttle: Option<f64>,
 }
 
 impl PartPlacement {
@@ -674,6 +859,16 @@ impl PartPlacement {
             parent_node: None,
             attach_node: None,
             overrides: None,
+            position_local_m: None,
+            kind: None,
+            r_bottom_m: None,
+            r_top_m: None,
+            height_m: None,
+            color: None,
+            max_gimbal_deg: None,
+            nozzle_length_m: None,
+            gimbal_rate_deg_s: None,
+            min_throttle: None,
         }
     }
 
@@ -821,6 +1016,31 @@ pub struct AssemblyPart {
     pub parachute: Option<ParachuteSpec>,
     pub resources: BTreeMap<String, ResourceState>,
     pub engine: Option<EngineSpec>,
+    /// v4 catalog kind, MVP visibility and parametric frustum dimensions.
+    #[serde(default)]
+    pub kind: String,
+    #[serde(default)]
+    pub mvp_visible: bool,
+    #[serde(default)]
+    pub r_bottom_m: f64,
+    #[serde(default)]
+    pub r_top_m: f64,
+    #[serde(default)]
+    pub height_m: f64,
+    #[serde(default)]
+    pub color: String,
+    #[serde(default)]
+    pub max_hp: f64,
+    #[serde(default)]
+    pub hp: f64,
+    #[serde(default)]
+    pub destroyed: bool,
+    /// v4 engine geometry (base/nozzle pivot/exit in part-local v4 coordinates).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub engine_geometry: Option<v4::EngineGeometryInfo>,
+    /// Legacy body-frame offset from part center to gimbal pivot (used for thrust torque).
+    #[serde(default)]
+    pub engine_pivot_offset: Vec3,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -850,6 +1070,12 @@ pub struct Assembly {
     pub com_local: Vec3,
     pub inertia: Mat3,
     pub total_resources: BTreeMap<String, ResourceState>,
+    /// Craft-editor (craft-local) position of the root controller at build time, in legacy
+    /// internal coordinates. Zero for ordinary crafts; non-zero after a root geometry edit that
+    /// moved the root to keep an occupied end plane fixed. Used only to express analysis/derived
+    /// coordinates back in the same craft-local frame as `craft.parts[].position_local_m`.
+    #[serde(default)]
+    pub craft_origin_legacy: Vec3,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -1047,6 +1273,7 @@ impl PartCatalog {
                     nozzle_area_ratio: 8.0,
                     chamber_pressure_pa: 4_320_826.0,
                     nozzle_exit_radius_m: 0.17,
+                    nozzle_length_m: 0.0,
                     design_altitude_m: 2800.0,
                     gamma: 1.2,
                     min_throttle: 0.4,
@@ -1371,13 +1598,95 @@ impl PartCatalog {
                 ..PartDef::default()
             },
         );
-        // Populate the read-only property schema for the five native v2 parts.
+        // ---- v4 MVP parametric templates ------------------------------------------------
+        let tank_default = v4::tank_props(1.0, 1.0, 3.5);
+        let ctrl_default = v4::ctrl_dry_mass(1.0, 1.0, 2.9);
+        let eng_eta = v4::engine_divergence_eta(0.78, 0.55, (0.55 / 0.12_f64).powi(2));
+        let eng_bell = v4::engine_nozzle_mass(0.78, 0.55);
+        add(&mut c, PartDef {
+            id: "ctrl_uncrewed".into(),
+            name: "无人控制舱".into(),
+            category: "command".into(),
+            kind: "controller".into(),
+            mvp_visible: true,
+            shape: Some(PartShapeSpec { r_bottom_m: 1.0, r_top_m: 1.0, height_m: 2.9, r_min_m: 0.15, r_max_m: 5.0, height_min_m: 0.30, height_max_m: 20.0, editable: true }),
+            max_hp: 600.0,
+            dry_mass: ctrl_default,
+            size: Vec3::new(2.0, 2.0, 2.9),
+            resources: BTreeMap::new(),
+            engine: None,
+            break_force: 6.0e5,
+            stiffness: 1.0e8,
+            aero: Some(AeroSpec { reference_area_m2: std::f64::consts::PI, drag_coefficient: 0.75, normal_force_slope_per_rad: 1.2 }),
+            metadata: BTreeMap::from([("role".into(), "controller".into()), ("source".into(), "builtin".into()), ("mvp".into(), "true".into())]),
+            ..PartDef::default()
+        });
+        add(&mut c, PartDef {
+            id: "tank_steel_kerolox".into(),
+            name: "钢制煤油/液氧储罐".into(),
+            category: "fuel".into(),
+            kind: "tank".into(),
+            mvp_visible: true,
+            shape: Some(PartShapeSpec { r_bottom_m: 1.0, r_top_m: 1.0, height_m: 3.5, r_min_m: 0.20, r_max_m: 5.0, height_min_m: 0.40, height_max_m: 20.0, editable: true }),
+            max_hp: 900.0,
+            dry_mass: tank_default.dry_mass_kg,
+            size: Vec3::new(2.0, 2.0, 3.5),
+            resources: BTreeMap::from([("kerolox".to_string(), PartResourceDef { capacity: tank_default.capacity_kg, density: 1.0, fill: 1.0 })]),
+            engine: None,
+            break_force: 5.0e5,
+            stiffness: 1.0e8,
+            aero: Some(AeroSpec { reference_area_m2: std::f64::consts::PI, drag_coefficient: 0.55, normal_force_slope_per_rad: 2.2 }),
+            metadata: BTreeMap::from([("role".into(), "tank".into()), ("source".into(), "builtin".into()), ("mvp".into(), "true".into())]),
+            ..PartDef::default()
+        });
+        add(&mut c, PartDef {
+            id: "engine_kerolox_liquid".into(),
+            name: "煤油/液氧液体发动机".into(),
+            category: "engine".into(),
+            kind: "engine".into(),
+            mvp_visible: true,
+            shape: Some(PartShapeSpec { r_bottom_m: 0.55, r_top_m: 0.65, height_m: 1.53, r_min_m: 0.20, r_max_m: 2.0, height_min_m: 0.30, height_max_m: 3.0, editable: false }),
+            base_height_m: 0.75,
+            pivot_offset_m: 0.75,
+            nozzle_length_m: 0.78,
+            nozzle_exit_radius_m: Some(0.55),
+            max_hp: 700.0,
+            dry_mass: v4::ENGINE_FIXED_BASE_MASS_KG + eng_bell,
+            size: Vec3::new(1.3, 1.3, 1.53),
+            resources: BTreeMap::new(),
+            engine: Some(EngineSpec {
+                kind: EngineKind::Chemical,
+                name: "Kerolox-L".into(),
+                thrust_vac: 200_000.0,
+                isp_vac: 330.0,
+                propellant: "kerolox".into(),
+                power_draw_w: 0.0,
+                power_resource: "power".into(),
+                thrust_dir_body: v4::v4_to_legacy(Vec3::new(0.0, 1.0, 0.0)),
+                propellant_kind: "kerolox".into(),
+                nozzle_area_ratio: (0.55 / 0.12_f64).powi(2),
+                chamber_pressure_pa: 3.0e6,
+                nozzle_exit_radius_m: 0.55,
+                nozzle_length_m: 0.78,
+                design_altitude_m: 3000.0,
+                gamma: 1.2,
+                min_throttle: 0.05,
+                throttle_response_time_s: 0.10,
+                gimbal_max_deg: 8.0,
+                gimbal_max_rate_deg_s: 18.0,
+                gimbal_response_time_s: 0.08,
+                metadata: BTreeMap::from([("precision".into(), "v4-mvp-effective".into()), ("source".into(), "builtin".into()), ("divergence_efficiency".into(), format!("{:.6}", eng_eta))]),
+            }),
+            break_force: 7.0e5,
+            stiffness: 1.5e8,
+            aero: Some(AeroSpec { reference_area_m2: std::f64::consts::PI * 0.55 * 0.55, drag_coefficient: 0.75, normal_force_slope_per_rad: 2.6 }),
+            metadata: BTreeMap::from([("role".into(), "engine".into()), ("source".into(), "builtin".into()), ("mvp".into(), "true".into())]),
+            ..PartDef::default()
+        });
+        // Populate the read-only property schema for the five native v2 parts plus v4 MVP parts.
         let native_ids = [
-            "capsule_mk2",
-            "crew_member",
-            "parachute_canister",
-            "fuel_tank_medium",
-            "engine_chem_m2",
+            "capsule_mk2", "crew_member", "parachute_canister", "fuel_tank_medium", "engine_chem_m2",
+            "ctrl_uncrewed", "tank_steel_kerolox", "engine_kerolox_liquid",
         ];
         for id in native_ids {
             let schema = c.parts.get(id).and_then(|d| d.build_property_schema());
@@ -1385,7 +1694,77 @@ impl PartCatalog {
                 def.property_schema = Some(schema);
             }
         }
+        // All non-MVP definitions keep mvp_visible=false and get a stable catalog kind.
+        for d in c.parts.values_mut() {
+            if d.kind.is_empty() {
+                d.kind = match d.role() {
+                    "command" | "controller" => "controller",
+                    "fuel" | "tank" => "tank",
+                    "engine" => "engine",
+                    "crew" => "crew",
+                    "parachute" => "parachute",
+                    _ => "structure",
+                }.to_string();
+            }
+        }
         c
+    }
+
+    /// v4 catalog JSON for `part_catalog` query and `craft-serve catalog`.
+    /// Attachment nodes are emitted in craft-local (+Y up) as `local_position_m` while the
+    /// legacy `position_m` alias remains for old readers.
+    pub fn catalog_json(&self) -> serde_json::Value {
+        let mut parts = Vec::new();
+        for def in self.parts.values() {
+            let mut v = serde_json::to_value(def).unwrap_or_else(|_| serde_json::json!({}));
+            if let Some(obj) = v.as_object_mut() {
+                obj.insert("kind".into(), serde_json::json!(def.kind));
+                obj.insert("mvp_visible".into(), serde_json::json!(def.mvp_visible));
+            }
+            let nodes: Vec<serde_json::Value> = def
+                .attachment_nodes
+                .iter()
+                .map(|n| {
+                    let local = v4::legacy_to_v4(n.position_m);
+                    let normal = v4::legacy_to_v4(n.normal);
+                    serde_json::json!({
+                        "id": n.id,
+                        "kind": n.kind,
+                        "local_position_m": local.to_array(),
+                        "normal": normal.to_array(),
+                        "radius_m": n.radius_m,
+                        "interface_type": n.interface_type,
+                        "accepts": n.accepts,
+                        "position_m": n.position_m.to_array(),
+                    })
+                })
+                .collect();
+            if let Some(obj) = v.as_object_mut() {
+                obj.insert("attachment_nodes".into(), serde_json::json!(nodes));
+            }
+            // v5: expose the complete machine-readable `properties` array (with `type`,
+            // `affects_physics`, `submit`) while keeping legacy `property_schema` intact.
+            if let Some(schema) = def.property_schema.clone().or_else(|| def.build_property_schema()) {
+                let props: Vec<serde_json::Value> = schema
+                    .iter()
+                    .map(|f| {
+                        let mut pv = serde_json::to_value(f).unwrap_or_else(|_| serde_json::json!({}));
+                        if let Some(po) = pv.as_object_mut() {
+                            po.insert("type".into(), serde_json::json!(f.kind));
+                            po.entry("min".to_string()).or_insert(serde_json::Value::Null);
+                            po.entry("max".to_string()).or_insert(serde_json::Value::Null);
+                            po.entry("step".to_string()).or_insert(serde_json::Value::Null);
+                        }
+                        pv
+                    })
+                    .collect();
+                if let Some(obj) = v.as_object_mut() {
+                    obj.insert("properties".into(), serde_json::json!(props));
+                }
+            }
+            parts.push(v);
+        }
+        serde_json::json!({"catalog": "builtin", "parts": parts})
     }
 
     pub fn register(&mut self, def: PartDef) -> Result<(), String> {
@@ -1408,6 +1787,160 @@ impl PartCatalog {
     }
 }
 
+/// Resolved v4 geometry and mass facts for one placement.
+struct ResolvedV4 {
+    kind: String,
+    mvp_visible: bool,
+    dry_mass: f64,
+    size: Vec3,
+    resources: BTreeMap<String, PartResourceDef>,
+    engine: Option<EngineSpec>,
+    r_bottom_m: f64,
+    r_top_m: f64,
+    height_m: f64,
+    color: String,
+    max_hp: f64,
+    engine_geometry: Option<v4::EngineGeometryInfo>,
+    engine_pivot_offset: Vec3,
+}
+
+fn resolve_v4_part(
+    def: &PartDef,
+    pl: &PartPlacement,
+    base_dry: f64,
+    base_size: Vec3,
+    base_resources: BTreeMap<String, PartResourceDef>,
+    base_engine: Option<EngineSpec>,
+) -> Result<ResolvedV4, String> {
+    if !def.mvp_visible {
+        let r = base_size.x.min(base_size.y) * 0.5;
+        let _ = r;
+        return Ok(ResolvedV4 {
+            kind: if def.kind.is_empty() { def.role().to_string() } else { def.kind.clone() },
+            mvp_visible: false,
+            dry_mass: base_dry,
+            size: base_size,
+            resources: base_resources,
+            engine: base_engine,
+            r_bottom_m: base_size.x.min(base_size.y) * 0.5,
+            r_top_m: base_size.x.min(base_size.y) * 0.5,
+            height_m: base_size.z,
+            color: pl.color.clone().unwrap_or_else(|| "#9aa4b0".to_string()),
+            max_hp: if def.max_hp > 0.0 { def.max_hp } else { 600.0 },
+            engine_geometry: None,
+            engine_pivot_offset: Vec3::ZERO,
+        });
+    }
+    let shape = def.shape.clone().ok_or_else(|| format!("v4 part '{}' missing shape", def.id))?;
+    if def.kind == "engine" || def.role() == "engine" {
+        let spec_base = base_engine.clone().or_else(|| def.engine.clone())
+            .ok_or_else(|| format!("engine part '{}' has no engine spec", def.id))?;
+        let l = pl.nozzle_length_m.unwrap_or(spec_base.nozzle_length_m.max(def.nozzle_length_m));
+        if !l.is_finite() || l < 0.30 || l > 2.00 {
+            return Err(format!("nozzle_length_m {l} out of range 0.30..2.00"));
+        }
+        let max_g = pl.max_gimbal_deg.unwrap_or(spec_base.gimbal_max_deg);
+        if !max_g.is_finite() || !(0.0..=15.0).contains(&max_g) {
+            return Err(format!("max_gimbal_deg {max_g} out of range 0..15"));
+        }
+        let rate = pl.gimbal_rate_deg_s.unwrap_or(spec_base.gimbal_max_rate_deg_s);
+        if !rate.is_finite() || !(0.0..=60.0).contains(&rate) {
+            return Err(format!("gimbal_rate_deg_s {rate} out of range 0..60"));
+        }
+        let min_t = pl.min_throttle.unwrap_or(spec_base.min_throttle);
+        if !min_t.is_finite() || !(0.0..=0.8).contains(&min_t) {
+            return Err(format!("min_throttle {min_t} out of range 0..0.8"));
+        }
+        let base_h = def.base_height_m.max(0.05);
+        let pivot_off = def.pivot_offset_m.clamp(0.01, base_h);
+        let height = base_h + l;
+        let exit_r = spec_base.nozzle_exit_radius_m;
+        let area_ratio = spec_base.nozzle_area_ratio;
+        let throat_r = if area_ratio > 1.0 { exit_r / area_ratio.sqrt() } else { 0.0 };
+        let eta = v4::engine_divergence_eta(l, exit_r, area_ratio);
+        let fixed_mass = v4::ENGINE_FIXED_BASE_MASS_KG;
+        let bell_mass = v4::engine_nozzle_mass(l, exit_r);
+        let dry = fixed_mass + bell_mass;
+        let mut spec = spec_base;
+        spec.nozzle_length_m = l;
+        spec.gimbal_max_deg = max_g;
+        spec.gimbal_max_rate_deg_s = rate;
+        spec.min_throttle = min_t;
+        // Apply divergence efficiency once per placement (raw catalog spec stays raw).
+        spec.thrust_vac *= eta;
+        spec.isp_vac *= eta;
+        let pivot_y = height * 0.5 - pivot_off;
+        let exit_y = pivot_y - l;
+        let geom = v4::EngineGeometryInfo {
+            base_height_m: base_h,
+            pivot_offset_m: pivot_off,
+            nozzle_length_m: l,
+            nozzle_exit_radius_m: exit_r,
+            nozzle_throat_radius_m: throat_r,
+            height_m: height,
+            pivot_local_m: [0.0, pivot_y, 0.0],
+            nozzle_exit_static_local_m: [0.0, exit_y, 0.0],
+            fixed_mass_kg: fixed_mass,
+            bell_mass_kg: bell_mass,
+            divergence_efficiency: eta,
+        };
+        let width = (exit_r * 2.3).max(0.2);
+        return Ok(ResolvedV4 {
+            kind: "engine".into(),
+            mvp_visible: true,
+            dry_mass: dry,
+            size: Vec3::new(width, width, height),
+            resources: BTreeMap::new(),
+            engine: Some(spec),
+            r_bottom_m: exit_r,
+            r_top_m: (exit_r * 1.18).max(0.10),
+            height_m: height,
+            color: pl.color.clone().unwrap_or_else(|| "#b06a3a".to_string()),
+            max_hp: def.max_hp,
+            engine_geometry: Some(geom),
+            engine_pivot_offset: v4::v4_to_legacy(Vec3::new(0.0, pivot_y, 0.0)),
+        });
+    }
+    let r_b = pl.r_bottom_m.unwrap_or(shape.r_bottom_m);
+    let r_t = pl.r_top_m.unwrap_or(shape.r_top_m);
+    let h = pl.height_m.unwrap_or(shape.height_m);
+    if !r_b.is_finite() || !r_t.is_finite() || !h.is_finite() {
+        return Err("geometry values must be finite".to_string());
+    }
+    if r_b < shape.r_min_m || r_b > shape.r_max_m || r_t < shape.r_min_m || r_t > shape.r_max_m {
+        return Err(format!("radius out of range {}..{}", shape.r_min_m, shape.r_max_m));
+    }
+    if h < shape.height_min_m || h > shape.height_max_m {
+        return Err(format!("height out of range {}..{}", shape.height_min_m, shape.height_max_m));
+    }
+    let rmax = r_b.max(r_t);
+    let width = 2.0 * rmax;
+    let is_tank = def.kind == "tank" || def.role() == "tank";
+    let (dry_mass, resources) = if is_tank {
+        let p = v4::tank_props(r_b, r_t, h);
+        let mut res = BTreeMap::new();
+        res.insert("kerolox".to_string(), PartResourceDef { capacity: p.capacity_kg, density: 1.0, fill: 1.0 });
+        (p.dry_mass_kg, res)
+    } else {
+        (v4::ctrl_dry_mass(r_b, r_t, h), BTreeMap::new())
+    };
+    Ok(ResolvedV4 {
+        kind: if is_tank { "tank".into() } else { "controller".into() },
+        mvp_visible: true,
+        dry_mass,
+        size: Vec3::new(width, width, h),
+        resources,
+        engine: None,
+        r_bottom_m: r_b,
+        r_top_m: r_t,
+        height_m: h,
+        color: pl.color.clone().unwrap_or_else(|| if is_tank { "#c7d0da" } else { "#8a9099" }.to_string()),
+        max_hp: def.max_hp,
+        engine_geometry: None,
+        engine_pivot_offset: Vec3::ZERO,
+    })
+}
+
 /// Aggregate a placement list into an Assembly (mass, COM, inertia tensor, joints, resources).
 pub fn build_assembly(
     placements: &[PartPlacement],
@@ -1420,6 +1953,13 @@ pub fn build_assembly(
         return Err("assembly exceeds 100000 part limit".to_string());
     }
     // Validate graph first.
+    let mut craft_origin_legacy = Vec3::ZERO;
+    for pl in placements.iter() {
+        if pl.parent.is_none() {
+            craft_origin_legacy = pl.position_local_m.map(v4::v4_to_legacy).unwrap_or(pl.pos);
+            break;
+        }
+    }
     let mut uids: Vec<u32> = Vec::with_capacity(placements.len());
     let mut seen_uids: BTreeSet<u32> = BTreeSet::new();
     for (i, p) in placements.iter().enumerate() {
@@ -1455,14 +1995,30 @@ pub fn build_assembly(
         resources: BTreeMap<String, ResourceState>,
         own_inertia: Mat3,
         engine: Option<EngineSpec>,
+        kind: String,
+        mvp_visible: bool,
+        r_bottom_m: f64,
+        r_top_m: f64,
+        height_m: f64,
+        color: String,
+        max_hp: f64,
+        engine_geometry: Option<v4::EngineGeometryInfo>,
+        engine_pivot_offset: Vec3,
     }
     let mut raw: Vec<RawPart> = Vec::with_capacity(placements.len());
     let mut total_mass = 0.0;
     let mut weighted = Vec3::ZERO;
     for (i, pl) in placements.iter().enumerate() {
         let def = catalog.get(&pl.def)?;
-        let (dry_mass, size, res_defs, engine) =
+        let (base_dry, base_size, base_res, base_engine) =
             effective_part(def, pl.overrides.as_ref()).map_err(|e| format!("placement {i}: {e}"))?;
+        let rv = resolve_v4_part(def, pl, base_dry, base_size, base_res, base_engine)
+            .map_err(|e| format!("placement {i}: {e}"))?;
+        let dry_mass = rv.dry_mass;
+        let size = rv.size;
+        let res_defs = rv.resources;
+        let engine = rv.engine;
+        let pos = pl.position_local_m.map(v4::v4_to_legacy).unwrap_or(pl.pos);
         let mut resources = BTreeMap::new();
         let mut res_mass = 0.0;
         for (kind, rd) in &res_defs {
@@ -1480,17 +2036,38 @@ pub fn build_assembly(
         }
         let mass = dry_mass + res_mass;
         total_mass += mass;
-        weighted += pl.pos * mass;
+        weighted += pos * mass;
+        let aero = if rv.mvp_visible {
+            let rmax = rv.r_bottom_m.max(rv.r_top_m);
+            let (cd, cn) = if rv.kind == "tank" { (0.55, 2.2) } else if rv.kind == "engine" { (0.75, 2.6) } else { (0.75, 1.2) };
+            AeroSpec { reference_area_m2: std::f64::consts::PI * rmax * rmax, drag_coefficient: cd, normal_force_slope_per_rad: cn }
+        } else {
+            def.effective_aero()
+        };
+        let own_inertia = if rv.mvp_visible {
+            cylinder_inertia(mass, rv.r_bottom_m.max(rv.r_top_m).max(0.05), rv.height_m.max(0.05))
+        } else {
+            box_inertia(mass, size)
+        };
         raw.push(RawPart {
             dry_mass,
             mass,
-            pos: pl.pos,
+            pos,
             size,
-            aero: def.effective_aero(),
+            aero,
             parachute: def.parachute.clone(),
             resources,
-            own_inertia: box_inertia(mass, size),
+            own_inertia,
             engine,
+            kind: rv.kind,
+            mvp_visible: rv.mvp_visible,
+            r_bottom_m: rv.r_bottom_m,
+            r_top_m: rv.r_top_m,
+            height_m: rv.height_m,
+            color: rv.color,
+            max_hp: rv.max_hp,
+            engine_geometry: rv.engine_geometry,
+            engine_pivot_offset: rv.engine_pivot_offset,
         });
     }
     let com = if total_mass > 0.0 {
@@ -1536,6 +2113,17 @@ pub fn build_assembly(
             parachute: r.parachute,
             resources: r.resources,
             engine: r.engine,
+            kind: r.kind,
+            mvp_visible: r.mvp_visible,
+            r_bottom_m: r.r_bottom_m,
+            r_top_m: r.r_top_m,
+            height_m: r.height_m,
+            color: r.color,
+            max_hp: r.max_hp,
+            hp: r.max_hp,
+            destroyed: false,
+            engine_geometry: r.engine_geometry,
+            engine_pivot_offset: r.engine_pivot_offset,
         });
     }
 
@@ -1566,6 +2154,7 @@ pub fn build_assembly(
         com_local: Vec3::ZERO,
         inertia,
         total_resources: total_res,
+        craft_origin_legacy,
     })
 }
 
@@ -1595,7 +2184,12 @@ impl Assembly {
         self.parts
             .iter()
             .find(|p| p.engine.is_some())
-            .map(|p| (p.engine.clone().unwrap(), p.pos_local))
+            .map(|p| (p.engine.clone().unwrap(), p.pos_local + p.engine_pivot_offset))
+    }
+
+    /// Body-frame gimbal pivot position relative to the current assembly COM.
+    pub fn engine_pivot_local(p: &AssemblyPart) -> Vec3 {
+        p.pos_local + p.engine_pivot_offset
     }
 
     pub fn part_pos(&self, uid: u32) -> Option<Vec3> {
@@ -1624,12 +2218,16 @@ impl Assembly {
         let mut total_res: BTreeMap<String, ResourceState> = BTreeMap::new();
         for p in &mut self.parts {
             p.pos_local -= com_shift;
-            if p.size.x > 0.0 && p.size.y > 0.0 && p.size.z > 0.0 {
+            if p.mass <= 0.0 {
+                p.own_inertia = Mat3::ZERO;
+            } else if p.mvp_visible {
+                p.own_inertia = cylinder_inertia(p.mass, p.r_bottom_m.max(p.r_top_m).max(0.05), p.height_m.max(0.05));
+            } else if p.size.x > 0.0 && p.size.y > 0.0 && p.size.z > 0.0 {
                 p.own_inertia = box_inertia(p.mass, p.size);
             }
             inertia = inertia.add(&p.own_inertia);
             inertia.add_point_mass(p.mass, p.pos_local);
-            dry += p.dry_mass;
+            if !p.destroyed { dry += p.dry_mass; }
             for (kind, rs) in &p.resources {
                 let agg = total_res.entry(kind.clone()).or_insert(ResourceState {
                     kind: kind.clone(),
@@ -1672,8 +2270,10 @@ impl Assembly {
         for p in &parts {
             let m = current_part_mass(p);
             let d = p.pos_local - com;
-            inertia = inertia.add(&p.own_inertia);
-            inertia.add_point_mass(m, d);
+            if m > 0.0 {
+                inertia = inertia.add(&p.own_inertia);
+                inertia.add_point_mass(m, d);
+            }
             dry += p.dry_mass;
             for (k, rs) in &p.resources {
                 let agg = total_res.entry(k.clone()).or_insert(ResourceState {
@@ -1706,12 +2306,17 @@ impl Assembly {
             com_local: Vec3::ZERO,
             inertia,
             total_resources: total_res,
+            craft_origin_legacy: self.craft_origin_legacy,
         }
     }
 }
 
 pub fn current_part_mass(p: &AssemblyPart) -> f64 {
-    p.dry_mass + p.resources.values().map(|r| r.amount.max(0.0) * r.density).sum::<f64>()
+    if p.destroyed || p.hp <= 0.0 && p.max_hp > 0.0 {
+        0.0
+    } else {
+        p.dry_mass + p.resources.values().map(|r| r.amount.max(0.0) * r.density).sum::<f64>()
+    }
 }
 
 /// Connected components of the part graph after removing broken joints.

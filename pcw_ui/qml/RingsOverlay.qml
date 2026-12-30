@@ -9,7 +9,9 @@ import "."
 Item {
     id: root
     anchors.fill: parent
-    visible: typeof bridge !== "undefined" && bridge ? bridge.layerRings : true
+    property var sceneBridge: null
+    readonly property var _bk: sceneBridge ? sceneBridge : ((typeof bridge !== "undefined" && bridge) ? bridge : null)
+    visible: _bk ? (_bk.layerRings !== false) : true
     property string hoverRing: ""
     property string dragRing: ""
 
@@ -17,7 +19,7 @@ Item {
     property string _lastRaw: ""
 
     function refresh() {
-        var s = bridge.ringJson
+        var s = root._bk ? root._bk.ringJson : ""
         if (s === root._lastRaw)
             return
         root._lastRaw = s
@@ -29,7 +31,7 @@ Item {
     }
 
     Connections {
-        target: bridge
+        target: root._bk
         function onFxChanged() { root.refresh() }
     }
     Component.onCompleted: refresh()

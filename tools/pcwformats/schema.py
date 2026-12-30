@@ -14,7 +14,7 @@ from typing import Any
 PCW_CRAFT_FORMAT = "pcw.craft/1"
 
 VALID_CATEGORIES = {"command", "fuel", "engine", "structure", "power", "procedural"}
-VALID_ROLES = {"command", "tank", "engine", "parachute", "crew", "structure", "unknown"}
+VALID_ROLES = {"command", "controller", "tank", "engine", "parachute", "crew", "structure", "unknown"}
 VALID_SOURCE_KINDS = {"native", "jno-xml", "scenario"}
 
 # Offline fallback mirror of the native PartDefs (v2 physically consistent nominal parameters).
@@ -189,6 +189,87 @@ for _def_id, _def in OFFLINE_REFERENCE_DEFS.items():
 SEA_LEVEL_PRESSURE_PA = 101325.0
 STANDARD_GRAVITY_M_S2 = 9.80665
 
+# ---- v4 MVP parametric part defaults (offline mirror of crates/pcw-core/src/v4.rs + builder.rs) ----
+V4_TANK_STEEL_DENSITY = 7850.0
+V4_TANK_ALLOWABLE_PA = 120.0e6
+V4_TANK_DESIGN_PRESSURE_PA = 0.30e6
+V4_TANK_PROPELLANT_DENSITY = 1015.0
+V4_TANK_MIN_WALL_M = 0.0025
+V4_TANK_CAP_FACTOR = 1.5
+V4_TANK_ATTACHMENT_FACTOR = 1.10
+V4_CTRL_MIN_WALL_M = 0.0020
+V4_CTRL_CAP_M = 0.0030
+V4_CTRL_STIFFENER_FACTOR = 1.10
+V4_CTRL_AVIONICS_KG = 45.0
+V4_ENGINE_FIXED_BASE_KG = 280.0
+V4_ENGINE_BELL_REF_KG = 180.0
+V4_ENGINE_NOZZLE_REF_M = 0.78
+V4_ENGINE_EXIT_REF_M = 0.55
+V4_ENGINE_DEFAULTS = {
+    "kind": "chemical",
+    "thrust_vac": 200000.0,
+    "isp_vac": 330.0,
+    "propellant": "kerolox",
+    "propellant_kind": "kerolox",
+    "nozzle_area_ratio": (0.55 / 0.12) ** 2,
+    "chamber_pressure_pa": 3.0e6,
+    "nozzle_exit_radius_m": 0.55,
+    "design_altitude_m": 3000.0,
+    "gamma": 1.2,
+    "min_throttle": 0.05,
+    "gimbal_max_deg": 8.0,
+    "gimbal_max_rate_deg_s": 18.0,
+    "throttle_response_time_s": 0.10,
+    "gimbal_response_time_s": 0.08,
+    "thrust_dir_body": {"x": 0.0, "y": 0.0, "z": -1.0},
+}
+
+
+def _v4_frustum_volume(r_b: float, r_t: float, h: float) -> float:
+    return math.pi * h / 3.0 * (r_b * r_b + r_b * r_t + r_t * r_t)
+
+
+def _v4_frustum_slant(r_b: float, r_t: float, h: float) -> float:
+    return math.sqrt(h * h + (r_b - r_t) ** 2)
+
+
+def v4_tank_props(r_b: float, r_t: float, h: float) -> tuple[float, float]:
+    """Return (dry_mass_kg, propellant_capacity_kg) for the steel kerolox tank."""
+    rmax = max(r_b, r_t)
+    wall = max(V4_TANK_MIN_WALL_M, V4_TANK_DESIGN_PRESSURE_PA * rmax / V4_TANK_ALLOWABLE_PA)
+    side = math.pi * (r_b + r_t) * _v4_frustum_slant(r_b, r_t, h)
+    ends = math.pi * (r_b * r_b + r_t * r_t)
+    shell_vol = side * wall + ends * wall * V4_TANK_CAP_FACTOR
+    dry = V4_TANK_STEEL_DENSITY * shell_vol * V4_TANK_ATTACHMENT_FACTOR
+    rb_in = max(r_b - wall, 0.0)
+    rt_in = max(r_t - wall, 0.0)
+    h_in = max(h - 2.0 * wall * V4_TANK_CAP_FACTOR, 0.0)
+    capacity = _v4_frustum_volume(rb_in, rt_in, h_in) * V4_TANK_PROPELLANT_DENSITY
+    return dry, capacity
+
+
+def v4_ctrl_dry_mass(r_b: float, r_t: float, h: float) -> float:
+    side = math.pi * (r_b + r_t) * _v4_frustum_slant(r_b, r_t, h)
+    ends = math.pi * (r_b * r_b + r_t * r_t)
+    shell_vol = side * V4_CTRL_MIN_WALL_M + ends * V4_CTRL_CAP_M
+    return V4_CTRL_AVIONICS_KG + V4_TANK_STEEL_DENSITY * shell_vol * V4_CTRL_STIFFENER_FACTOR
+
+
+def v4_engine_divergence_eta(nozzle_length_m: float, exit_radius_m: float, area_ratio: float) -> float:
+    if nozzle_length_m <= 0.0 or exit_radius_m <= 0.0 or area_ratio <= 1.0:
+        return 1.0
+    r_t = exit_radius_m / math.sqrt(area_ratio)
+    alpha = math.atan(max(exit_radius_m - r_t, 0.0) / nozzle_length_m)
+    return (1.0 + math.cos(alpha)) * 0.5
+
+
+def v4_engine_nozzle_mass(nozzle_length_m: float, exit_radius_m: float) -> float:
+    return (
+        V4_ENGINE_BELL_REF_KG
+        * (exit_radius_m / V4_ENGINE_EXIT_REF_M) ** 2
+        * max(nozzle_length_m / V4_ENGINE_NOZZLE_REF_M, 0.05)
+    )
+
 
 def nozzle_exit_pressure_ratio(area_ratio: float, gamma: float) -> float:
     """Solve isentropic area-Mach relation for exit Mach and return p_e / p_c."""
@@ -294,6 +375,10 @@ def validate_package(package: Any) -> list[str]:
         err("craft.entity_id must be 1 (first scenario entity)")
     if craft.get("axes") != "pcw_body_z_down":
         err("craft.axes must be 'pcw_body_z_down'")
+    if "coordinate_system" in craft and craft.get("coordinate_system") != "craft_local":
+        err("craft.coordinate_system must be 'craft_local' when present")
+    if "com_local_m" in craft and not _is_vec3(craft.get("com_local_m")):
+        err("craft.com_local_m must be [x, y, z] finite numbers when present")
     if craft.get("units") != "m,kg,s":
         err("craft.units must be 'm,kg,s'")
     for key in ("bounds_min", "bounds_max"):
@@ -377,6 +462,29 @@ def validate_package(package: Any) -> list[str]:
             pass
         if "source_ref" in p and p["source_ref"] is not None and not isinstance(p["source_ref"], dict):
             err(f"{prefix}.source_ref must be an object when present")
+        # v4 craft-local fields (optional for legacy packages; required when mvp_visible=true).
+        is_v4 = bool(p.get("mvp_visible"))
+        if "position_local_m" in p and not _is_vec3(p.get("position_local_m")):
+            err(f"{prefix}.position_local_m must be [x, y, z] finite numbers when present")
+        if "kind" in p and (not isinstance(p.get("kind"), str) or not p.get("kind")):
+            err(f"{prefix}.kind must be a non-empty string when present")
+        if is_v4 or "position_local_m" in p:
+            if not _is_vec3(p.get("position_local_m")):
+                err(f"{prefix}.position_local_m is required for v4 parts")
+        if is_v4:
+            if not isinstance(p.get("kind"), str) or not p.get("kind"):
+                err(f"{prefix}.kind is required when mvp_visible=true")
+            if not isinstance(p.get("mvp_visible"), bool):
+                err(f"{prefix}.mvp_visible must be a boolean")
+            for gk in ("r_bottom_m", "r_top_m", "height_m"):
+                if not _is_num(p.get(gk)) or float(p[gk]) <= 0.0:
+                    err(f"{prefix}.{gk} must be a positive finite number for v4 parts")
+            if "color" in p and not isinstance(p.get("color"), str):
+                err(f"{prefix}.color must be a string when present")
+            if p.get("kind") == "engine":
+                for ek in ("nozzle_length_m", "max_gimbal_deg"):
+                    if ek in p and not _is_num(p.get(ek)):
+                        err(f"{prefix}.{ek} must be numeric when present")
     # Parent references must resolve to an existing part uid and form a forest (no cycles).
     known_uids = {p.get("uid") for p in parts if isinstance(p, dict)}
     parent_map: dict[Any, Any] = {}
@@ -453,7 +561,12 @@ def validate_package(package: Any) -> list[str]:
                     err(f"{cprefix}.parent_node must be a non-empty string")
                 if not isinstance(cn.get("child_node"), str) or not cn.get("child_node"):
                     err(f"{cprefix}.child_node must be a non-empty string")
-                if cn.get("type") not in {"stack", "interior"}:
+                if "kind" in cn:
+                    if cn.get("kind") not in {"stack", "interior"}:
+                        err(f"{cprefix}.kind must be 'stack' or 'interior'")
+                elif cn.get("type") not in {"stack", "interior"}:
+                    err(f"{cprefix}.type must be 'stack' or 'interior'")
+                if "type" in cn and cn.get("type") not in {"stack", "interior"}:
                     err(f"{cprefix}.type must be 'stack' or 'interior'")
                 conn_children.add(cu)
             # Every non-root part should have exactly one connection entry.
@@ -637,13 +750,43 @@ def summarize_package(package: dict[str, Any]) -> dict[str, Any]:
     for i, p in enumerate(parts):
         sp = s_parts[i] if i < len(s_parts) and isinstance(s_parts[i], dict) else {}
         ov = sp.get("overrides") if isinstance(sp.get("overrides"), dict) else {}
+        fill = float(p.get("fill", 1.0))
+        if p.get("mvp_visible") or p.get("def") in {"ctrl_uncrewed", "tank_steel_kerolox", "engine_kerolox_liquid"}:
+            kind = p.get("kind") or {"ctrl_uncrewed": "controller", "tank_steel_kerolox": "tank", "engine_kerolox_liquid": "engine"}.get(p.get("def"), "")
+            rb = float(p.get("r_bottom_m", 1.0))
+            rt = float(p.get("r_top_m", 1.0))
+            h = float(p.get("height_m", 1.0))
+            if kind == "controller":
+                dry = v4_ctrl_dry_mass(rb, rt, h)
+                dry_total += dry
+            elif kind == "tank":
+                dry, cap_kg = v4_tank_props(rb, rt, h)
+                dry_total += dry
+                prop_capacity += cap_kg
+                prop_current += cap_kg * fill
+            elif kind == "engine":
+                nozzle_len = float(p.get("nozzle_length_m", V4_ENGINE_NOZZLE_REF_M))
+                exit_r = float(V4_ENGINE_DEFAULTS["nozzle_exit_radius_m"])
+                dry = V4_ENGINE_FIXED_BASE_KG + v4_engine_nozzle_mass(nozzle_len, exit_r)
+                dry_total += dry
+                eta = v4_engine_divergence_eta(nozzle_len, exit_r, float(V4_ENGINE_DEFAULTS["nozzle_area_ratio"]))
+                eng = dict(V4_ENGINE_DEFAULTS)
+                eng["thrust_vac"] = float(V4_ENGINE_DEFAULTS["thrust_vac"]) * eta
+                eng["isp_vac"] = float(V4_ENGINE_DEFAULTS["isp_vac"]) * eta
+                eng["nozzle_length_m"] = nozzle_len
+                eng["gimbal_max_deg"] = float(p.get("max_gimbal_deg", 8.0))
+                eng["gimbal_max_rate_deg_s"] = float(p.get("gimbal_rate_deg_s", 18.0))
+                eng["min_throttle"] = float(p.get("min_throttle", 0.05))
+                engines.append(eng)
+            else:
+                resolved_all = False
+            continue
         ref = OFFLINE_REFERENCE_DEFS.get(p.get("def"), {})
         dry = ov.get("dry_mass", ref.get("dry_mass"))
         if dry is None:
             resolved_all = False
             dry = 0.0
         dry_total += float(dry)
-        fill = float(p.get("fill", 1.0))
         base_res = ref.get("resources", {})
         ov_res = ov.get("resources") if isinstance(ov.get("resources"), dict) else {}
         for kind, base in base_res.items():

@@ -22,14 +22,20 @@ from .schema import (
     OFFLINE_REFERENCE_DEFS,
     SEA_LEVEL_PRESSURE_PA,
     STANDARD_GRAVITY_M_S2,
+    V4_ENGINE_DEFAULTS,
     engine_operating_thrust,
     load_package,
     nozzle_exit_pressure_ratio,
+    v4_ctrl_dry_mass,
+    v4_engine_divergence_eta,
+    v4_engine_nozzle_mass,
+    v4_tank_props,
 )
 
 PROTOCOL_NAME = "pcw/1"
 PROTOCOL_VERSION = 1
 NATIVE_DEFS = ["capsule_mk2", "fuel_tank_medium", "engine_chem_m2", "parachute_canister", "crew_member"]
+MVP_DEFS = ["ctrl_uncrewed", "tank_steel_kerolox", "engine_kerolox_liquid"]
 G0 = STANDARD_GRAVITY_M_S2
 REQUIRED_ANALYSIS_FIELDS = [
     "entity",
@@ -48,6 +54,9 @@ REQUIRED_ANALYSIS_FIELDS = [
     "parts",
     "stages",
     "environment",
+    "com_local_m",
+    "inertia_local_kg_m2",
+    "total_mass_kg",
 ]
 
 # Frozen v1 baseline captured in reports/core/benchmark.json before the v2 parameter reset.
@@ -213,9 +222,53 @@ def _mass_budget(package: dict[str, Any]) -> list[dict[str, Any]]:
     craft = package["craft"]
     rows: list[dict[str, Any]] = []
     for cp in craft["parts"]:
+        fill = float(cp.get("fill", 1.0))
+        if cp.get("mvp_visible"):
+            kind = cp.get("kind")
+            rb = float(cp.get("r_bottom_m", 1.0))
+            rt = float(cp.get("r_top_m", 1.0))
+            h = float(cp.get("height_m", 1.0))
+            dry = 0.0
+            prop_cap = 0.0
+            eng = {}
+            res_kind = None
+            if kind == "controller":
+                dry = v4_ctrl_dry_mass(rb, rt, h)
+            elif kind == "tank":
+                dry, prop_cap = v4_tank_props(rb, rt, h)
+                res_kind = "kerolox"
+            elif kind == "engine":
+                nl = float(cp.get("nozzle_length_m", V4_ENGINE_DEFAULTS["nozzle_length_m"] if "nozzle_length_m" in V4_ENGINE_DEFAULTS else 0.78))
+                exit_r = float(V4_ENGINE_DEFAULTS["nozzle_exit_radius_m"])
+                eta = v4_engine_divergence_eta(nl, exit_r, float(V4_ENGINE_DEFAULTS["nozzle_area_ratio"]))
+                dry = 280.0 + v4_engine_nozzle_mass(nl, exit_r)
+                eng = dict(V4_ENGINE_DEFAULTS)
+                eng["thrust_vac"] = float(eng["thrust_vac"]) * eta
+                eng["isp_vac"] = float(eng["isp_vac"]) * eta
+            prop = prop_cap * fill
+            rows.append({
+                "uid": cp["uid"],
+                "def": cp["def"],
+                "source_part_id": (cp.get("source_ref") or {}).get("part_id"),
+                "source_part_type": (cp.get("source_ref") or {}).get("part_type"),
+                "role": cp["role"],
+                "render": cp["render"],
+                "parent": cp["parent"],
+                "dry_mass_kg": round(dry, 6),
+                "propellant_capacity_kg": round(prop_cap, 6),
+                "propellant_kg": round(prop, 6),
+                "wet_mass_kg": round(dry + prop, 6),
+                "fill": fill,
+                "resource_kind": res_kind,
+                "engine_thrust_vac_n": eng.get("thrust_vac"),
+                "engine_isp_vac_s": eng.get("isp_vac"),
+                "engine_nozzle_exit_radius_m": eng.get("nozzle_exit_radius_m"),
+                "parachute_canopy_area_m2": None,
+                "parachute_drag_coefficient": None,
+            })
+            continue
         ref = OFFLINE_REFERENCE_DEFS.get(cp["def"], {})
         dry = float(ref.get("dry_mass", 0.0))
-        fill = float(cp.get("fill", 1.0))
         prop_cap = 0.0
         for res in (ref.get("resources") or {}).values():
             dens = float(res.get("density", 0.0))
@@ -331,8 +384,30 @@ def run_benchmark(package_path: str | Path, headless_exe: str | Path) -> dict[st
             native_defs = [p for p in all_parts if p.get("id") in NATIVE_DEFS]
             result["part_catalog_native_defs"] = native_defs
             eng_def = next((p for p in native_defs if p.get("id") == "engine_chem_m2"), None)
-            if eng_def and isinstance(eng_def.get("engine"), dict):
-                result["nozzle_table"] = _nozzle_rows(eng_def["engine"])
+            mvp_defs = [p for p in all_parts if p.get("id") in MVP_DEFS]
+            result["part_catalog_mvp_defs"] = mvp_defs
+            v4_eng = next((p for p in mvp_defs if p.get("id") == "engine_kerolox_liquid"), None)
+            if v4_eng:
+                raw_spec = dict(V4_ENGINE_DEFAULTS)
+                raw_spec["thrust_vac"] = 200000.0
+                raw_spec["isp_vac"] = 330.0
+                result["v4_nozzle_tables"] = {}
+                for nl in (0.30, 0.78, 1.20, 1.80, 2.00):
+                    eta = v4_engine_divergence_eta(nl, float(raw_spec["nozzle_exit_radius_m"]), float(raw_spec["nozzle_area_ratio"]))
+                    spec = dict(raw_spec)
+                    spec["thrust_vac"] = 200000.0 * eta
+                    spec["isp_vac"] = 330.0 * eta
+                    spec["nozzle_length_m"] = nl
+                    result["v4_nozzle_tables"][f"{nl:.2f}"] = {
+                        "eta": eta,
+                        "thrust_vac": spec["thrust_vac"],
+                        "isp_vac": spec["isp_vac"],
+                        "rows": _nozzle_rows(spec),
+                    }
+                # legacy static top-level compatibility
+                if eng_def and isinstance(eng_def.get("engine"), dict):
+                    result["nozzle_table"] = _nozzle_rows(eng_def["engine"])
+            eng_def = next((p for p in native_defs if p.get("id") == "engine_chem_m2"), None)
             analysis0 = client.query({"query": "craft_analysis", "entity": 1})
             result["initial_craft_analysis"] = analysis0
             stage_plan0 = client.query({"query": "stage_plan", "entity": 1})
@@ -496,7 +571,16 @@ def run_benchmark(package_path: str | Path, headless_exe: str | Path) -> dict[st
         "propellant_kind", "gimbal_pitch_deg", "gimbal_yaw_deg", "gimbal_saturated",
         "gimbal_pivot_local_m", "nozzle_exit_local_m", "thrust_dir_body", "exhaust_dir_body",
     }
+    required_engine_keys |= {
+        "gimbal_pivot_legacy_m", "nozzle_exit_legacy_m", "thrust_dir_local", "exhaust_dir_local",
+        "nozzle_length_m", "divergence_efficiency",
+    }
     checks["derived_engine_fields_complete"] = required_engine_keys.issubset(first_engine.keys())
+    mvp_ids = {p.get("id") for p in result.get("part_catalog_mvp_defs", [])}
+    checks["mvp_catalog_has_three_parts"] = set(MVP_DEFS).issubset(mvp_ids)
+    checks["legacy_parts_hidden_from_mvp"] = all(
+        p.get("mvp_visible") is False for p in result.get("part_catalog_native_defs", [])
+    )
     pivot = first_engine.get("gimbal_pivot_local_m") or {}
     nozzle = first_engine.get("nozzle_exit_local_m") or {}
     tdir = first_engine.get("thrust_dir_body") or {}
@@ -526,16 +610,26 @@ def run_benchmark(package_path: str | Path, headless_exe: str | Path) -> dict[st
         and (nv[2] - pv[2]) * ev[2] >= 0.0
     )
     init_engine = (derived0.get("engines") or [{}])[0]
+    # v4 craft-local fields (root-relative +Y up) and legacy body aliases are both verified.
     init_pivot = _vec_xyz(init_engine.get("gimbal_pivot_local_m"))
     init_nozzle = _vec_xyz(init_engine.get("nozzle_exit_local_m"))
-    init_tdir = _vec_xyz(init_engine.get("thrust_dir_body"))
+    init_tdir = _vec_xyz(init_engine.get("thrust_dir_local"))
+    init_edir = _vec_xyz(init_engine.get("exhaust_dir_local"))
+    init_pivot_legacy = _vec_xyz(init_engine.get("gimbal_pivot_legacy_m"))
+    init_nozzle_legacy = _vec_xyz(init_engine.get("nozzle_exit_legacy_m"))
+    init_tdir_legacy = _vec_xyz(init_engine.get("thrust_dir_body"))
     eng_part = next((p for p in analysis0.get("parts", []) if p.get("category") == "engine"), {})
-    eng_pos = _vec_xyz(eng_part.get("position_m"))
+    eng_pos = _vec_xyz(eng_part.get("position_local_m"))
+    nozzle_local_delta = tuple(init_nozzle[i] - init_pivot[i] for i in range(3))
     checks["derived_engine_unlit_static_geometry"] = (
         init_engine.get("active") is False
         and all(abs(init_pivot[i] - eng_pos[i]) < 1e-6 for i in range(3))
-        and abs(init_nozzle[2] - init_pivot[2] - 1.45) < 1e-6
-        and all(abs(init_tdir[i] - (0.0, 0.0, -1.0)[i]) < 1e-9 for i in range(3))
+        and math.sqrt(sum(x * x for x in nozzle_local_delta)) > 0.5
+        and sum(nozzle_local_delta[i] * init_edir[i] for i in range(3)) > 0.0
+        and all(abs(init_tdir[i] - (0.0, 1.0, 0.0)[i]) < 1e-9 for i in range(3))
+        and all(abs(init_edir[i] + init_tdir[i]) < 1e-9 for i in range(3))
+        and abs(init_nozzle_legacy[2] - init_pivot_legacy[2] - 1.45) < 1e-6
+        and all(abs(init_tdir_legacy[i] - (0.0, 0.0, -1.0)[i]) < 1e-9 for i in range(3))
         and abs(float(init_engine.get("gimbal_pitch_deg") or 0.0)) < 1e-9
         and abs(float(init_engine.get("gimbal_yaw_deg") or 0.0)) < 1e-9
     )
@@ -623,10 +717,10 @@ def render_nozzle_markdown(result: dict[str, Any]) -> str:
     rows = result.get("nozzle_table") or []
     engine = next((p.get("engine") for p in result.get("part_catalog_native_defs", []) if p.get("id") == "engine_chem_m2"), None) or {}
     lines: list[str] = []
-    lines.append("# `engine_chem_m2` 喷口热力学状态表（满油门）")
+    lines.append("# 喷口热力学状态表（v4：`engine_chem_m2` 遗留 + `engine_kerolox_liquid` MVP）")
     lines.append("")
     lines.append("数据来源：`Query::PartCatalog` 原生参数 + 核心同一等熵喷管理论（`domain/propulsion.rs`）；")
-    lines.append("本表可用 `py -m pcwformats benchmark <package> --nozzle-markdown <out.md>` 重新生成。")
+    lines.append("本表可用 `py -m pcwformats benchmark <package> --nozzle-markdown <out.md>` 重新生成；v4 MVP 参数化发动机随喷管长度变化的效率与压比如下。")
     lines.append("")
     lines.append("## 1. 喷口参数")
     lines.append("")
@@ -665,6 +759,26 @@ def render_nozzle_markdown(result: dict[str, Any]) -> str:
     lines.append("`p_e/p_c` 由等熵面积-马赫关系 `A_e/A* = (1/M)·[(2/(γ+1))(1+(γ-1)M²/2)]^((γ+1)/(2(γ-1)))` 求解；")
     lines.append("`F(p_a) = mdot·v_e + (p_e - p_a)·A_e`。")
     lines.append("")
+    tables = result.get("v4_nozzle_tables") or {}
+    if tables:
+        lines.append("## 3. v4 MVP `engine_kerolox_liquid` 喷管长度/压比（满油门）")
+        lines.append("")
+        lines.append("- 基准：`thrust_vac = 200000 N`、`isp_vac = 330 s`、出口半径 `r_e = 0.55 m`、喉部半径 `r_t = 0.12 m`（面积比 `(0.55/0.12)^2 = 21.006944`）、`Pc = 3.0 MPa`、`gamma = 1.2`；")
+        lines.append("- 喷流发散效率 `eta_div = (1 + cos(alpha))/2`，`alpha = atan((r_e - r_t)/L)`；目录标称推力/Isp 乘以该效率后进入推进与压比表（与核心 `crates/pcw-core/src/v4.rs`/`builder.rs` 一致）。")
+        lines.append("")
+        for label, tab in tables.items():
+            lines.append(f"### L = {label} m · eta_div = {tab['eta']:.6f} · F_vac = {tab['thrust_vac']:.2f} N · Isp_vac = {tab['isp_vac']:.3f} s")
+            lines.append("")
+            lines.append("| 高度 (m) | p_a (Pa) | p_e (Pa) | p_e/p_a | 推力 (N) | mdot (kg/s) |")
+            lines.append("|---:|---:|---:|---:|---:|---:|")
+            for r in tab["rows"]:
+                alt = "真空" if r.get("vacuum") else _fmt(r.get("altitude_m"), 0)
+                pe_pa = "-" if r.get("pe_over_pa") is None else _fmt(r.get("pe_over_pa"), 4)
+                lines.append(
+                    f"| {alt} | {_fmt(r.get('ambient_pressure_pa'), 2)} | {_fmt(r.get('exit_pressure_pa'), 2)} | "
+                    f"{pe_pa} | {_fmt(r.get('thrust_n'), 2)} | {_fmt(r.get('mass_flow_kg_s'), 4)} |"
+                )
+            lines.append("")
     return "\n".join(lines)
 
 
@@ -674,9 +788,9 @@ def render_benchmark_markdown(result: dict[str, Any]) -> str:
     samples = result["samples"]
     v1 = result.get("v1_baseline") or V1_BASELINE
     lines: list[str] = []
-    lines.append("# `__new__.xml` JNO 桥接基准实测报告（v3 原生参数 + 多点刚体地面）")
+    lines.append("# `__new__.xml` JNO 桥接基准实测报告（v4 原生参数 + craft-local + 多点刚体地面）")
     lines.append("")
-    lines.append("本报告由 `tools/pcwformats/benchmark.py` 自动生成：加载原生包内嵌 `scenario`，通过 `pcw-headless serve` 的 pcw/1 协议驱动 600 tick（30 s，`dt_core=0.05`）。")
+    lines.append("本报告由 `tools/pcwformats/benchmark.py` 自动生成（v4 更新了 Derived.engines craft-local 字段、目录 MVP 三件套与 HP/爆炸事件能力校验）：加载原生包内嵌 `scenario`，通过 `pcw-headless serve` 的 pcw/1 协议驱动 600 tick（30 s，`dt_core=0.05`）。")
     lines.append("")
     lines.append("## 1. 参数来源与 JNO 输入事实")
     lines.append("")
