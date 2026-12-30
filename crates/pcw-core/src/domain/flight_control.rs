@@ -880,6 +880,26 @@ impl DomainModel for FlightControlModel {
     fn step(&mut self, world: &mut World, dt: f64) {
         let ids: Vec<EntityId> = world.state.entities.keys().copied().collect();
         for id in ids {
+            // v7: no controlled assembly -> no attitude actuation (controller destroyed).
+            let no_control = world
+                .state
+                .get(id)
+                .map(|e| {
+                    (e.tag_bool("controller_destroyed", false)
+                        || e.assembly
+                            .as_ref()
+                        .map(|a| {
+                            a.parts.iter().any(|p| {
+                                p.kind == "controller" || (p.category == "command" && !p.def.contains("crew"))
+                            })
+                        })
+                            .unwrap_or(false))
+                        && e.controlled_assembly_id().is_none()
+                })
+                .unwrap_or(false);
+            if no_control {
+                continue;
+            }
             self.step_entity(world, id, dt);
         }
     }

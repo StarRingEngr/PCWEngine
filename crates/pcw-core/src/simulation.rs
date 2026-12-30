@@ -308,8 +308,18 @@ impl Simulation {
             }
         }
 
-        // 2.5 v5 lightweight free-assembly motion / ground collision (independent of primary).
-        self.step_free_assemblies(dt_core);
+        // 2.5 v7 independent sub-assembly rigid bodies: gravity, per-assembly drag, ground
+        // contact with sequential impulses and impact damage (through the unified damage entry).
+        if let Some(cfg) = self.free_ground.clone() {
+            let body_node: Option<crate::frames::FrameNode> = self
+                .world
+                .frames
+                .find_by_name(&cfg.body)
+                .and_then(|bid| self.world.frames.get(bid).ok().cloned());
+            crate::structural::step_free_assemblies(&mut self.world, Some(&cfg), dt_core);
+            // 2.6 v7 assembly-vs-assembly collision (primary vs free, free vs free).
+            crate::structural::resolve_assembly_collisions(&mut self.world, Some(&cfg), body_node.as_ref());
+        }
 
         // 3. Rigid body attitude kinematics.
         let ids: Vec<EntityId> = self.world.state.entities.keys().copied().collect();
@@ -418,9 +428,9 @@ impl Simulation {
         Ok(())
     }
 
-    /// v5: step lightweight free assemblies (gravity + spherical ground contact/HP/explosion).
-    /// No propulsion, aerodynamics, attitude control, fuel burn, staging or inter-assembly
-    /// collision is applied to these bodies.
+    /// Legacy v5 single-assembly grounded step kept for reference; v7/free-body integration
+    /// now goes through `crate::structural::step_free_assemblies`.
+    #[allow(dead_code)]
     fn step_free_assemblies(&mut self, dt_core: f64) {
         let Some(cfg) = self.free_ground.clone() else { return; };
         let ids: Vec<EntityId> = self.world.state.entities.keys().copied().collect();
@@ -872,6 +882,24 @@ impl Simulation {
                     .state
                     .get_mut(entity)
                     .ok_or_else(|| format!("entity {entity} does not exist"))?;
+                // v7: when the primary controller is destroyed there is no controlled assembly;
+                // pilot inputs are ignored with an explicit reason instead of silently arming thrust.
+                let has_controller_model = e.tag_bool("controller_destroyed", false)
+                    || e
+                        .assembly
+                        .as_ref()
+                        .map(|a| {
+                            a.parts.iter().any(|p| {
+                                p.kind == "controller" || (p.category == "command" && !p.def.contains("crew"))
+                            })
+                        })
+                        .unwrap_or(false);
+                if has_controller_model && e.controlled_assembly_id().is_none() {
+                    return Err(
+                        "send_input ignored: no controlled assembly (primary controller destroyed)"
+                            .to_string(),
+                    );
+                }
                 if let Some(t) = throttle {
                     if !(0.0..=1.0).contains(&t) || !t.is_finite() {
                         return Err("send_input: throttle must be in 0..=1".to_string());
@@ -1281,7 +1309,9 @@ impl Simulation {
                         "fixed_step", "snapshots_full_delta", "sparse_history",
                         "recording_replay", "builder", "multiplayer_sync", "c_abi",
                         "native_craft_format", "multi_engine", "nozzle_model",
-                        "stage_plan", "flight_control", "parachute_drag"
+                        "stage_plan", "flight_control", "parachute_drag",
+                        "structure_damage_v7", "breakup_plan_a", "free_assembly_6dof",
+                        "assembly_collision", "structural_derived_v7"
                     ],
                 }))
             }

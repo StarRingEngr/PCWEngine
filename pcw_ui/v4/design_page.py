@@ -58,28 +58,81 @@ def _default_save_dir() -> Path:
 
 
 def design_v4_panel_defaults(width: float = 1400.0, height: float = 860.0) -> Dict[str, Dict[str, Any]]:
-    """Default floating panel layout for the v4 design page (fits 1360x800 and resizes via drag).
+    """Default floating panel layout for the design page (fits 1360x800 and resizes via drag).
 
-    Left column: parts catalog (84..334) + stage plan (344..796).
-    Right column: inspector (84..464) + summary/validation (474..796).
+    Mirrors the v5 QML fallback geometry so aliasing v5_* panel ids onto these canonical keys
+    does not move panels: left column parts + inspector/properties, right column analysis + stage.
     """
-    left_x = 14.0
-    left_w = 286.0
-    right_w = 334.0
-    right_x = max(left_x + left_w + 12.0, float(width) - right_w - 14.0)
-    top = 84.0
-    parts_h = 250.0
-    stage_y = top + parts_h + 10.0
-    stage_h = 446.0
-    insp_h = 380.0
-    summary_y = top + insp_h + 10.0
-    summary_h = 316.0
+    left_x = 12.0
+    right_w = 268.0
+    right_x = max(left_x + 292.0 + 12.0, float(width) - 290.0)
     return {
-        "parts": {"x": left_x, "y": top, "w": left_w, "h": parts_h, "collapsed": False, "visible": True, "z": 4, "snap": "left"},
-        "stage": {"x": left_x, "y": stage_y, "w": left_w, "h": stage_h, "collapsed": False, "visible": True, "z": 3, "snap": "left"},
-        "inspector": {"x": right_x, "y": top, "w": right_w, "h": insp_h, "collapsed": False, "visible": True, "z": 4, "snap": "right"},
-        "summary": {"x": right_x, "y": summary_y, "w": right_w, "h": summary_h, "collapsed": False, "visible": True, "z": 3, "snap": "right"},
+        "parts": {"x": left_x, "y": 54.0, "w": 246.0, "h": 286.0, "collapsed": False, "visible": True, "z": 12, "snap": "left"},
+        "inspector": {"x": left_x, "y": 352.0, "w": 292.0, "h": 300.0, "collapsed": False, "visible": True, "z": 13, "snap": "left"},
+        "summary": {"x": right_x, "y": 104.0, "w": right_w, "h": 362.0, "collapsed": False, "visible": True, "z": 14, "snap": "right"},
+        "stage": {"x": right_x, "y": 472.0, "w": right_w, "h": 222.0, "collapsed": False, "visible": True, "z": 15, "snap": "right"},
     }
+
+
+DESIGN_PANEL_ALIASES = {
+    "v5_parts": "parts",
+    "v5_props": "inspector",
+    "v5_analysis": "summary",
+    "v5_assemblies": "stage",
+}
+
+
+def _pv_frustum_volume(rb: float, rt: float, h: float) -> float:
+    return math.pi * max(0.0, h) * (rb * rb + rb * rt + rt * rt) / 3.0
+
+
+def _pv_slant(rb: float, rt: float, h: float) -> float:
+    return math.sqrt(max(0.0, h * h + (rb - rt) * (rb - rt)))
+
+
+def _pv_tank_masses(rb: float, rt: float, h: float) -> Tuple[float, float]:
+    """Same formulas as core v4::tank_props (used only for live UI preview)."""
+    rmax = max(rb, rt)
+    wall_t = max(0.0025, 0.30e6 * rmax / 120.0e6)
+    side = math.pi * (rb + rt) * _pv_slant(rb, rt, h)
+    ends = math.pi * (rb * rb + rt * rt)
+    dry = 7850.0 * (side * wall_t + ends * wall_t * 1.5) * 1.10
+    rb_in = max(0.0, rb - wall_t)
+    rt_in = max(0.0, rt - wall_t)
+    h_in = max(0.0, h - 2.0 * wall_t * 1.5)
+    cap = _pv_frustum_volume(rb_in, rt_in, h_in) * 1015.0
+    return dry, cap
+
+
+def _pv_ctrl_dry(rb: float, rt: float, h: float) -> float:
+    """Same formula as core v4::ctrl_dry_mass."""
+    side = math.pi * (rb + rt) * _pv_slant(rb, rt, h)
+    ends = math.pi * (rb * rb + rt * rt)
+    vol = side * 0.0020 + ends * 0.0030
+    return 45.0 + 7850.0 * vol * 1.10
+
+
+def _pv_engine_dry(part: Dict[str, Any]) -> float:
+    """Same formula as core v4::engine_nozzle_mass + fixed base mass."""
+    eg = part.get("engine_geometry") if isinstance(part.get("engine_geometry"), dict) else {}
+    props = part.get("properties") if isinstance(part.get("properties"), dict) else {}
+    h = float(part.get("height_m", 1.2) or 1.2)
+    base_h = float(eg.get("base_height_m", 0.42) or 0.42)
+    L = float(props.get("nozzle_length_m", eg.get("nozzle_length_m", max(0.1, h - base_h))) or max(0.1, h - base_h))
+    re = float(eg.get("nozzle_exit_radius_m", part.get("r_bottom_m", 0.34)) or 0.34)
+    return 280.0 + 180.0 * (re / 0.55) ** 2 * max(L / 0.78, 0.05)
+
+
+def _pv_raw_masses(part: Dict[str, Any], cat: Optional[Dict[str, Any]] = None) -> Tuple[float, float]:
+    kind = str(part.get("kind") or (cat or {}).get("kind") or "")
+    if kind == "engine":
+        return _pv_engine_dry(part), 0.0
+    rb = float(part.get("r_bottom_m", 1.0) or 1.0)
+    rt = float(part.get("r_top_m", rb) if part.get("r_top_m") is not None else rb)
+    h = float(part.get("height_m", 1.0) or 1.0)
+    if kind == "controller":
+        return _pv_ctrl_dry(rb, rt, h), 0.0
+    return _pv_tank_masses(rb, rt, h)
 
 
 def _fmt(v: Any, decimals: int = 1) -> str:
@@ -139,6 +192,8 @@ class DesignPageController(QObject):
         self._ghost_node: Optional[Tuple[int, str]] = None
         self._pending_move = False
         self._preview_parts: Optional[List[Dict[str, Any]]] = None
+        self._preview_com: Optional[List[float]] = None
+        self._preview_totals: Dict[str, float] = {}
         self._handles: List[Dict[str, Any]] = []
         self._handle_rings: List[Dict[str, Any]] = []
         self._draggable_rings: List[Dict[str, Any]] = []
@@ -202,7 +257,7 @@ class DesignPageController(QObject):
         except Exception:
             pass
 
-        self._layout_store = LayoutStore("design_v5", design_v4_panel_defaults(width, height), layout_path)
+        self._layout_store = LayoutStore("design_v5", design_v4_panel_defaults(width, height), layout_path, aliases=DESIGN_PANEL_ALIASES)
         self._layout = LayoutBridge(self._layout_store, self)
 
         self._scene = sa.V4SceneView(self, app=qts.DESIGN_APP, external_view=view, width=width, height=height, layout=self._layout)
@@ -534,11 +589,118 @@ class DesignPageController(QObject):
     def _render_parts(self) -> List[Dict[str, Any]]:
         return self._preview_parts if self._preview_parts is not None else self._analysis_parts()
 
-    def _com_local(self) -> List[float]:
+    def _analysis_com(self) -> List[float]:
         c = self._analysis.get("com_local_m")
         if isinstance(c, (list, tuple)) and len(c) >= 3:
             return [float(c[0]), float(c[1]), float(c[2])]
         return [0.0, 0.0, 0.0]
+
+    def _com_local(self) -> List[float]:
+        # Render frame stays anchored to the last core COM during drag so geometry/handles never jump;
+        # the right analysis panel reads preview COM separately until core recomputes on release.
+        return self._analysis_com()
+
+    def _clear_preview(self) -> None:
+        self._preview_parts = None
+        self._preview_com = None
+
+    def _rebuild_preview_metrics(self) -> None:
+        """Live preview only: update geometry-derived fields (mass, capacity, COM) on _preview_parts.
+
+        The final core response after mouse release always replaces these values via _absorb().
+        Ratios are calibrated against the current core baseline so no value jumps at drag start
+        even when the core's numerical integration differs slightly from the UI approximation.
+        """
+        if self._preview_parts is None:
+            self._preview_com = None
+            return
+        base_by = {int(p.get("uid", -1)): p for p in self._analysis_parts()}
+        base_dry_sum = 0.0
+        base_wet_sum = 0.0
+        base_wsum = [0.0, 0.0, 0.0]
+        new_dry_sum = 0.0
+        new_cap_sum = 0.0
+        new_prop_sum = 0.0
+        new_wet_sum = 0.0
+        new_wsum = [0.0, 0.0, 0.0]
+        for pp in self._preview_parts:
+            uid = int(pp.get("uid", -1))
+            bp = base_by.get(uid) or pp
+            cat = self._catalog_for_part(pp)
+            raw_new = _pv_raw_masses(pp, cat)
+            raw_old = _pv_raw_masses(bp, cat)
+            bprops = bp.get("properties") if isinstance(bp.get("properties"), dict) else {}
+            base_dry = _num(bp.get("dry_mass_kg"), _num(bprops.get("dry_mass_kg"), 0.0)) or 0.0
+            base_cap = _num(bp.get("propellant_capacity_kg"),
+                            _num(bp.get("capacity_kg"), _num(bprops.get("capacity_kg"), 0.0))) or 0.0
+
+            def _cal(new_f: float, old_f: float, base_v: float) -> float:
+                if base_v > 1e-9 and old_f > 1e-9:
+                    return base_v * (new_f / old_f)
+                return new_f
+
+            dry = max(0.0, _cal(raw_new[0], raw_old[0], base_dry))
+            cap = max(0.0, _cal(raw_new[1], raw_old[1], base_cap))
+            pprops = pp.get("properties") if isinstance(pp.get("properties"), dict) else {}
+            pp["properties"] = pprops
+            fill_raw = pprops.get("fill")
+            if fill_raw is None:
+                fill_raw = bprops.get("fill")
+            if fill_raw is None:
+                base_prop_v = _num(bp.get("propellant_mass_kg"), 0.0) or 0.0
+                fill = (base_prop_v / base_cap) if base_cap > 1e-9 else 1.0
+            else:
+                fill = _num(fill_raw, 1.0) or 0.0
+            fill = max(0.0, min(1.0, float(fill)))
+            prop = cap * fill
+            wet = dry + prop
+            pp["dry_mass_kg"] = dry
+            pp["propellant_capacity_kg"] = cap
+            pp["propellant_mass_kg"] = prop
+            pp["wet_mass_kg"] = wet
+            pp["total_mass_kg"] = wet
+            pp["mass_kg"] = wet
+            pprops["dry_mass_kg"] = dry
+            pprops["capacity_kg"] = cap
+            pprops["r_top_m"] = float(pp.get("r_top_m", 0.0) or 0.0)
+            pprops["r_bottom_m"] = float(pp.get("r_bottom_m", 0.0) or 0.0)
+            pprops["height_m"] = float(pp.get("height_m", 0.0) or 0.0)
+            for mk in ("mean_diameter_m", "mean_diameter", "diameter_m"):
+                if mk in pprops or any(isinstance(sd, dict) and str(sd.get("key")) == mk
+                                       for sd in (pp.get("property_schema") or cat.get("properties") or [])):
+                    pprops[mk] = float(pp.get("r_bottom_m", 0.0) or 0.0) + float(pp.get("r_top_m", 0.0) or 0.0)
+            new_dry_sum += dry
+            new_cap_sum += cap
+            new_prop_sum += prop
+            new_wet_sum += wet
+            try:
+                pos = fr.vec_as_tuple(pp.get("position_local_m"))
+            except Exception:
+                pos = (0.0, 0.0, 0.0)
+            for k in range(3):
+                new_wsum[k] += pos[k] * wet
+            b_wet = _num(bp.get("wet_mass_kg"), _num(bp.get("mass_kg"),
+                        base_dry + max(0.0, _num(bp.get("propellant_mass_kg"), 0.0) or 0.0))) or 0.0
+            try:
+                bpos = fr.vec_as_tuple(bp.get("position_local_m"))
+            except Exception:
+                bpos = (0.0, 0.0, 0.0)
+            base_dry_sum += base_dry
+            base_wet_sum += b_wet
+            for k in range(3):
+                base_wsum[k] += bpos[k] * b_wet
+        # COM shift relative to core baseline (cancels the analysis frame origin exactly at drag start)
+        base_com = self._analysis_com()
+        if base_wet_sum > 1e-9 and new_wet_sum > 1e-9:
+            self._preview_com = [
+                base_com[k] + (new_wsum[k] / new_wet_sum) - (base_wsum[k] / base_wet_sum)
+                for k in range(3)
+            ]
+        else:
+            self._preview_com = list(base_com)
+        self._preview_totals = {
+            "dry": new_dry_sum, "prop": new_prop_sum, "cap": new_cap_sum, "wet": new_wet_sum,
+        }
 
     def _connections(self) -> List[Dict[str, Any]]:
         c = (self._craft or {}).get("connections")
@@ -749,6 +911,7 @@ class DesignPageController(QObject):
         craft = self._craft or {}
         self._doc_label = str(craft.get("name") or craft.get("label") or "未命名载具")
         self._preview_parts = None
+        self._preview_com = None
         # prune selection if part disappeared
         uids = {int(p.get("uid", -1)) for p in self._analysis_parts()}
         if self._selected_uid not in uids:
@@ -825,13 +988,26 @@ class DesignPageController(QObject):
 
     def _rebuild_summary(self) -> None:
         a = self._analysis or {}
-        com = a.get("com_local_m") if isinstance(a.get("com_local_m"), list) else [0, 0, 0]
+        if self._preview_parts is not None:
+            self._rebuild_preview_metrics()
+            totals = getattr(self, "_preview_totals", {}) or {}
+            com = list(self._preview_com) if self._preview_com is not None else self._analysis_com()
+            dry_v = totals.get("dry", 0.0)
+            wet_v = totals.get("wet", 0.0)
+            prop_v = totals.get("prop", 0.0)
+            cap_v = totals.get("cap", 0.0)
+        else:
+            com = a.get("com_local_m") if isinstance(a.get("com_local_m"), list) else [0, 0, 0]
+            dry_v = a.get("dry_mass_kg")
+            wet_v = a.get("wet_mass_kg")
+            prop_v = a.get("propellant_mass_kg", a.get("propellant_kg"))
+            cap_v = a.get("propellant_capacity_kg")
         stages = a.get("stages") if isinstance(a.get("stages"), list) else []
         self._summary = {
-            "dry_mass": _fmt(a.get("dry_mass_kg"), 1), "wet_mass": _fmt(a.get("wet_mass_kg"), 1),
-            "total_mass": _fmt(a.get("total_mass_kg", a.get("wet_mass_kg")), 1),
+            "dry_mass": _fmt(dry_v, 1), "wet_mass": _fmt(wet_v, 1),
+            "total_mass": _fmt(wet_v if self._preview_parts is not None else a.get("total_mass_kg", a.get("wet_mass_kg")), 1),
             # v4 frozen core names first, with mock/legacy aliases for the documented mock core.
-            "prop_mass": _fmt(a.get("propellant_mass_kg", a.get("propellant_kg")), 1), "prop_capacity": _fmt(a.get("propellant_capacity_kg"), 1),
+            "prop_mass": _fmt(prop_v, 1), "prop_capacity": _fmt(cap_v, 1),
             "com_x": _fmt(com[0] if len(com) > 0 else None, 3), "com_y": _fmt(com[1] if len(com) > 1 else None, 3), "com_z": _fmt(com[2] if len(com) > 2 else None, 3),
             "thrust": _fmt(a.get("thrust_n", a.get("total_thrust_sl_n")), 0), "isp": _fmt(a.get("isp_s", a.get("isp_sl_s")), 2), "twr": _fmt(a.get("twr", a.get("twr_sea_level")), 2), "dv": _fmt(a.get("delta_v_m_s", a.get("delta_v_vac_m_s")), 1),
             "stages": stages,
@@ -849,8 +1025,8 @@ class DesignPageController(QObject):
         ]
         # Stage rows are rendered by the dedicated Stage block (stageSummaries), avoiding long
         # single-line text overlap in the summary rows.
-        for p in self._analysis_parts():
-            self._summary_rows.append({"label": f"#{p.get('uid')} {p.get('name')}", "value": f"HP {_fmt(p.get('hp'), 0)}/{_fmt(p.get('max_hp'), 0)} · 干 {_fmt(p.get('dry_mass_kg'), 1)} kg"})
+        for p in self._render_parts():
+            self._summary_rows.append({"label": f"#{p.get('uid')} {p.get('name')}", "value": f"HP {_fmt(p.get('hp'), 0)}/{_fmt(p.get('max_hp'), 0)} · 干 {_fmt(p.get('dry_mass_kg'), 1)} kg · 湿 {_fmt(p.get('wet_mass_kg'), 1)} kg"})
 
     def _update_inspector(self) -> None:
         p = self._selected_part()
@@ -860,8 +1036,21 @@ class DesignPageController(QObject):
         cat = self._catalog_for_part(p)
         schema = p.get("property_schema") or cat.get("property_schema") or cat.get("properties") or []
         craft_part = next((q for q in (self._craft or {}).get("parts") or [] if int(q.get("uid", -1)) == int(p.get("uid", -1))), None)
-        cvals = dict(p.get("properties") or {})
-        cvals.update((craft_part or {}).get("properties") or {})
+        # Preview part values win over the stale craft document cache; never let cached
+        # document properties overwrite the live preview fields during a drag.
+        cvals = dict((craft_part or {}).get("properties") or {})
+        cvals.update(p.get("properties") or {})
+        if cvals.get("capacity_kg") in (None, 0, 0.0) and p.get("propellant_capacity_kg") is not None:
+            cvals["capacity_kg"] = p.get("propellant_capacity_kg")
+        if cvals.get("dry_mass_kg") in (None, 0, 0.0) and p.get("dry_mass_kg") is not None:
+            cvals["dry_mass_kg"] = p.get("dry_mass_kg")
+        if self._preview_parts is not None and self._selected_part() is p:
+            for key in ("capacity_kg", "dry_mass_kg"):
+                if key in cvals or p.get(key) is not None or key == "capacity_kg":
+                    if key == "capacity_kg" and p.get("propellant_capacity_kg") is not None:
+                        cvals[key] = p.get("propellant_capacity_kg")
+                    elif key == "dry_mass_kg" and p.get("dry_mass_kg") is not None:
+                        cvals[key] = p.get("dry_mass_kg")
         locks = self._part_node_locks(p)
         groups: Dict[str, List[Dict[str, Any]]] = {}
         order: List[str] = []
@@ -880,6 +1069,8 @@ class DesignPageController(QObject):
                 val = p.get("r_bottom_m", val)
             elif key == "height_m":
                 val = p.get("height_m", val)
+            elif key in ("mean_diameter_m", "mean_diameter", "diameter_m"):
+                val = float(p.get("r_bottom_m", 0.0) or 0.0) + float(p.get("r_top_m", 0.0) or 0.0)
             elif key == "color" and (val is None or val == ""):
                 val = cat.get("color") or p.get("color")
             if isinstance(val, float):
@@ -903,6 +1094,22 @@ class DesignPageController(QObject):
                 "advanced": bool(sd.get("advanced", False)),
                 "min": sd.get("min"), "max": sd.get("max"), "step": sd.get("step"),
                 "group": grp, "locked": not editable,
+            })
+        # Derived geometry row: the schema has no explicit average-diameter field, but the
+        # yellow mean handle + right-side rows use it; keep the left inspector in sync every drag.
+        all_keys = {str(f.get("key")) for fl in groups.values() for f in fl}
+        if p.get("r_top_m") is not None and p.get("r_bottom_m") is not None and not (
+                all_keys & {"mean_diameter_m", "mean_diameter", "diameter_m"}):
+            grp0 = order[0] if order else "基础"
+            if grp0 not in groups:
+                groups[grp0] = []
+                order.append(grp0)
+            mean_d = round(float(p.get("r_bottom_m", 0.0) or 0.0) + float(p.get("r_top_m", 0.0) or 0.0), 3)
+            groups[grp0].append({
+                "key": "mean_diameter_m", "label": "平均直径", "unit": "m", "value": mean_d,
+                "kind": "number", "type": "number", "editable": False, "submit": "read_only",
+                "affects_physics": False, "advanced": False, "min": None, "max": None,
+                "step": None, "group": grp0, "locked": True,
             })
         out: List[Dict[str, Any]] = []
         for grp in order:
@@ -1082,8 +1289,11 @@ class DesignPageController(QObject):
             self._status(msg, "error")
             # failed ops never keep a local preview
             self._preview_parts = None
+            self._preview_com = None
             if self._analysis_parts():
                 self._rebuild_scene(preserve_camera=True)
+                self._rebuild_summary()
+                self._update_inspector()
                 self._refresh_overlays()
             self.stateChanged.emit()
             return None
@@ -1441,7 +1651,10 @@ class DesignPageController(QObject):
         elif key == "max_gimbal_deg":
             p.setdefault("properties", {})["max_gimbal_deg"] = float(value)
         self._relayout_preview()
+        self._rebuild_preview_metrics()
+        self._rebuild_summary()
         self._rebuild_scene(preserve_camera=True)
+        self._update_inspector()
         self._refresh_overlays()
 
     @Slot(int, str, str)
@@ -1882,6 +2095,11 @@ class DesignPageController(QObject):
             self._sync_preview_auto_resize(uid, ends, rb, rt)
         self._drag["lx"] = float(x); self._drag["ly"] = float(y); self._drag["moved"] = True
         self._drag["last_rb"], self._drag["last_rt"], self._drag["last_h"] = rb, rt, h
+        # Rebuild left property values + right analysis summary from the preview parts every
+        # drag frame (no new core call, no full scene rebuild, no focus grab).
+        self._rebuild_preview_metrics()
+        self._rebuild_summary()
+        self._update_inspector()
         # project handle marker
         if kind.startswith("length_"):
             c3 = self._drag.get("center3") or [0, 0, 0]
@@ -2039,8 +2257,11 @@ class DesignPageController(QObject):
         self._drag_handle_point = []
         if had:
             self._preview_parts = None
+            self._preview_com = None
             if rebuild and self._scene is not None and self._analysis_parts():
                 self._rebuild_scene(preserve_camera=True)
+                self._rebuild_summary()
+                self._update_inspector()
                 self._refresh_overlays()
             self._status("已取消拖动，恢复核心几何", "info")
             self.stateChanged.emit()
@@ -2243,8 +2464,11 @@ class DesignPageController(QObject):
                               extend_end: Optional[str] = None, auto_resize: Optional[bool] = None) -> None:
         if not self._service_ready or self.client is None:
             self._preview_parts = None
+            self._preview_com = None
             self._toast("核心编辑服务未就绪，已恢复", "error")
             self._rebuild_scene(preserve_camera=True)
+            self._rebuild_summary()
+            self._update_inspector()
             self._refresh_overlays()
             return
         try:
@@ -2257,10 +2481,12 @@ class DesignPageController(QObject):
         except Exception as exc:
             # Core rejected: immediately roll back preview and show the exact error.
             self._preview_parts = None
+            self._preview_com = None
             msg = cp.friendly_v4(exc)
             self._toast(msg, "error")
             self._status(msg, "error")
             self._rebuild_scene(preserve_camera=True)
+            self._rebuild_summary()
             self._update_inspector()
             self._refresh_overlays()
             return
@@ -2815,10 +3041,12 @@ class DesignPageController(QObject):
         self._drag["mode"] = None
         if not moved:
             self._preview_parts = None
+            self._preview_com = None
             self._refresh_overlays(); return
         # Drop on top-right trash region -> delete
         if float(x) >= float(self._width) - 110.0 and float(y) <= 110.0:
             self._preview_parts = None
+            self._preview_com = None
             self.trashDrop(uid)
             return
         if self._service_ready and self.client is not None:

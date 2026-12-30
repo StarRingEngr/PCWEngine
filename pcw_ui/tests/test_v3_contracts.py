@@ -112,7 +112,9 @@ def test_layout_store_persists_move_collapse_hide_z_and_reset(tmp_path: Path):
     st = LayoutStore("design", _defaults(), path)
     st.set("a", {"x": 55.0, "y": 90.0, "collapsed": True, "snap": "left"})
     st.set("b", {"visible": False})
-    assert st.bring_to_front("a") == 3
+    # v7 UI fix: both panels are clamped to the minimum z=3 above viewMouse, so raising 'a'
+    # above 'b' must allocate 4 instead of returning 0/1/2.
+    assert st.bring_to_front("a") == 4
     assert st.save() is True
     raw = json.loads(path.read_text(encoding="utf-8"))
     assert raw["app"] == "design" and raw["version"] == 1
@@ -121,13 +123,14 @@ def test_layout_store_persists_move_collapse_hide_z_and_reset(tmp_path: Path):
     # reload in a fresh store (simulates app restart)
     st2 = LayoutStore("design", _defaults(), path)
     st2.load()
-    assert st2.state("a") == st.panels["a"] and st2.state("b")["visible"] is False and st2.state("a")["z"] == 3
+    assert st2.state("a") == st.panels["a"] and st2.state("b")["visible"] is False and st2.state("a")["z"] == 4
     # reset restores defaults and saves
     st2.reset()
-    assert st2.state("a") == _defaults()["a"] and st2.save() is True
+    dflt_a = dict(_defaults()["a"]); dflt_a["z"] = 3
+    assert st2.state("a") == dflt_a and st2.save() is True
     st3 = LayoutStore("design", _defaults(), path)
     st3.load()
-    assert st3.state("a") == _defaults()["a"]
+    assert st3.state("a") == dflt_a
     # separate app file → independent state
     flight_path = tmp_path / "layout_flight.json"
     sf = LayoutStore("flight", _defaults(), flight_path)
@@ -141,16 +144,19 @@ def test_layout_store_persists_move_collapse_hide_z_and_reset(tmp_path: Path):
 def test_layout_store_corrupt_or_partial_file_falls_back(tmp_path: Path):
     bad = tmp_path / "bad.json"
     bad.write_text("{not json", encoding="utf-8")
+    dflt_all = {k: dict(v) for k, v in _defaults().items()}
+    for v in dflt_all.values():
+        v["z"] = max(3, int(v["z"]))
     st = LayoutStore("flight", _defaults(), bad)
     st.load()
-    assert st.state("a") == _defaults()["a"]
+    assert st.state("a") == dflt_all["a"]
     partial = tmp_path / "partial.json"
     partial.write_text(json.dumps({"version": 1, "app": "flight", "panels": {"a": {"x": "oops", "y": 33, "collapsed": "yes", "snap": "diagonal"}, "ghost": {"x": 1}}}), encoding="utf-8")
     st2 = LayoutStore("flight", _defaults(), partial)
     st2.load()
     assert st2.state("a")["x"] == 10.0 and st2.state("a")["y"] == 33.0
     assert st2.state("a")["collapsed"] is True and st2.state("a")["snap"] == ""
-    assert "ghost" not in st2.panels and st2.state("b") == _defaults()["b"]
+    assert "ghost" not in st2.panels and st2.state("b") == dflt_all["b"]
     # snapping sanitises unknown snap targets
     assert _clean_panel({"snap": "bottom"}, _defaults()["a"])["snap"] == ""
 

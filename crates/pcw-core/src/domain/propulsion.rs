@@ -533,7 +533,10 @@ impl DomainModel for PropulsionModel {
                 } else {
                     true
                 };
-                let gate = engine_alive && connected && if has_plan { prev.active } else { true };
+                // v7: only the assembly containing the live primary controller has control
+                // authority; a destroyed controller leaves no thrust anywhere.
+                let has_control = snapshot.controlled_assembly_id().is_some();
+                let gate = engine_alive && connected && has_control && if has_plan { prev.active } else { true };
 
                 // FFRE reserved interface: no physics model yet.
                 if spec.kind == EngineKind::Ffre {

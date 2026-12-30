@@ -270,7 +270,7 @@ def test_settings_options_are_clamped_and_persisted(tmp_path):
     s.set_option("ring_radius_scale", 1.4)
     assert s.save() is True
     loaded = UiSettings.load(path)
-    assert loaded.options == {"rings_visible": False, "ring_radius_scale": 1.4}
+    assert loaded.options == {"rings_visible": False, "ring_radius_scale": 1.4, "damage_overlay": False}
     assert loaded.to_dict()["options"] == loaded.options
 
 

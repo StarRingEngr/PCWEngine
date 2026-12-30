@@ -1096,212 +1096,22 @@ impl GroundModel {
         &mut self,
         world: &mut World,
         body: &crate::frames::FrameNode,
-        mut queue: BTreeMap<(EntityId, u32), f64>,
+        queue: BTreeMap<(EntityId, u32), f64>,
         cause: &str,
     ) {
-        let mut touched: std::collections::BTreeSet<EntityId> = std::collections::BTreeSet::new();
-        let mut guard = 0usize;
-        while !queue.is_empty() && guard < 256 {
-            guard += 1;
-            let Some(((eid, uid), dmg)) = queue.iter().next().map(|(k, v)| (*k, *v)) else {
-                break;
-            };
-            queue.remove(&(eid, uid));
-            if !dmg.is_finite() || dmg <= 0.0 {
-                continue;
-            }
-            let Some(e_now) = world.state.get(eid).cloned() else { continue };
-            let Some(asm) = e_now.assembly.as_ref() else { continue };
-            let root_pos = assembly_root_pos(asm);
-            let Some(part) = asm.parts.iter().find(|p| p.uid == uid) else { continue };
-            if part.destroyed || (part.hp <= 0.0 && part.max_hp > 0.0) {
-                continue;
-            }
-            let old_hp = part.hp;
-            let new_hp = (old_hp - dmg).max(0.0);
-            let applied = old_hp - new_hp;
-            let max_hp = part.max_hp;
-            let def = part.def.clone();
-            let kind = part.kind.clone();
-            let part_local = crate::v4::legacy_to_v4(part.pos_local - root_pos);
-            let part_world = {
-                let p_world = e_now.frame_pos() + e_now.body.attitude.rotate_vec(part.pos_local);
-                let (pb, _) = world.frames.transform_state(e_now.frame, self.body, p_world, Vec3::ZERO);
-                pb
-            };
-            let now_destroyed = new_hp <= 1e-9;
-            let mut remaining_prop = 0.0_f64;
-            let mut exploded = false;
-            let mut explosion_radius = 0.0_f64;
-            let mut explosion_energy = 0.0_f64;
-            let mut explosion_impulse = 0.0_f64;
-            if let Some(e_mut) = world.state.get_mut(eid) {
-                if let Some(a_mut) = e_mut.assembly.as_mut() {
-                    if let Some(p_mut) = a_mut.parts.iter_mut().find(|p| p.uid == uid) {
-                        p_mut.hp = new_hp;
-                        if now_destroyed {
-                            p_mut.destroyed = true;
-                            remaining_prop = p_mut
-                                .resources
-                                .values()
-                                .map(|r| r.amount.max(0.0) * r.density)
-                                .sum();
-                            for r in p_mut.resources.values_mut() {
-                                r.amount = 0.0;
-                            }
-                        }
-                    }
-                }
-            }
-            touched.insert(eid);
-            if applied > 1e-9 {
-                world.emit(
-                    kinds::PART_DAMAGED,
-                    "ground",
-                    Some(eid),
-                    format!("part uid {uid} ({def}) damaged"),
-                    json!({
-                        "uid": uid,
-                        "def": def,
-                        "hp": new_hp,
-                        "max_hp": max_hp,
-                        "damage": applied,
-                        "cause": cause,
-                    }),
-                );
-            }
-            if !now_destroyed {
-                continue;
-            }
-            world.emit(
-                kinds::PART_DESTROYED,
-                "ground",
-                Some(eid),
-                format!("part uid {uid} ({def}) destroyed"),
-                json!({
-                    "uid": uid,
-                    "def": def,
-                    "cause": cause,
-                    "position_local_m": part_local.to_array(),
-                }),
-            );
-            let res_like = asm.parts.iter().find(|p| p.uid == uid)
-                .map(|p| p.kind == "tank" || p.resources.values().any(|r| r.capacity > 0.0))
-                .unwrap_or(false);
-            let chain = self.state.explosion_chain.get(&eid).copied().unwrap_or((0, 0));
-            let tick = world.tick;
-            let allowed = remaining_prop > 1e-6
-                && (kind == "tank" || res_like)
-                && chain.0 < self.cfg.explosion_max_chain
-                && (chain.0 == 0 || tick.saturating_sub(chain.1) >= self.cfg.explosion_chain_interval_ticks);
-            if allowed {
-                explosion_energy = (remaining_prop * self.cfg.explosion_energy_per_kg_j).max(0.0);
-                if explosion_energy.is_finite() && explosion_energy > 0.0 {
-                    explosion_radius = (2.0 * (explosion_energy / 1.0e6).powf(1.0 / 3.0)).clamp(0.5, 500.0);
-                    // Blast impulse coupling: J = 6e-5 * sqrt(2 m E). This conserves the
-                    // spherical-blast scaling while capping the near-field specific impulse
-                    // at 30 m/s below so debris can survive and settle under gravity.
-                    explosion_impulse = (6.0e-5 * (2.0 * remaining_prop * explosion_energy).sqrt()).max(0.0);
-                    if explosion_impulse.is_finite() {
-                        exploded = true;
-                    }
-                }
-                self.state.explosion_chain.insert(eid, (chain.0 + 1, tick));
-            }
-            if exploded {
-                world.emit(
-                    kinds::EXPLOSION,
-                    "ground",
-                    Some(eid),
-                    format!("tank uid {uid} exploded"),
-                    json!({
-                        "uid": uid,
-                        "def": def,
-                        "position_local_m": part_local.to_array(),
-                        "radius_m": explosion_radius,
-                        "propellant_mass_kg": remaining_prop,
-                        "energy_j": explosion_energy,
-                        "blast_impulse_n_s": explosion_impulse,
-                    }),
-                );
-                // Secondary damage to nearby parts on the same entity.
-                if let Some(e_now2) = world.state.get(eid) {
-                    if let Some(asm2) = &e_now2.assembly {
-                        let root2 = assembly_root_pos(asm2);
-                        let blast_center_local = part_local;
-                        let _ = root2;
-                        for other in &asm2.parts {
-                            if other.uid == uid || other.destroyed {
-                                continue;
-                            }
-                            let local_v4 = crate::v4::legacy_to_v4(other.pos_local - assembly_root_pos(asm2));
-                            let d = (local_v4 - blast_center_local).norm();
-                            if d <= explosion_radius {
-                                let falloff = (1.0 - d / explosion_radius).clamp(0.0, 1.0);
-                                let secondary = 0.35 * other.max_hp * falloff;
-                                if secondary > 1e-6 {
-                                    *queue.entry((eid, other.uid)).or_insert(0.0) += secondary;
-                                }
-                            }
-                        }
-                    }
-                }
-                // Radial impulse + secondary damage on nearby debris/other entities.
-                let ids: Vec<EntityId> = world.state.entities.keys().copied().collect();
-                let mut impulses: Vec<(EntityId, Vec3, Vec3)> = Vec::new();
-                let mut other_damage: Vec<((EntityId, u32), f64)> = Vec::new();
-                for oid in ids {
-                    if oid == eid {
-                        continue;
-                    }
-                    let Some(oe) = world.state.get(oid) else { continue };
-                    let (opb, _) = world.frames.transform_state(oe.frame, self.body, oe.frame_pos(), Vec3::ZERO);
-                    let dir_vec = opb - part_world;
-                    let d = dir_vec.norm();
-                    if d > explosion_radius || !dir_vec.is_finite() {
-                        continue;
-                    }
-                    let falloff = (1.0 - d / explosion_radius).clamp(0.0, 1.0);
-                    let dir = if d > 1e-6 { dir_vec / d } else { opb.normalized() };
-                    let max_dv = 30.0_f64;
-                    let dv_frame = dir * (explosion_impulse * falloff / oe.body.mass.max(1.0)).min(max_dv);
-                    impulses.push((oid, opb, dv_frame));
-                    if let Some(oasm) = &oe.assembly {
-                        for op in &oasm.parts {
-                            if op.destroyed { continue; }
-                            let op_world = { let pw = oe.frame_pos() + oe.body.attitude.rotate_vec(op.pos_local); let (v, _) = world.frames.transform_state(oe.frame, self.body, pw, Vec3::ZERO); v }; let d_part = (op_world - part_world).norm();
-                            if d_part <= explosion_radius {
-                                let f2 = (1.0 - d_part / explosion_radius).clamp(0.0, 1.0);
-                                let secondary = 0.35 * op.max_hp * f2;
-                                if secondary > 1e-6 {
-                                    other_damage.push(((oid, op.uid), secondary));
-                                }
-                            }
-                        }
-                    }
-                }
-                for (oid, opb_for_frame, dv_frame) in impulses {
-                    let Some(oe) = world.state.get(oid) else { continue };
-                    let frame = oe.frame;
-                    let (_, dv_ent) = world.frames.transform_state(self.body, frame, opb_for_frame, dv_frame);
-                    if let Some(oe_mut) = world.state.get_mut(oid) {
-                        let v = oe_mut.body.vel + dv_ent;
-                        if v.is_finite() {
-                            oe_mut.body.vel = v;
-                        }
-                    }
-                    let _ = body;
-                }
-                for (key, v) in other_damage {
-                    *queue.entry(key).or_insert(0.0) += v;
-                }
-            }
-        }
-        for eid in touched {
-            if let Some(e) = world.state.get_mut(eid) {
-                e.refresh_assembly_mass_properties();
-            }
-        }
+        // v7: unified damage entry (shared with free-assembly ground impact and assembly
+        // collisions). Primary-assembly targets use assembly id 0.
+        let q: BTreeMap<(EntityId, u32, u32), f64> =
+            queue.into_iter().map(|((e, u), d)| ((e, 0, u), d)).collect();
+        let params = crate::structural::DamageParams::from_ground(&self.cfg);
+        crate::structural::apply_damage_queue(
+            world,
+            &mut self.state.explosion_chain,
+            body,
+            q,
+            cause,
+            &params,
+        );
     }
 
     /// Update support counters and emit Landed once the contact state is genuinely stable.

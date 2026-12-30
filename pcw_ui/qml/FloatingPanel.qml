@@ -21,7 +21,7 @@ Item {
     property real minW: 200
     property real minH: 90
     property int snapPx: 14
-    property var fallback: ({ "x": 16, "y": 64, "w": 280, "h": 240, "collapsed": false, "visible": true, "z": 1 })
+    property var fallback: ({ "x": 16, "y": 64, "w": 280, "h": 240, "collapsed": false, "visible": true, "z": 3 })
     property alias contentItem: body
     // Declarative children land inside the body (below the title bar), never over the chrome.
     default property alias contentData: body.data
@@ -34,7 +34,7 @@ Item {
     property bool collapsed: false
     property bool panelVisible: true
     property bool forceHidden: false
-    property int zOrder: 1
+    property int zOrder: 3
     property string snapEdge: ""
     property real expandedH: 240
 
@@ -43,7 +43,8 @@ Item {
     width: panelW
     height: collapsed ? Theme.titleH : panelH
     visible: panelVisible && !forceHidden
-    z: zOrder
+    // The full-screen scene MouseArea sits at z=2; floating panels must always accept hits above it.
+    z: Math.max(3, zOrder)
     clip: true
 
     readonly property bool hasLayout: typeof layout !== "undefined" && layout !== null
@@ -64,7 +65,7 @@ Item {
         panelY = _numOr(s.y, fb.y)
         collapsed = (s.collapsed !== undefined) ? !!s.collapsed : !!fb.collapsed
         panelVisible = (s.visible !== undefined) ? !!s.visible : (fb.visible !== undefined ? !!fb.visible : true)
-        zOrder = _numOr(s.z, fb.z || 1)
+        zOrder = Math.max(3, _numOr(s.z, fb.z || 3))
         snapEdge = s.snap !== undefined ? String(s.snap) : ""
         expandedH = panelH
         clampToParent()
@@ -119,9 +120,14 @@ Item {
     function bringToFront() {
         if (hasLayout && panelId !== "") {
             var z = layout.bringToFront(panelId)
-            zOrder = z + 1
+            // Unknown/legacy ids used to return 0 -> zOrder=1 dropped under viewMouse and
+            // killed every later drag.  Never lower a panel below the scene mouse layer.
+            if (z > 0)
+                zOrder = Math.max(3, z)
+            else
+                zOrder = Math.max(3, zOrder + 1)
         } else {
-            zOrder = zOrder + 1
+            zOrder = Math.max(3, zOrder + 1)
         }
     }
 

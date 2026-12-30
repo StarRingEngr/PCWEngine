@@ -18,9 +18,13 @@ Node {
     property bool receiveShadow: true
     property real opacityScale: 1.0
     property var sceneBridge: null
+    property int partUid: -1
 
     readonly property var _bk: sceneBridge ? sceneBridge : ((typeof bridge !== "undefined" && bridge) ? bridge : null)
     readonly property bool valid: shape !== null && shape !== undefined
+    // Live highlight from the bridge selection (no full scene rebuild on hover/select).
+    readonly property bool partHighlighted: partUid >= 0 && _bk !== null
+        && (Number(_bk.selectedUid) === partUid || Number(_bk.hoveredUid) === partUid)
     readonly property bool isMesh: valid && shape.k === "mesh"
     readonly property bool isGLB: isMesh && shape.url !== undefined && shape.url !== ""
     readonly property var meshGeometry: (isMesh && !isGLB && shape.gid !== undefined && shape.gid !== "")
@@ -54,7 +58,8 @@ Node {
 
     PrincipledMaterial {
         id: surface
-        baseColor: root.valid ? ((!root.highlightOn && root.shape.c0 !== undefined) ? root.shape.c0 : root.shape.c) : "#FFFFFF"
+        baseColor: root.valid ? ((!root.highlightOn && root.shape.c0 !== undefined) ? root.shape.c0
+            : (root.partHighlighted ? (root.shape.ch !== undefined ? root.shape.ch : root.shape.c) : root.shape.c)) : "#FFFFFF"
         metalness: root.valid ? (root.shape.m === undefined ? 0.0 : root.shape.m) : 0.0
         roughness: root.valid ? (root.shape.ro === undefined ? 0.5 : root.shape.ro) : 0.5
         emissiveFactor: root.valid && root.shape.e > 0 ? Qt.vector3d(root.shape.e, root.shape.e, root.shape.e) : Qt.vector3d(0, 0, 0)
@@ -70,7 +75,8 @@ Node {
         blendMode: PrincipledMaterial.SourceOver
         cullMode: Material.NoCulling
         depthDrawMode: Material.NeverDepthDraw
-        baseColor: root.valid ? ((!root.highlightOn && root.shape.c0 !== undefined) ? root.shape.c0 : root.shape.c) : "#FFFFFF"
+        baseColor: root.valid ? ((!root.highlightOn && root.shape.c0 !== undefined) ? root.shape.c0
+            : (root.partHighlighted ? (root.shape.ch !== undefined ? root.shape.ch : root.shape.c) : root.shape.c)) : "#FFFFFF"
         opacity: root.finalOpacity
         alphaMode: PrincipledMaterial.Blend
     }

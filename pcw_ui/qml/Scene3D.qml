@@ -272,6 +272,7 @@ Item {
                         model: partNode.modelData.authored === true ? [] : partNode.modelData.shapes
                         delegate: ShapeNode {
                             shape: modelData
+                            partUid: partNode.modelData.uid
                             castShadow: true
                             receiveShadow: true
                             sceneBridge: view.sceneBridge
@@ -286,6 +287,7 @@ Item {
                             model: partNode.modelData.gimbal || []
                             delegate: ShapeNode {
                                 shape: modelData
+                                partUid: partNode.modelData.uid
                                 castShadow: true
                                 receiveShadow: true
                                 sceneBridge: view.sceneBridge

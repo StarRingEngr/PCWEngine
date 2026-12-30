@@ -54,6 +54,64 @@ Item {
         RingsOverlay { anchors.fill: parent; sceneBridge: backend ? backend.sceneBridge : null }
     }
 
+    // v7 damage overlay: world-anchored HP labels projected from 3D each frame (alive parts only)
+    Item {
+        id: damageOverlayLayer
+        anchors.fill: parent; z: 3
+        visible: backend.isShipView && backend.damageOverlay
+        Repeater {
+            model: backend.overlayLabels || []
+            delegate: Rectangle {
+                x: Number(modelData.x !== undefined ? modelData.x : 4)
+                y: Number(modelData.y !== undefined ? modelData.y : 52)
+                width: Number(modelData.w !== undefined ? modelData.w : 96)
+                height: Number(modelData.h !== undefined ? modelData.h : 18)
+                radius: 0
+                color: "#D0081018"; border.width: 1; border.color: modelData.color || Theme.line
+                Rectangle { x: 0; y: 0; width: 3; height: parent.height; color: modelData.color || Theme.line }
+                Text { id: lblTxt; x: 7; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 10; elide: Text.ElideRight
+                    text: (modelData.text || "") + " · " + (modelData.state || ""); color: Theme.text; font.family: Theme.fontNumeric; font.pixelSize: 9 }
+            }
+        }
+        // legend (self-explanatory)
+        Rectangle {
+            x: 12; y: 52; width: legend.implicitWidth + 16; height: 22; color: "#CC081018"; border.width: 1; border.color: Theme.line; visible: (backend.overlayLabels || []).length > 0
+            Text { id: legend; anchors.centerIn: parent; text: "损伤叠加 F6：绿 ≥70% · 黄 35–70% · 红 <35% · 点击零件查看详情"; color: Theme.textSecondary; font.family: Theme.fontFamily; font.pixelSize: 9 }
+        }
+    }
+
+    // v7 part detail (single window, fixed overlay; click blank or × closes)
+    Rectangle {
+        id: partDetailPanel
+        property var pd: backend.partDetail || ({})
+        visible: backend.isShipView && Object.keys(pd).length > 0
+        x: parent.width - width - 12; y: 56; width: 328
+        height: detailCol.implicitHeight + 36; radius: 0; z: 42
+        color: "#E60A1016"; border.width: 1; border.color: Theme.accentBright
+        Rectangle { width: 4; height: parent.height; color: Theme.accent }
+        // Consume clicks/hover/wheel over the panel body so they never fall through to viewMouse.
+        MouseArea {
+            anchors.fill: parent; z: 0
+            acceptedButtons: Qt.AllButtons
+            hoverEnabled: true
+            preventStealing: true
+            onPressed: function(mouse) { mouse.accepted = true }
+            onReleased: function(mouse) { mouse.accepted = true }
+            onPositionChanged: function(mouse) { mouse.accepted = true }
+            onWheel: function(wheel) { wheel.accepted = true }
+        }
+        Rectangle { x: 8; y: 6; width: parent.width - 16; height: 20; color: Theme.inkElevated
+            Text { x: 4; anchors.verticalCenter: parent.verticalCenter; text: "零件详情 · #" + (partDetailPanel.pd.uid !== undefined ? partDetailPanel.pd.uid : "?") + " · " + (partDetailPanel.pd.status || ""); color: partDetailPanel.pd.tone || Theme.text; font.family: Theme.fontFamily; font.pixelSize: 11; font.weight: Font.DemiBold }
+            SquareButton { anchors.right: parent.right; width: 38; height: 18; text: "关闭"; onClicked: backend.selectPartByUid(-1) }
+        }
+        Column {
+            id: detailCol; x: 12; y: 32; width: parent.width - 24; spacing: 3
+            Repeater { model: partDetailPanel.pd.lines || []
+                delegate: Text { width: detailCol.width; text: modelData; color: Theme.textSecondary; font.family: Theme.fontFamily; font.pixelSize: 10; wrapMode: Text.Wrap }
+            }
+        }
+    }
+
     MouseArea {
         id: viewMouse
         anchors.fill: parent; z: 2
@@ -64,7 +122,7 @@ Item {
             var bn = mouse.button === Qt.LeftButton ? "left" : (mouse.button === Qt.RightButton ? "right" : "middle")
             backend.mousePress(mouse.x, mouse.y, bn)
         }
-        onPositionChanged: function(mouse) { if (pressed) backend.mouseMove(mouse.x, mouse.y) }
+        onPositionChanged: function(mouse) { if (pressed) backend.mouseMove(mouse.x, mouse.y); else backend.mouseHover(mouse.x, mouse.y) }
         onReleased: function(mouse) {
             var bn = mouse.button === Qt.LeftButton ? "left" : (mouse.button === Qt.RightButton ? "right" : "middle")
             backend.mouseRelease(mouse.x, mouse.y, bn)
@@ -86,6 +144,8 @@ Item {
             Text { anchors.centerIn: parent; text: "MOCK v5"; color: Theme.propBright; font.family: Theme.fontNumeric; font.pixelSize: 9 } }
         Rectangle { visible: !backend.serviceReady; width: 86; height: 20; color: "#2A1113"; border.width: 1; border.color: Theme.danger; anchors.verticalCenter: parent.verticalCenter
             Text { anchors.centerIn: parent; text: "核心未就绪"; color: Theme.danger; font.family: Theme.fontFamily; font.pixelSize: 9 } }
+        Rectangle { visible: backend.serviceReady && !backend.hasControl; width: 158; height: 20; color: "#2A1113"; border.width: 1; border.color: Theme.danger; anchors.verticalCenter: parent.verticalCenter
+            Text { anchors.centerIn: parent; text: "无控制 / 主控制器已毁"; color: Theme.danger; font.family: Theme.fontFamily; font.pixelSize: 9 } }
     }
     Row {
         anchors.right: parent.right; anchors.rightMargin: 10; y: 10; z: 32; spacing: 5
@@ -103,6 +163,7 @@ Item {
         SquareButton { width: 46; height: 26; text: "浮窗"; active: backend.panelsVisible; onClicked: backend.togglePanels() }
         SquareButton { width: 62; height: 26; text: "浮窗菜单"; active: page.panelMenuOpen; onClicked: page.panelMenuOpen = !page.panelMenuOpen }
         SquareButton { width: 46; height: 26; text: "设置"; onClicked: backend.toggleSettings() }
+        SquareButton { width: 88; height: 26; text: "损伤叠加:" + (backend.damageOverlay ? "开" : "关"); active: backend.damageOverlay; onClicked: backend.toggleDamageOverlay() }
         SquareButton { width: 46; height: 26; text: "帮助"; onClicked: backend.toggleHelp() }
     }
 
@@ -186,7 +247,7 @@ Item {
         minW: 230; minH: 110
         Flickable { anchors.fill: parent; anchors.margins: 8; clip: true; contentWidth: width; contentHeight: hpCol.implicitHeight
             Column { id: hpCol; width: parent.width; spacing: 6
-                Text { width: parent.width; text: "HP 取核心 Derived.parts；UI 不预扣、不本地判定损毁"; color: Theme.textTertiary; font.family: Theme.fontFamily; font.pixelSize: 10 }
+                Text { width: parent.width; text: "HP 取核心 Derived.parts/assemblies；UI 不预扣、不本地判定损毁（F6 叠加层只读）"; color: Theme.textTertiary; font.family: Theme.fontFamily; font.pixelSize: 10; wrapMode: Text.Wrap }
                 Repeater { model: backend.hpModel || []
                     delegate: Rectangle {
                         width: hpCol.width; height: 42; color: Theme.inkSunken; border.width: 1; border.color: modelData.destroyed ? Theme.danger : Theme.line; radius: 0
@@ -195,7 +256,7 @@ Item {
                         Text { anchors.right: parent.right; anchors.rightMargin: 8; y: 6; text: modelData.statusText; color: modelData.barColor; font.family: Theme.fontFamily; font.pixelSize: 10 }
                         Rectangle { x: 9; y: 24; width: parent.width - 18; height: 5; color: "#1A232E"; radius: 0
                             Rectangle { width: parent.width * Math.max(0, Math.min(1, Number(modelData.pct) / 100.0)); height: parent.height; color: modelData.barColor; radius: 0 } }
-                        Text { x: 9; y: 31; text: "HP " + modelData.hp + " / " + modelData.maxHp; color: Theme.textTertiary; font.family: Theme.fontNumeric; font.pixelSize: 9 }
+                        Text { x: 9; y: 31; text: "HP " + modelData.hp + " / " + modelData.maxHp + (modelData.assemblyId !== null && modelData.assemblyId !== undefined ? " · 集合体 #" + modelData.assemblyId : " · 不属于任何集合体"); color: Theme.textTertiary; font.family: Theme.fontNumeric; font.pixelSize: 9 }
                     }
                 }
             }
@@ -235,17 +296,18 @@ Item {
     }
     FloatingPanel {
         id: freeAsmPanel
-        panelId: "v5_freeAsm"; title: "自由集合体"; subtitle: "不并入主 HUD"
-        fallback: ({ "x": 14, "y": 372, "w": 268, "h": 168, "collapsed": true, "visible": true, "z": 6 })
-        forceHidden: !backend.panelsVisible || (backend.freeAssemblies || []).length === 0
+        panelId: "v5_freeAsm"; title: "集合体 / 碎片"; subtitle: "主集合体 + 自由集合体（不并入主 HUD）"
+        fallback: ({ "x": 14, "y": 372, "w": 292, "h": 196, "collapsed": true, "visible": true, "z": 6 })
+        forceHidden: !backend.panelsVisible || (backend.assemblies || []).length === 0
         minW: 220; minH: 100
         Flickable { anchors.fill: parent; anchors.margins: 8; clip: true; contentWidth: width; contentHeight: faCol.implicitHeight
             Column { id: faCol; width: parent.width; spacing: 4
-                Text { width: parent.width; text: "独立下落/触地；不计入主 HUD 质量与 Δv"; color: Theme.textTertiary; font.family: Theme.fontFamily; font.pixelSize: 9; wrapMode: Text.Wrap }
-                Repeater { model: backend.freeAssemblies || []
-                    delegate: Rectangle { width: faCol.width; height: 34; color: Theme.inkSunken; border.width: 1; border.color: modelData.alive ? Theme.line : Theme.danger
-                        Text { x: 6; y: 4; text: "自由集合体 #" + modelData.id + (modelData.alive ? "" : " · 已损毁"); color: Theme.text; font.family: Theme.fontFamily; font.pixelSize: 10 }
-                        Text { x: 6; y: 18; text: "质量 " + Number(modelData.mass_kg || 0).toFixed(1) + " kg · ALT " + Number(modelData.min_altitude_m || 0).toFixed(1) + " m"; color: Theme.textTertiary; font.family: Theme.fontNumeric; font.pixelSize: 9 }
+                Text { width: parent.width; text: "子集合体独立 6-DOF、无控制权；质量不计入主 HUD；落地状态取核心 Derived"; color: Theme.textTertiary; font.family: Theme.fontFamily; font.pixelSize: 9; wrapMode: Text.Wrap }
+                Repeater { model: backend.assemblies || []
+                    delegate: Rectangle { width: faCol.width; height: 46; color: Theme.inkSunken; border.width: 1; border.color: modelData.alive ? Theme.line : Theme.danger
+                        Text { x: 6; y: 4; text: (modelData.primary ? "主集合体 #" : "自由集合体 #") + modelData.id + (modelData.controlled ? " · 控制中" : " · 无控") + (modelData.alive ? "" : " · 已损毁"); color: Theme.text; font.family: Theme.fontFamily; font.pixelSize: 10 }
+                        Text { x: 6; y: 18; text: "零件 " + (modelData.part_uids || []).length + " 个 · 质量 " + Number(modelData.mass_kg || 0).toFixed(1) + " kg · " + (modelData.on_ground ? "已落地" : "空中") + " · ALT " + Number(modelData.min_altitude_m || 0).toFixed(1) + " m"; color: Theme.textTertiary; font.family: Theme.fontNumeric; font.pixelSize: 9 }
+                        Text { x: 6; y: 31; text: "控制能力 " + (modelData.control_capable ? "有" : "无") + " · 控制器 " + JSON.stringify(modelData.controller_uids || []) + (modelData.reference_area_m2 !== undefined ? " · 迎风面积 " + Number(modelData.reference_area_m2 || 0).toFixed(2) + " m²" : ""); color: Theme.textTertiary; font.family: Theme.fontNumeric; font.pixelSize: 8 }
                     }
                 }
             }

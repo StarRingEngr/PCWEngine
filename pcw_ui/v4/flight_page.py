@@ -47,19 +47,36 @@ def _user_config_dir() -> Path:
 def flight_v4_panel_defaults(width: float = 1400.0, height: float = 860.0) -> Dict[str, Dict[str, Any]]:
     """Default floating panel layout for the v4 flight page (fits 1360x800 windows).
 
-    Left: HP (58..316), stage/engine (326..522), events (532..790).
+    Left: HP (58..316), stage (326..522), events (532..790).
     Right: telemetry (58..342), flight data (352..790).
+    Middle (dynamic, hidden on normal ship view): free assemblies + planet view.
     """
     top = 58.0
     right_w = 324.0
     right_x = max(14.0, float(width) - right_w - 14.0)
+    mid_x = 318.0
+    mid_w = 292.0
     return {
         "telemetry": {"x": right_x, "y": top, "w": right_w, "h": 284.0, "collapsed": False, "visible": True, "z": 4, "snap": "right"},
         "data": {"x": right_x, "y": top + 294.0, "w": right_w, "h": 438.0, "collapsed": False, "visible": True, "z": 3, "snap": "right"},
         "hp": {"x": 14.0, "y": top, "w": 292.0, "h": 258.0, "collapsed": False, "visible": True, "z": 4, "snap": "left"},
         "stage": {"x": 14.0, "y": top + 268.0, "w": 292.0, "h": 196.0, "collapsed": False, "visible": True, "z": 3, "snap": "left"},
         "events": {"x": 14.0, "y": top + 474.0, "w": 292.0, "h": 258.0, "collapsed": False, "visible": True, "z": 3, "snap": "left"},
+        "freeAsm": {"x": mid_x, "y": top, "w": mid_w, "h": 196.0, "collapsed": False, "visible": True, "z": 6, "snap": ""},
+        "planet": {"x": mid_x, "y": top + 206.0, "w": mid_w, "h": 248.0, "collapsed": False, "visible": True, "z": 12, "snap": ""},
     }
+
+
+# QML panels identify themselves as v5_*; persisted/default layout keys stay short.
+FLIGHT_PANEL_ALIASES = {
+    "v5_telemetry": "telemetry",
+    "v5_data": "data",
+    "v5_hp": "hp",
+    "v5_stage": "stage",
+    "v5_events": "events",
+    "v5_freeAsm": "freeAsm",
+    "v5_planet": "planet",
+}
 
 
 def _num(v: Any, default: float = 0.0) -> float:
@@ -82,6 +99,41 @@ def _fmt(v: Any, decimals: int = 1) -> str:
     if not math.isfinite(f):
         return "—"
     return f"{f:,.{decimals}f}"
+
+
+def _blend_hex(base: str, tint: str, t: float) -> str:
+    """Blend two #RRGGBB colours; used so damage overlay tints stay light and never paint whole hull green."""
+    try:
+        a = base.lstrip("#")
+        b = tint.lstrip("#")
+        if len(a) != 6 or len(b) != 6:
+            return base
+        k = max(0.0, min(1.0, float(t)))
+        out = []
+        for i in (0, 2, 4):
+            va = int(a[i:i + 2], 16)
+            vb = int(b[i:i + 2], 16)
+            out.append(f"{int(round(va + (vb - va) * k)):02X}")
+        return "#" + "".join(out)
+    except Exception:
+        return base
+
+
+def _hp_label_color(frac: float) -> str:
+    if frac >= 0.7:
+        return "#86D9AE"
+    if frac >= 0.35:
+        return "#E8C547"
+    return "#E0604A"
+
+
+def _overlay_part_color(base: str, frac: float) -> str:
+    """Lightweight damage tint: keep the part's base colour and mix in a small HP-band tint."""
+    if frac >= 0.7:
+        return _blend_hex(base, "#5FBF8A", 0.26)
+    if frac >= 0.35:
+        return _blend_hex(base, "#D6B24C", 0.38)
+    return _blend_hex(base, "#D0604A", 0.50)
 
 
 def _vec(v: Any, default=(0.0, 0.0, 0.0)) -> Tuple[float, float, float]:
@@ -132,6 +184,14 @@ def _quat_rotate(q: Sequence[float], v: Sequence[float]) -> Tuple[float, float, 
         vy + w * ty + (z * tx - x * tz),
         vz + w * tz + (x * ty - y * tx),
     )
+
+
+def _quat_inv(q: Sequence[float]) -> Tuple[float, float, float, float]:
+    w, x, y, z = q
+    n2 = w * w + x * x + y * y + z * z
+    if n2 < 1e-12:
+        return (1.0, 0.0, 0.0, 0.0)
+    return (w / n2, -x / n2, -y / n2, -z / n2)
 
 
 def _quat_to_mat4(q: Sequence[float]) -> Tuple[Tuple[float, float, float], Tuple[float, float, float], Tuple[float, float, float]]:
@@ -220,6 +280,7 @@ EVENT_LABELS = {
     "Liftoff": ("离台", "#7CFFF2"),
     "StructuralBreakup": ("结构断裂", "#FF5D5D"),
     "ComponentSeparated": ("部件分离", "#FFB347"),
+    "AssemblyCollision": ("集合体碰撞", "#FF8C42"),
     "CommandRejected": ("命令被拒绝", "#FFB347"),
 }
 
@@ -282,6 +343,22 @@ class FlightPageController(QObject):
         self._target_az = 0.0
         self._target_el = 90.0
         self._target_roll = 0.0
+        # v7 UI-only state (derived from protocol/Derived; never physics)
+        self._blue_theta = 90.0
+        self._blue_base_az = 0.0
+        self._damage_overlay = False
+        self._selected_uid = -1
+        self._hover_uid = -1
+        self._press_xy: Optional[Tuple[float, float]] = None
+        self._part_detail: Dict[str, Any] = {}
+        self._all_assemblies: List[Dict[str, Any]] = []
+        self._assemblies_by_id: Dict[int, Dict[str, Any]] = {}
+        self._part_detail_map: Dict[int, Dict[str, Any]] = {}
+        self._connections: List[Dict[str, Any]] = []
+        self._overlay_labels: List[Dict[str, Any]] = []
+        self._overlay_sig = ""
+        self._controlled_assembly_id: Optional[int] = 0
+        self._has_control = True
         self._last_sent_target: Optional[Tuple[float, float, float]] = None
         self._stage_index = 1
         self._stage_armed_ignited = False
@@ -353,8 +430,9 @@ class FlightPageController(QObject):
         self._input_map = self._settings.input_map
         self._input_state = imap.InputState()
         self._ring_visible = bool(self._settings.option("rings_visible"))
+        self._damage_overlay = bool(self._settings.option("damage_overlay"))
         panels = flight_v4_panel_defaults(width, height)
-        self._layout_store = LayoutStore("flight_v5", panels, layout_path)
+        self._layout_store = LayoutStore("flight_v5", panels, layout_path, aliases=FLIGHT_PANEL_ALIASES)
         self._layout = LayoutBridge(self._layout_store, self)
 
         self._scene = sa.V4SceneView(self, app=qts.FLIGHT_APP, external_view=view, width=width, height=height, layout=self._layout)
@@ -589,28 +667,53 @@ class FlightPageController(QObject):
         self._free_parts_static = out
 
     def _scene_parts_with_free(self) -> List[Dict[str, Any]]:
-        parts = copy.deepcopy(self._parts_static)
-        if not self._free_parts_static:
-            return parts
+        """Render parts for primary + every alive free assembly from Derived only.
+
+        Free-assembly parts are placed in the primary rocket-local render frame:
+        ``local' = R_p^-1 * (R_f * local_f + (pos_f - pos_p))`` and carry their relative
+        render quaternion so each assembly keeps its own attitude.  No physics here.
+        """
+        if not self._all_assemblies:
+            return copy.deepcopy(self._parts_static)
+        prim = next((a for a in self._all_assemblies if isinstance(a, dict) and a.get("primary")), None)
+        prim_uids = {int(u) for u in (prim.get("part_uids") or [])} if prim is not None else None
+        parts = [copy.deepcopy(p) for p in self._parts_static if prim_uids is None or int(p.get("uid", -1)) in prim_uids]
         com = _vec(self._com_cur)
-        by_id = {int(a.get("id", -1)): a for a in self._free_assemblies if isinstance(a, dict)}
-        for p in self._free_parts_static:
-            aid = int(p.get("_free_assembly_id", -1))
-            a = by_id.get(aid)
-            if not a or not a.get("alive", True):
+        ppos = _vec(self._position_frame)
+        q_p = _quat_inv(self._quat_att)
+        for a in self._all_assemblies:
+            if not isinstance(a, dict) or a.get("primary") or not a.get("alive", True):
                 continue
             fpos = _vec(a.get("position_frame_m"))
-            ppos = _vec(self._position_frame)
-            # environment translation for a body at fpos relative to primary at ppos (negated offset -> displacement)
-            disp = fr.scene_offset_from_frames(fpos, ppos if fr.vec_len(ppos) > 1e5 or fr.vec_len(fpos) > 1e5 else None)
-            rel = (-disp[0], -disp[1], -disp[2])
-            if fr.vec_len(fpos) < 1e5 and fr.vec_len(ppos) < 1e5:
-                rel = (fpos[0] - ppos[0], fpos[1] - ppos[1], fpos[2] - ppos[2])
-            rl = p.get("_free_rel_local") or [0.0, 0.0, 0.0]
-            cp = copy.deepcopy(p)
-            cp["position_local_m"] = [com[0] + rel[0] + rl[0], com[1] + rel[1] + rl[1], com[2] + rel[2] + rl[2]]
-            cp.pop("_free_rel_local", None)
-            parts.append(cp)
+            delta = (fpos[0] - ppos[0], fpos[1] - ppos[1], fpos[2] - ppos[2])
+            if fr.vec_len(fpos) > 1e5 or fr.vec_len(ppos) > 1e5:
+                disp = fr.scene_offset_from_frames(fpos, ppos)
+                delta = (-disp[0], -disp[1], -disp[2])
+            q_f = fr.attitude_render_from_core(a.get("attitude") or [1.0, 0.0, 0.0, 0.0])
+            q_rel = _quat_mul(q_p, q_f)
+            aparts = a.get("parts") if isinstance(a.get("parts"), list) and a.get("parts") else None
+            if aparts is None:
+                aparts = [self._part_detail_map.get(int(u)) for u in (a.get("part_uids") or [])]
+            for p in aparts:
+                if not isinstance(p, dict):
+                    continue
+                uid = int(p.get("uid", -1))
+                base = self._part_detail_map.get(uid) or p
+                cp = copy.deepcopy(base)
+                if p is not base:
+                    for k in ("hp", "max_hp", "mass_kg", "position_local_m", "assembly_id"):
+                        if p.get(k) is not None:
+                            cp[k] = p.get(k)
+                cp["assembly_id"] = int(a.get("id", -1))
+                lf = _vec(p.get("position_local_m"))
+                rlf = _quat_rotate(q_f, lf)
+                in_world = (delta[0] + rlf[0], delta[1] + rlf[1], delta[2] + rlf[2])
+                in_primary = _quat_rotate(q_p, in_world)
+                cp["position_local_m"] = [com[0] + in_primary[0], com[1] + in_primary[1], com[2] + in_primary[2]]
+                cp["_render_quat"] = [round(float(v), 6) for v in q_rel]
+                cp["_free_assembly_id"] = int(a.get("id", -1))
+                cp["color"] = base.get("color") or "#8A97A8"
+                parts.append(cp)
         return parts
 
     def _analysis_from_pkg(self, pkg: Any) -> Dict[str, Any]:
@@ -647,6 +750,11 @@ class FlightPageController(QObject):
         self._com_render = list(com)
         self._last_scene_com = [999.0, 999.0, 999.0]
         self._hp_state = {}
+        self._selected_uid = -1
+        self._hover_uid = -1
+        self._part_detail = {}
+        self._overlay_labels = []
+        self._overlay_sig = ""
         for p in parts:
             uid = int(p.get("uid", 0))
             self._hp_state[uid] = {"hp": _num(p.get("hp"), _num(p.get("max_hp"), 100.0)), "max_hp": _num(p.get("max_hp"), 100.0), "destroyed": False}
@@ -701,6 +809,17 @@ class FlightPageController(QObject):
     def _g_throttle_core(self): return (None if self._throttle_core is None else float(self._throttle_core))
     def _g_launch_site(self): return dict(self._launch_site)
     def _g_free_assemblies(self): return [dict(a) for a in self._free_assemblies]
+    def _g_damage_overlay(self): return bool(self._damage_overlay)
+    def _g_overlay_labels(self): return [dict(x) for x in self._overlay_labels]
+    def _g_part_detail(self): return dict(self._part_detail)
+    def _g_has_control(self): return bool(self._has_control)
+    def _g_assemblies_all(self): return [dict(a) for a in self._all_assemblies]
+
+    damageOverlay = Property(bool, _g_damage_overlay, notify=hudChanged)
+    overlayLabels = Property("QVariantList", _g_overlay_labels, notify=hudChanged)
+    partDetail = Property("QVariantMap", _g_part_detail, notify=hudChanged)
+    hasControl = Property(bool, _g_has_control, notify=hudChanged)
+    assemblies = Property("QVariantList", _g_assemblies_all, notify=hudChanged)
     hudExpanded = Property(bool, _g_hud_expanded, notify=hudChanged)
     throttleCore = Property("QVariant", _g_throttle_core, notify=hudChanged)
     launchSite = Property("QVariantMap", _g_launch_site, notify=hudChanged)
@@ -724,7 +843,7 @@ class FlightPageController(QObject):
     def _p_key_rows(self):
         return [dict(r) for r in self._input_map.help_rows()]
     def _p_help_rows(self): return self._input_map.help_rows()
-    def _p_rings_visible(self): return bool(self._ring_visible)
+    def _p_rings_visible(self): return bool(self._ring_visible and self._has_control)
     def _p_panel_items(self):
         out = []
         for pid, title in (("telemetry", "遥测"), ("data", "飞行数据"), ("hp", "部件 HP"), ("stage", "分级"), ("events", "事件流")):
@@ -891,9 +1010,12 @@ class FlightPageController(QObject):
                 self._throttle_core = None
         if self._throttle_core is not None:
             self._throttle = float(self._throttle_core)
-        # v5 free assemblies from core Derived
+        # v5/v7 assemblies + connections from core Derived (read-only projection)
         if isinstance(derived.get("assemblies"), list):
-            self._free_assemblies = [copy.deepcopy(a) for a in derived["assemblies"] if isinstance(a, dict) and not a.get("primary")]
+            self._all_assemblies = [copy.deepcopy(a) for a in derived["assemblies"] if isinstance(a, dict)]
+            self._free_assemblies = [a for a in self._all_assemblies if not a.get("primary")]
+        if isinstance(derived.get("connections"), list):
+            self._connections = copy.deepcopy([c for c in derived["connections"] if isinstance(c, dict)])
         self._position_frame = _vec(derived.get("position_frame_m"))
         if self._launch_position is None and fr.vec_len(self._position_frame) > 0.0:
             self._launch_position = list(self._position_frame)
@@ -912,39 +1034,65 @@ class FlightPageController(QObject):
                 self._target_az = _num(tgt.get("azimuth_deg"), self._target_az)
                 self._target_el = _num(tgt.get("elevation_deg"), self._target_el)
                 self._target_roll = _num(tgt.get("roll_deg"), self._target_roll)
+                if self._drag.get("mode") != "ring_blue":
+                    try:
+                        self._blue_theta = gizmo.blue_theta_from_target(self._target_az, self._target_el, self._blue_base_az, self._blue_theta)
+                    except Exception:
+                        pass
         # engines + active
         engs = derived.get("engines") if isinstance(derived.get("engines"), list) else []
         self._engine_active = any(bool(e.get("active")) for e in engs if isinstance(e, dict))
-        # HP parts
-        parts_ev = derived.get("parts") if isinstance(derived.get("parts"), list) else []
+        # v7: control authority + assemblies index (Derived only)
+        self._update_control_state(derived)
+        self._rebuild_assembly_index()
+        # HP parts: Derived.parts + every alive part under Derived.assemblies[].parts
+        rows_all: List[Dict[str, Any]] = []
+        if isinstance(derived.get("parts"), list):
+            rows_all.extend(r for r in derived["parts"] if isinstance(r, dict))
+        for a in self._all_assemblies:
+            for p in a.get("parts") or []:
+                if isinstance(p, dict):
+                    rows_all.append(p)
         changed = False
-        if parts_ev:
-            for row in parts_ev:
-                if not isinstance(row, dict):
-                    continue
-                uid = int(row.get("uid", -1))
-                rec = self._hp_state.setdefault(uid, {"hp": 100.0, "max_hp": 100.0, "destroyed": False})
-                hp = _num(row.get("hp"), rec.get("hp", 100.0))
-                max_hp = _num(row.get("max_hp"), rec.get("max_hp", 100.0))
-                destroyed = bool(row.get("destroyed", hp <= 0.0))
-                if abs(hp - _num(rec.get("hp"), -1.0)) > 1e-6 or destroyed != bool(rec.get("destroyed")) or abs(max_hp - _num(rec.get("max_hp"), -1.0)) > 1e-6:
-                    changed = True
-                rec.update({"hp": hp, "max_hp": max_hp, "destroyed": destroyed})
+        for row in rows_all:
+            uid = int(row.get("uid", -1))
+            rec = self._hp_state.setdefault(uid, {"hp": 100.0, "max_hp": 100.0, "destroyed": False, "assembly_id": None})
+            hp = _num(row.get("hp"), rec.get("hp", 100.0))
+            max_hp = _num(row.get("max_hp"), rec.get("max_hp", 100.0))
+            destroyed = bool(row.get("destroyed", hp <= 0.0))
+            aid = None if destroyed else row.get("assembly_id", rec.get("assembly_id"))
+            if abs(hp - _num(rec.get("hp"), -1.0)) > 1e-6 or destroyed != bool(rec.get("destroyed")) or abs(max_hp - _num(rec.get("max_hp"), -1.0)) > 1e-6 or aid != rec.get("assembly_id"):
+                changed = True
+            rec.update({"hp": hp, "max_hp": max_hp, "destroyed": destroyed, "assembly_id": aid})
         if changed:
             self._rebuild_hp_model()
             self._hp_changed = True
-        # events
+        # Stage index is authoritative from core Derived.current_stage (event text may arrive later).
+        cs = derived.get("current_stage")
+        stage_changed = False
+        if cs is not None:
+            try:
+                idx = max(1, int(cs))
+                if idx != int(self._stage_index):
+                    self._stage_index = idx
+                    stage_changed = True
+            except (TypeError, ValueError):
+                pass
+        self._refresh_selected_part()
+        # events (each _handle_event emits stateChanged so event stream + stage panel refresh)
         for ev in events or []:
             self._handle_event(ev, derived)
         self._update_telemetry()
-        if changed:
+        if changed or stage_changed:
             self.stateChanged.emit()
 
     def _rebuild_hp_model(self) -> None:
-        names = {int(p.get("uid", 0)): str(p.get("name") or p.get("def")) for p in (self._analysis.get("parts") or [])}
-        colors = {int(p.get("uid", 0)): str(p.get("color") or "#8A97A8") for p in (self._analysis.get("parts") or [])}
         out: List[Dict[str, Any]] = []
         for uid, rec in sorted(self._hp_state.items()):
+            detail = self._part_detail_map.get(uid) or {}
+            an = next((p for p in (self._analysis.get("parts") or []) if int(p.get("uid", -1)) == uid), {})
+            nm = str(detail.get("name") or an.get("name") or an.get("def") or f"#{uid}")
+            col = str(detail.get("color") or an.get("color") or "#8A97A8")
             max_hp = max(1e-6, _num(rec.get("max_hp"), 100.0))
             hp = max(0.0, _num(rec.get("hp"), 0.0))
             frac = max(0.0, min(1.0, hp / max_hp))
@@ -962,11 +1110,225 @@ class FlightPageController(QObject):
                 status = "完好"
                 bar = "#7CFFF2"
             out.append({
-                "uid": uid, "name": names.get(uid, f"#{uid}"), "hp": round(hp, 1), "maxHp": round(max_hp, 1),
+                "uid": uid, "name": nm, "hp": round(hp, 1), "maxHp": round(max_hp, 1),
                 "pct": round(frac * 100.0, 1), "destroyed": destroyed, "statusText": status, "barColor": bar,
-                "color": "#5B626B" if destroyed else colors.get(uid, "#8A97A8"),
+                "assemblyId": rec.get("assembly_id") if not destroyed else None,
+                "color": "#5B626B" if destroyed else col,
             })
         self._hp_model = out
+
+    # ------------------------------------------------------------------ v7 derived/model helpers
+    def _update_control_state(self, derived: Dict[str, Any]) -> None:
+        """Control authority comes only from Derived (controlled_assembly_id / control_authority)."""
+        has_ctrl_asm = True
+        if "controlled_assembly_id" in derived:
+            cid = derived.get("controlled_assembly_id")
+            self._controlled_assembly_id = None if cid is None else int(cid)
+            has_ctrl_asm = self._controlled_assembly_id is not None
+        else:
+            ctrl = next((a for a in self._all_assemblies if isinstance(a, dict) and a.get("controlled")), None)
+            if ctrl is not None:
+                self._controlled_assembly_id = int(ctrl.get("id", 0))
+            else:
+                self._controlled_assembly_id = 0 if bool(derived.get("control_authority", True)) else None
+                has_ctrl_asm = self._controlled_assembly_id is not None
+        authority = bool(derived.get("control_authority", has_ctrl_asm))
+        self._has_control = bool(authority and has_ctrl_asm)
+
+    def _rebuild_assembly_index(self) -> None:
+        self._assemblies_by_id = {int(a.get("id", -1)): a for a in self._all_assemblies if isinstance(a, dict)}
+        pm: Dict[int, Dict[str, Any]] = {}
+        for a in self._all_assemblies:
+            aid = int(a.get("id", -1))
+            for p in a.get("parts") or []:
+                if isinstance(p, dict):
+                    pp = copy.deepcopy(p)
+                    pp["assembly_id"] = aid
+                    pp.setdefault("name", pp.get("def") or f"#{pp.get('uid')}")
+                    pp.setdefault("kind", "")
+                    pm[int(p.get("uid", -1))] = pp
+        analysis_by_uid = {int(p.get("uid", -1)): p for p in (self._analysis.get("parts") or []) if isinstance(p, dict)}
+        # fallback for protocol producers without per-assembly parts[] (e.g. v5 mock): synthesize layout from analysis
+        for a in self._all_assemblies:
+            if a.get("parts"):
+                continue
+            aid = int(a.get("id", -1))
+            ac = _vec(a.get("com_local_m"))
+            for u in a.get("part_uids") or []:
+                uid = int(u)
+                ap = analysis_by_uid.get(uid)
+                if ap is None:
+                    continue
+                pp = copy.deepcopy(ap)
+                pos = _vec(ap.get("position_local_m"))
+                if not a.get("primary"):
+                    pos = [pos[0] - ac[0], pos[1] - ac[1], pos[2] - ac[2]]
+                pp["position_local_m"] = pos
+                pp["assembly_id"] = aid
+                pp.setdefault("name", pp.get("def") or f"#{uid}")
+                pp.setdefault("kind", "")
+                pm[uid] = pp
+        for uid, rec in pm.items():
+            ap = analysis_by_uid.get(uid) or {}
+            for k in ("color", "def", "kind", "name", "height_m", "r_bottom_m", "r_top_m", "properties", "engine_geometry", "max_hp"):
+                if rec.get(k) is None and ap.get(k) is not None:
+                    rec[k] = copy.deepcopy(ap[k])
+        self._part_detail_map = pm
+
+    def _refresh_selected_part(self) -> None:
+        if self._selected_uid < 0:
+            if self._part_detail:
+                self._part_detail = {}
+                self.hudChanged.emit()
+            return
+        new_pd = self._build_part_detail(self._selected_uid)
+        if new_pd != self._part_detail:
+            self._part_detail = new_pd
+            self.hudChanged.emit()
+
+    def _build_part_detail(self, uid: int) -> Dict[str, Any]:
+        """View-only detail assembled from Derived.parts / Derived.assemblies / Derived.connections."""
+        rec = self._hp_state.get(uid) or {}
+        pd = self._part_detail_map.get(uid)
+        an = next((p for p in (self._analysis.get("parts") or []) if int(p.get("uid", -1)) == uid), {})
+        src = pd or an
+        if not src and not rec:
+            return {}
+        destroyed = bool(rec.get("destroyed", False))
+        max_hp = max(1e-6, _num(rec.get("max_hp"), _num(src.get("max_hp"), 100.0)))
+        hp = 0.0 if destroyed else max(0.0, _num(rec.get("hp"), _num(src.get("hp"), max_hp)))
+        frac = max(0.0, min(1.0, hp / max_hp))
+        dmg_pct = round((1.0 - frac) * 100.0, 1)
+        if destroyed:
+            status, tone = "毁坏", "#E0604A"
+        elif frac < 0.35:
+            status, tone = "严重受损", "#E0604A"
+        elif frac < 0.7:
+            status, tone = "受损", "#E8C547"
+        else:
+            status, tone = "正常", "#4FD18B"
+        aid = None if destroyed else rec.get("assembly_id")
+        if aid is None and not destroyed:
+            aid = src.get("assembly_id")
+        asm = self._assemblies_by_id.get(int(aid)) if aid is not None else None
+        controlled = bool(asm.get("controlled")) if isinstance(asm, dict) else False
+        control_capable = bool(asm.get("control_capable")) if isinstance(asm, dict) else False
+        if destroyed:
+            ctrl_text = "已毁坏（不可拾取/不参与物理）"
+        elif controlled:
+            ctrl_text = "受控集合体（controlled）"
+        elif control_capable:
+            ctrl_text = "无控（control_capable，本工程不切换控制）"
+        else:
+            ctrl_text = "无控（子集合体）"
+        edges: List[Dict[str, Any]] = []
+        for c in self._connections:
+            if not isinstance(c, dict):
+                continue
+            pu, cu = c.get("parent_uid"), c.get("child_uid")
+            if pu is None or cu is None:
+                continue
+            if int(pu) == uid or int(cu) == uid:
+                role = "parent" if int(pu) == uid else "child"
+                edges.append({
+                    "edge_id": str(c.get("edge_id") or ""),
+                    "role": role,
+                    "parent_uid": int(pu), "parent_node": str(c.get("parent_node") or ""),
+                    "child_uid": int(cu), "child_node": str(c.get("child_node") or ""),
+                    "alive": bool(c.get("alive", True)),
+                    "reason_broken": c.get("reason_broken"),
+                    "text": f"{'parent' if role == 'parent' else 'child'} {c.get('edge_id', '')} · " + ("alive" if c.get("alive", True) else f"断开({c.get('reason_broken') or '?'})"),
+                })
+        mass = _num(src.get("mass_kg"), _num(src.get("dry_mass_kg"), 0.0)) if not destroyed else 0.0
+        lines = [
+            f"名称: {src.get('name') or ('#' + str(uid))}  (uid {uid})",
+            f"类型: {src.get('kind') or src.get('def') or '—'}",
+            f"所属集合体: {('#' + str(aid)) if aid is not None else '无（已毁/不属于任何集合体）'}",
+            f"HP: {hp:.1f} / {max_hp:.1f}  ·  损伤 {dmg_pct:.1f}%",
+            f"状态: {status}",
+            f"质量: {mass:.2f} kg  ·  推进剂: 核心未单列",
+            f"控制: {ctrl_text}",
+        ]
+        for e in edges:
+            lines.append("连接边: " + e["text"])
+        if not edges:
+            lines.append("连接边: 无")
+        return {
+            "uid": uid,
+            "name": str(src.get("name") or f"#{uid}"),
+            "kind": str(src.get("kind") or src.get("def") or ""),
+            "assembly_id": aid,
+            "hp": round(hp, 1), "max_hp": round(max_hp, 1), "pct": round(frac * 100.0, 1),
+            "damage_pct": dmg_pct, "status": status, "tone": tone,
+            "mass_kg": round(mass, 3), "controlled": controlled, "control_capable": control_capable,
+            "destroyed": destroyed, "edges": edges, "lines": lines,
+        }
+
+    def _update_overlay_labels(self) -> None:
+        labels: List[Dict[str, Any]] = []
+        if self._damage_overlay and self._scene is not None and self._view_mode == "ship":
+            seen = set()
+            raw: List[Dict[str, Any]] = []
+            for p in self._scene_parts_with_free():
+                uid = int(p.get("uid", 0))
+                if uid in seen:
+                    continue
+                seen.add(uid)
+                rec = self._hp_state.get(uid)
+                if not rec or rec.get("destroyed"):
+                    continue
+                max_hp = max(1e-6, _num(rec.get("max_hp"), 100.0))
+                frac = max(0.0, min(1.0, _num(rec.get("hp"), max_hp) / max_hp))
+                col = _hp_label_color(frac)
+                st = "正常" if frac >= 0.7 else ("受损" if frac >= 0.35 else "严重受损")
+                try:
+                    xy = self._scene.screen_position_of_uid(uid)
+                except Exception:
+                    xy = None
+                if xy is None:
+                    continue
+                txt = f"HP {frac * 100.0:.0f}%"
+                w = max(96.0, 7.0 * len(txt) + 11.0 * len(st) + 28.0)
+                h = 18.0
+                raw.append({"uid": uid, "ax": float(xy[0]), "ay": float(xy[1]), "w": w, "h": h,
+                            "text": txt, "state": st, "color": col})
+            try:
+                sw, sh = self._scene.screen_size()
+                sw, sh = float(sw), float(sh)
+            except Exception:
+                sw, sh = 1400.0, 860.0
+            placed: List[Tuple[float, float, float, float]] = []
+            for item in sorted(raw, key=lambda r: (r["ay"], r["ax"], r["uid"])):
+                w, h = item["w"], item["h"]
+                x0 = max(4.0, min(sw - w - 4.0, item["ax"] - w * 0.5))
+                y0 = max(50.0, min(sh - h - 4.0, item["ay"] - h - 8.0))
+                cands: List[Tuple[float, float]] = [(x0, y0)]
+                for k in range(1, 9):
+                    dy = k * (h + 4.0)
+                    cands.extend([(x0, max(50.0, y0 - dy)), (x0, min(sh - h - 4.0, y0 + dy))])
+                cands.append((max(4.0, min(sw - w - 4.0, x0 - w - 6.0)), y0))
+                cands.append((max(4.0, min(sw - w - 4.0, x0 + w + 6.0)), y0))
+                chosen = None
+                for cx, cy in cands:
+                    if cx < 4.0 or cx + w > sw - 4.0 or cy < 50.0 or cy + h > sh - 4.0:
+                        continue
+                    if all(cx + w + 2.0 <= px or px + pw + 2.0 <= cx or cy + h + 2.0 <= py or py + ph + 2.0 <= cy
+                           for (px, py, pw, ph) in placed):
+                        chosen = (cx, cy)
+                        break
+                if chosen is None:
+                    chosen = (x0, y0)
+                cx, cy = chosen
+                placed.append((cx, cy, w, h))
+                labels.append({"uid": item["uid"], "x": round(cx, 1), "y": round(cy, 1),
+                               "w": round(w, 1), "h": round(h, 1),
+                               "text": item["text"], "state": item["state"], "color": item["color"]})
+            labels.sort(key=lambda r: int(r["uid"]))
+        sig = json.dumps(labels, ensure_ascii=False, separators=(",", ":"))
+        if sig != self._overlay_sig:
+            self._overlay_sig = sig
+            self._overlay_labels = labels
+            self.hudChanged.emit()
 
     def _fx_now(self) -> float:
         return float(self._sim_time) if self.mock else time.monotonic()
@@ -1001,7 +1363,14 @@ class FlightPageController(QObject):
             if uid in self._hp_state:
                 self._hp_state[uid]["destroyed"] = True
                 self._hp_state[uid]["hp"] = 0.0
+                self._hp_state[uid]["assembly_id"] = None
             self._rebuild_hp_model()
+        elif kind == "StructuralBreakup":
+            pass
+        elif kind == "ComponentSeparated":
+            pass
+        elif kind == "AssemblyCollision":
+            pass
         elif kind == "PartDamaged":
             uid = int(_num(data.get("uid"), -1))
             if uid in self._hp_state:
@@ -1012,6 +1381,8 @@ class FlightPageController(QObject):
             idx = int(_num(data.get("stage"), self._stage_index))
             self._stage_index = max(1, idx)
             self._stage_armed_ignited = True
+        # Event stream / HP / stage bindings listen to stateChanged; emit after every event row.
+        self.stateChanged.emit()
 
     def _event_text(self, kind: str, data: Dict[str, Any]) -> str:
         def uid_name(uid: int) -> str:
@@ -1021,16 +1392,20 @@ class FlightPageController(QObject):
             return f"#{uid}"
         if kind == "PartDamaged":
             uid = int(_num(data.get("uid"), -1))
-            return f"{uid_name(uid)} HP {_fmt(data.get('hp'), 1)}/{_fmt(data.get('max_hp'), 1)}（-{_fmt(data.get('damage'), 1)}，{data.get('cause', '')}）"
+            aid = data.get("assembly_id")
+            atxt = f" · 集合体 #{aid}" if aid is not None else ""
+            return f"{uid_name(uid)} HP {_fmt(data.get('hp'), 1)}/{_fmt(data.get('max_hp'), 1)}（-{_fmt(data.get('damage'), 1)}，{data.get('cause', '')}）{atxt}"
         if kind == "PartDestroyed":
             uid = int(_num(data.get("uid"), -1))
-            return f"{uid_name(uid)} 损毁（{data.get('cause', '')}）"
+            aid = data.get("assembly_id")
+            atxt = f" · 原集合体 #{aid}" if aid is not None else ""
+            return f"{uid_name(uid)} 损毁（{data.get('cause', '')}）{atxt}"
         if kind == "Explosion":
             uid = int(_num(data.get("uid"), -1))
             return f"{uid_name(uid)} 爆炸 · 参考半径 {_fmt(data.get('radius_m'), 2)} m · 推进剂 {_fmt(data.get('propellant_mass_kg'), 1)} kg"
         if kind in ("GroundContact", "GroundImpact"):
             pts = data.get("points") if isinstance(data.get("points"), list) else []
-            spd = data.get("impact_speed_m_s", data.get("normal_impact_speed_m_s"))
+            spd = data.get("impact_speed_m_s", data.get("normal_impact_speed_m_s", data.get("impact_speed_mps")))
             aid = data.get("assembly_id")
             if data.get("free_assembly") or (aid is not None and int(_num(aid, 0)) != 0):
                 return f"自由集合体 #{aid} 触地 · 速度 {_fmt(spd, 2)} m/s"
@@ -1044,9 +1419,34 @@ class FlightPageController(QObject):
         if kind == "EngineShutdown":
             return f"发动机 {data.get('uid', '')} 关机"
         if kind == "StructuralBreakup":
-            return str(data.get("reason") or data.get("cause") or "结构断裂")
+            src = data.get("source_assembly_id", "?")
+            rem = data.get("removed_part_uid", "?")
+            cause = data.get("cause") or data.get("reason") or "part_destroyed"
+            comps = data.get("components") if isinstance(data.get("components"), list) else []
+            edges = data.get("edges_broken") if isinstance(data.get("edges_broken"), list) else []
+            ctxt = " / ".join(
+                f"#{c.get('assembly_id')}{'(主' + (',控' if c.get('controlled') else '') + ')' if c.get('primary') else ''} 零件{c.get('part_uids')}"
+                for c in comps if isinstance(c, dict)
+            )
+            return f"集合体 #{src} 拆分（移除 #{rem}，{cause}）：{ctxt}；断边 {len(edges)} 条"
         if kind == "ComponentSeparated":
-            return f"部件 #{data.get('uid', '?')} 分离"
+            aid = data.get("assembly_id", "?")
+            from_a = data.get("from_assembly_id", "?")
+            uids = data.get("part_uids") or []
+            rem = data.get("removed_part_uid", "?")
+            cause = data.get("cause") or ""
+            return f"新集合体 #{aid} 从 #{from_a} 分离 · 零件 {uids} · 移除 #{rem}" + (f"（{cause}）" if cause else "")
+        if kind == "AssemblyCollision":
+            a = data.get("a_assembly_id", "?")
+            b = data.get("b_assembly_id")
+            bkind = data.get("b_kind") or ("ground" if b is None else "assembly")
+            btxt = "地面" if (bkind == "ground" or b is None) else f"集合体 #{b}"
+            spd = data.get("relative_speed_mps", data.get("relative_speed_m_s"))
+            imp = data.get("impulse_n_s")
+            dmg = data.get("damage_hp")
+            pt = data.get("point_frame_m") if isinstance(data.get("point_frame_m"), list) else []
+            pts = ("(" + ", ".join(f"{_num(v, 0.0):.2f}" for v in pt[:3]) + ") m") if len(pt) >= 3 else "—"
+            return f"集合体 #{a} ↔ {btxt} 碰撞 · 相对速度 {_fmt(spd, 2)} m/s · 冲量 {_fmt(imp, 1)} N·s · 损伤 {_fmt(dmg, 1)} HP · 接触点 {pts}"
         keys = [k for k in ("reason", "cause", "message", "speed_m_s", "altitude_m") if k in data]
         if keys:
             return ", ".join(f"{k}={data[k]}" for k in keys)
@@ -1271,8 +1671,8 @@ class FlightPageController(QObject):
             "headingText": f"{(math.degrees(math.atan2(nose[0], -nose[2])) % 360.0):.0f}°",
             "verticalSpeedValue": vs,
             "engineAccent": "#FF9A3D" if active else "#8A97A8",
-            "controlAuthority": bool(d.get("control_authority", True)),
-            "controlAuthorityText": "飞控可用" if d.get("control_authority", True) else "失去控制权限（控制舱损毁）",
+            "controlAuthority": bool(self._has_control),
+            "controlAuthorityText": ("飞控可用" if self._has_control else "无控制 / 主控制器已毁"),
             "coreComContract": self._core_com_contract,
             "coreComText": "com_local_m + position_frame_m 已由核心提供" if self._core_com_contract else "核心 v4 质心/位置字段缺失（core_com_contract=false）",
             "comLocalText": f"({self._com_cur[0]:.3f}, {self._com_cur[1]:.3f}, {self._com_cur[2]:.3f}) m",
@@ -1303,7 +1703,11 @@ class FlightPageController(QObject):
         self._telemetry_rows = rows
 
     def _update_hp_colors_refresh(self) -> None:
-        """Refresh scene parts with HP-tinted colors; destroyed parts are removed from 3D."""
+        """Rebuild 3D parts from Derived.  Default: keep neutral part colours (no auto red tint).
+        Damage overlay ON: lightly tint alive parts by HP band (keep base colour, never flood
+        the whole hull in saturated green).  Destroyed parts are always removed from 3D
+        (HP panel keeps their record).
+        """
         if self._scene is None:
             return
         parts = []
@@ -1311,19 +1715,21 @@ class FlightPageController(QObject):
             uid = int(p.get("uid", 0))
             rec = self._hp_state.get(uid)
             if rec and rec.get("destroyed"):
-                # Destroyed parts are gone from the world: keep their HP row in the panel,
-                # but never leave a grey corpse glued to the live rocket.
                 continue
-            if rec:
+            if self._damage_overlay and rec:
                 max_hp = max(1e-6, _num(rec.get("max_hp"), 100.0))
-                frac = _num(rec.get("hp"), max_hp) / max_hp
-                if frac < 0.7:
-                    p["color"] = "#C96A4A" if frac >= 0.35 else "#A8483F"
+                frac = max(0.0, min(1.0, _num(rec.get("hp"), max_hp) / max_hp))
+                base_col = str(p.get("color") or "#8B98A8")
+                p["color"] = _overlay_part_color(base_col, frac)
             parts.append(p)
         com = self._com_render
-        self._scene.refresh_v4_parts(parts, com, pad_top_y=self._pad_top_y, ground_y=self._ground_y)
+        self._scene.refresh_v4_parts(
+            parts, com, selected_uid=self._selected_uid, hovered_uid=self._hover_uid,
+            pad_top_y=self._pad_top_y, ground_y=self._ground_y,
+        )
         self._last_scene_com = list(com)
         self._hp_changed = False
+        self._update_overlay_labels()
 
     def _update_scene_visuals(self, dt: float) -> None:
         sc = self._scene
@@ -1349,7 +1755,7 @@ class FlightPageController(QObject):
                 self._refresh_trajectory(silent=True)
             return
         need_parts = self._hp_changed or any(abs(self._com_render[i] - self._last_scene_com[i]) > 2e-5 for i in range(3))
-        f_sig = json.dumps([[a.get("id"), a.get("alive"), a.get("position_frame_m")] for a in self._free_assemblies], separators=(",", ":"))
+        f_sig = json.dumps([[a.get("id"), a.get("alive"), a.get("position_frame_m"), a.get("attitude")] for a in self._free_assemblies], separators=(",", ":"))
         if f_sig != self._free_scene_sig:
             self._free_scene_sig = f_sig
             need_parts = True
@@ -1361,8 +1767,10 @@ class FlightPageController(QObject):
         if pose_sig != self._last_pose_sig:
             self._last_pose_sig = pose_sig
             sc.set_v4_rocket_pose(self._quat_att, world_off)
-        # engines: strict core gimbal/dir use
+        # engines: strict core gimbal/dir use (plumes bound to controlled assembly only)
         engs = self._derived.get("engines") if isinstance(self._derived.get("engines"), list) else []
+        if not self._has_control:
+            engs = []
         engine_visual: List[Dict[str, Any]] = []
         plume_payload: List[Dict[str, Any]] = []
         com = self._com_render
@@ -1393,6 +1801,8 @@ class FlightPageController(QObject):
                 })
         if engine_visual:
             sc.push_engines(engine_visual)
+        elif self._last_plume_sig not in ("", "[]"):
+            sc.push_engines([])
         plume_sig = json.dumps(plume_payload, ensure_ascii=False, separators=(",", ":"))
         if plume_sig != self._last_plume_sig:
             self._last_plume_sig = plume_sig
@@ -1402,6 +1812,9 @@ class FlightPageController(QObject):
         self._rebuild_gizmo()
         # fx
         self._update_fx_shapes(dt)
+        # overlay labels are world-anchored: recompute after camera/pose updates too
+        if self._damage_overlay:
+            self._update_overlay_labels()
         # planet refresh if in planet view
         if self._view_mode == "planet" and self._sim_time - self._trajectory_last_poll >= 0.5:
             self._refresh_trajectory(silent=True)
@@ -1411,8 +1824,9 @@ class FlightPageController(QObject):
         if sc is None:
             return
         try:
-            if not self._ring_visible:
+            if not self._ring_visible or not self._has_control:
                 self._gizmo = None
+                self._ring_model = {}
                 if self._ring_sig != "hidden":
                     self._ring_sig = "hidden"
                     sc.set_rings_json("{}")
@@ -1500,12 +1914,16 @@ class FlightPageController(QObject):
             self._ensure_earth_texture()
             self._refresh_trajectory(silent=False)
             self._compute_planet_payload()
+            if self._damage_overlay:
+                self._update_overlay_labels()  # clears ship HP labels in planet view
         else:
             # ship camera was never modified while in planet view
             if self._scene is not None:
                 self._scene.camera.reset(snap=False)
                 self._scene.reset_view(snap=False)
             self._rebuild_gizmo()
+            if self._damage_overlay:
+                self._update_overlay_labels()
         self.stateChanged.emit()
         self.planetChanged.emit()
 
@@ -1760,6 +2178,8 @@ class FlightPageController(QObject):
         return any(self._input_map.is_action_down(st, a) for a in ("pitch_down", "pitch_up", "yaw_left", "yaw_right", "roll_left", "roll_right"))
 
     def _send_target_if_changed(self) -> None:
+        if not self._has_control:
+            return
         az = self._target_az % 360.0
         el = max(-90.0, min(90.0, self._target_el))
         roll = self._target_roll
@@ -1778,6 +2198,8 @@ class FlightPageController(QObject):
         self._rebuild_gizmo()
 
     def _send_throttle(self, force: bool = False) -> None:
+        if not self._has_control:
+            return
         th = max(0.0, min(1.0, float(self._throttle)))
         if not force and self._throttle_sent is not None and abs(th - self._throttle_sent) < 1e-5:
             return
@@ -1816,6 +2238,9 @@ class FlightPageController(QObject):
         self.setThrottle(base + float(delta))
 
     def _stage_activate(self) -> None:
+        if not self._has_control:
+            self._toast("无控制 / 主控制器已毁：分级命令未发送", "warning")
+            return
         if self._mock_runtime is not None:
             self._mock_runtime.queue_stage_activate()
             self._pull_mock_state()
@@ -1833,6 +2258,8 @@ class FlightPageController(QObject):
 
     def _apply_continuous_inputs(self, dt: float) -> None:
         if self._input_editing or self._help_open or self._settings_open or self._confirm_open:
+            return
+        if not self._has_control:
             return
         st = self._input_state
         held = self._input_map.is_action_down
@@ -1916,6 +2343,10 @@ class FlightPageController(QObject):
             if not auto_repeat:
                 self.toggleHelp()
             return True
+        if key == int(K.Key_F6.value):
+            if not auto_repeat:
+                self.toggleDamageOverlay()
+            return True
         if key == int(K.Key_V.value):
             self.toggleViewMode()
             return True
@@ -1989,13 +2420,14 @@ class FlightPageController(QObject):
     # ------------------------------------------------------------------ mouse / rings / cameras
     @Slot(float, float, str)
     def mousePress(self, x: float, y: float, button: str = "left") -> None:
+        self._press_xy = (float(x), float(y))
         self._drag = {"mode": None, "lx": float(x), "ly": float(y), "dx": 0.0, "dy": 0.0, "az": self._target_az, "el": self._target_el, "button": button}
         if self._view_mode == "planet":
             if button in ("left", "right", "middle"):
                 self._drag["mode"] = "planet_orbit"
             return
         if button == "left":
-            if self._ring_visible and self._gizmo is not None:
+            if self._ring_visible and self._gizmo is not None and self._has_control:
                 hit = gizmo.hit_test(self._gizmo, float(x), float(y))
                 if hit == "orange":
                     self._drag["mode"] = "ring_orange"
@@ -2003,18 +2435,84 @@ class FlightPageController(QObject):
                     self._drag["el"] = self._target_el
                     return
                 if hit == "blue":
+                    base_az = self._target_az % 360.0
+                    self._blue_base_az = base_az
+                    theta = gizmo.blue_theta_from_target(self._target_az, self._target_el, base_az, self._blue_theta)
+                    self._blue_theta = theta
                     self._drag["mode"] = "ring_blue"
-                    self._drag["az"] = self._target_az % 360.0
+                    self._drag["az"] = base_az
                     self._drag["el"] = self._target_el
+                    self._drag["base_az"] = base_az
+                    self._drag["theta"] = theta
                     return
-            # left click outside rings: no pan / no focus lift (camera locked to COM)
-            self._drag["mode"] = None
+            # left click outside rings: candidate part pick (resolved on release if not dragged)
+            self._drag["mode"] = "click_candidate"
             return
         if button == "right":
             self._drag["mode"] = "orbit"
         elif button == "middle":
             # pan is explicitly forbidden in flight; middle button does nothing
             self._drag["mode"] = None
+
+    def _select_part(self, uid: int) -> None:
+        uid = int(uid)
+        if uid < 0:
+            if self._selected_uid >= 0 or self._part_detail:
+                self._selected_uid = -1
+                self._part_detail = {}
+                self._hover_uid = -1
+                if self._scene is not None:
+                    self._scene.set_highlight_live(-1, -1)
+                self.hudChanged.emit()
+            return
+        rec = self._hp_state.get(uid)
+        if rec and rec.get("destroyed"):
+            self._select_part(-1)
+            return
+        self._selected_uid = uid
+        self._part_detail = self._build_part_detail(uid)
+        if self._scene is not None:
+            self._scene.set_highlight_live(self._selected_uid, self._hover_uid)
+        self.hudChanged.emit()
+
+    def _pick_part_at(self, x: float, y: float) -> Optional[int]:
+        if self._scene is None:
+            return None
+        uid: Optional[int] = None
+        try:
+            uid = self._scene.pick(float(x), float(y))
+        except Exception:
+            uid = None
+        if uid is None or int(uid) < 0:
+            self._select_part(-1)
+            return None
+        rec = self._hp_state.get(int(uid))
+        if rec and rec.get("destroyed"):
+            self._select_part(-1)
+            return None
+        self._select_part(int(uid))
+        return int(uid)
+
+    @Slot(float, float)
+    def mouseHover(self, x: float, y: float) -> None:
+        """Hover feedback: temporary highlight only; never changes selection/camera/control."""
+        if self._view_mode != "ship" or self._drag.get("mode") not in (None, "click_candidate"):
+            return
+        if self._scene is None:
+            return
+        uid: Optional[int] = None
+        try:
+            uid = self._scene.pick(float(x), float(y))
+        except Exception:
+            uid = None
+        if uid is not None and (self._hp_state.get(int(uid)) or {}).get("destroyed"):
+            uid = None
+        new_h = int(uid) if uid is not None else -1
+        if new_h != self._hover_uid:
+            self._hover_uid = new_h
+            # Lightweight live highlight only: no scene rebuild and no sceneVersion bump.
+            if self._scene is not None:
+                self._scene.set_highlight_live(self._selected_uid, self._hover_uid)
 
     @Slot(float, float)
     def mouseMove(self, x: float, y: float) -> None:
@@ -2040,6 +2538,8 @@ class FlightPageController(QObject):
         self._scene.orbit(-dx, dy)
         self._scene.camera.set_shake_enabled(False)
         self._rebuild_gizmo(force=True)
+        if self._damage_overlay:
+            self._update_overlay_labels()
 
     def _drag_planet_orbit(self, dx: float, dy: float) -> None:
         self._planet_yaw -= dx * 0.30
@@ -2048,26 +2548,41 @@ class FlightPageController(QObject):
         self.planetChanged.emit()
 
     def _drag_ring(self, x: float, y: float, mode: str) -> None:
-        if self._gizmo is None:
+        if self._gizmo is None or not self._has_control:
             return
         if mode == "ring_orange":
             az = gizmo.drag_orange(self._gizmo, x, y, float(self._drag.get("az", self._target_az)))
             az = az % 360.0
             el = float(self._drag.get("el", self._target_el))
             self._drag["az"] = az
+            self._blue_base_az = az
         else:
-            az = float(self._drag.get("az", self._target_az)) % 360.0
-            el = gizmo.drag_blue(self._gizmo, x, y, az, float(self._drag.get("el", self._target_el)))
-            el = max(-90.0, min(90.0, el))
+            base = float(self._drag.get("base_az", self._drag.get("az", self._target_az)))
+            last_theta = float(self._drag.get("theta", self._blue_theta))
+            theta = gizmo.blue_theta_from_ray(self._gizmo, x, y, last_theta)
+            last_az = float(self._drag.get("last_az", self._target_az))
+            az, el = gizmo.target_from_blue_theta(theta, base, last_az)
+            self._drag["theta"] = theta
+            self._drag["last_az"] = az
             self._drag["el"] = el
-        self._target_az, self._target_el = az, el
-        self._send_target_if_changed()
+            self._blue_theta = theta
+            self._blue_base_az = base
+        self._target_az, self._target_el = az, max(-90.0, min(90.0, el))
         self._update_telemetry()
+        self._send_target_if_changed()
+        self._rebuild_gizmo(force=True)
         self.hudChanged.emit()
 
     @Slot(float, float, str)
     def mouseRelease(self, x: float, y: float, button: str = "left") -> None:
+        mode = self._drag.get("mode")
+        if button == "left" and mode in (None, "click_candidate") and self._view_mode == "ship" and self._press_xy is not None:
+            dx = float(x) - self._press_xy[0]
+            dy = float(y) - self._press_xy[1]
+            if dx * dx + dy * dy <= 25.0:
+                self._pick_part_at(float(x), float(y))
         self._drag["mode"] = None
+        self._press_xy = None
 
     @Slot(float, float, float)
     def mouseWheel(self, x: float, y: float, steps: float = 0.0) -> None:
@@ -2080,6 +2595,8 @@ class FlightPageController(QObject):
             self._scene.zoom(float(steps))
             self._scene.camera.set_shake_enabled(False)
             self._rebuild_gizmo(force=True)
+            if self._damage_overlay:
+                self._update_overlay_labels()
 
     @Slot(float, float)
     def mouseDoubleClick(self, x: float, y: float) -> None:
@@ -2096,6 +2613,8 @@ class FlightPageController(QObject):
             self._scene.reset_view(snap=False)
             self._scene.camera.set_shake_enabled(False)
             self._rebuild_gizmo(force=True)
+            if self._damage_overlay:
+                self._update_overlay_labels()
 
     # ------------------------------------------------------------------ buttons / overlays / settings
     @Slot()
@@ -2130,6 +2649,24 @@ class FlightPageController(QObject):
         self._settings.set_option("rings_visible", self._ring_visible)
         self._settings.save()
         self._apply_settings_after_change()
+        self.stateChanged.emit()
+
+    @Slot()
+    def toggleDamageOverlay(self) -> None:
+        """v7 F6/按钮：损伤叠加层（默认关闭，持久化到 UI settings）。不写回核心。"""
+        self._damage_overlay = not self._damage_overlay
+        self._settings.set_option("damage_overlay", self._damage_overlay)
+        self._settings.save()
+        self._hp_changed = True
+        self._overlay_sig = ""
+        if self._damage_overlay:
+            self._update_overlay_labels()
+        else:
+            if self._overlay_labels:
+                self._overlay_labels = []
+                self.hudChanged.emit()
+        self._update_hp_colors_refresh()
+        self.hudChanged.emit()
         self.stateChanged.emit()
 
     @Slot()
@@ -2169,6 +2706,11 @@ class FlightPageController(QObject):
         self._conflict_text = ""
         self.stateChanged.emit()
 
+    @Slot(int)
+    def selectPartByUid(self, uid: int) -> None:
+        """Test/helper: open part detail for a Derived part uid (same path as left-click)."""
+        self._select_part(int(uid))
+
     @Slot(str)
     def beginRebind(self, action: str) -> None:
         self.clearKeys()
@@ -2192,6 +2734,8 @@ class FlightPageController(QObject):
     def _apply_settings_after_change(self) -> None:
         self._input_map = self._settings.input_map
         self._ring_visible = bool(self._settings.option("rings_visible"))
+        self._damage_overlay = bool(self._settings.option("damage_overlay"))
+        self._hp_changed = True
         self._rebuild_gizmo(force=True)
 
     @Slot(bool)

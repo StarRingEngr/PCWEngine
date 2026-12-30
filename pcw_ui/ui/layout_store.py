@@ -61,7 +61,7 @@ def _clean_panel(p: Dict[str, Any], default: Dict[str, Any]) -> Dict[str, Any]:
         if key in p:
             out[key] = bool(p[key])
     try:
-        out["z"] = max(0, int(p.get("z", out.get("z", 0))))
+        out["z"] = max(3, int(p.get("z", out.get("z", 3))))
     except (TypeError, ValueError):
         pass
     snap = p.get("snap", out.get("snap", ""))
@@ -70,12 +70,46 @@ def _clean_panel(p: Dict[str, Any], default: Dict[str, Any]) -> Dict[str, Any]:
 
 
 class LayoutStore:
-    def __init__(self, app: str, defaults: Dict[str, Dict[str, Any]], path: Optional[str | Path] = None) -> None:
+    #: QML's full-screen scene mouse layer sits at z=2; floating panels must never go below it.
+    MIN_PANEL_Z = 3
+
+    def __init__(
+        self,
+        app: str,
+        defaults: Dict[str, Dict[str, Any]],
+        path: Optional[str | Path] = None,
+        aliases: Optional[Dict[str, str]] = None,
+    ) -> None:
         self.app = app
-        self.defaults: Dict[str, Dict[str, Any]] = copy.deepcopy(defaults)
+        # Sanitise defaults the same way persisted panels are sanitised (all floating panels
+        # live above the scene mouse layer at z>=MIN_PANEL_Z; defaults with z 1/2 get lifted).
+        self.defaults: Dict[str, Dict[str, Any]] = {
+            str(k): _clean_panel(v, v) if isinstance(v, dict) else copy.deepcopy(v)
+            for k, v in copy.deepcopy(defaults).items()
+        }
         self.path: Path = Path(path) if path is not None else default_layout_path(app)
-        self.panels: Dict[str, Dict[str, Any]] = copy.deepcopy(defaults)
+        # QML panels use v5_* ids while persisted/default keys stay short and stable.
+        # Resolve both sides so every QML setPanel()/bringToFront() hits the real panel.
+        self.aliases: Dict[str, str] = {}
+        self._aliases_by_canonical: Dict[str, list[str]] = {}
+        for alias, canonical in (aliases or {}).items():
+            if canonical in self.defaults:
+                self.aliases[str(alias)] = str(canonical)
+                self._aliases_by_canonical.setdefault(str(canonical), []).append(str(alias))
+        self.panels: Dict[str, Dict[str, Any]] = copy.deepcopy(self.defaults)
         self.dirty: bool = False
+
+    def _resolve(self, pid: str) -> str:
+        pid = str(pid)
+        if pid in self.defaults:
+            return pid
+        alias = self.aliases.get(pid)
+        if alias and alias in self.defaults:
+            return alias
+        if pid.startswith("v5_"):
+            short = pid[3:]
+            return short if short in self.defaults else ""
+        return ""
 
     # ---- persistence
     def load(self) -> None:
@@ -86,7 +120,14 @@ class LayoutStore:
                     merged: Dict[str, Dict[str, Any]] = {}
                     saved = data["panels"]
                     for pid, dflt in self.defaults.items():
-                        merged[pid] = _clean_panel(saved.get(pid, {}), dflt) if pid in saved else copy.deepcopy(dflt)
+                        raw = saved.get(pid)
+                        if raw is None:
+                            # accept a previously saved QML alias (e.g. v5_hp) for this panel
+                            for alias in self._aliases_by_canonical.get(pid, []):
+                                if alias in saved:
+                                    raw = saved.get(alias)
+                                    break
+                        merged[pid] = _clean_panel(raw or {}, dflt) if isinstance(raw, dict) else copy.deepcopy(dflt)
                     # keep unknown panels out (only known ids are persisted)
                     self.panels = merged
         except Exception:
@@ -114,19 +155,24 @@ class LayoutStore:
 
     # ---- panel state
     def state(self, pid: str) -> Dict[str, Any]:
-        if pid not in self.panels:
+        key = self._resolve(pid)
+        if not key or key not in self.panels:
             return {}
-        return copy.deepcopy(self.panels[pid])
+        return copy.deepcopy(self.panels[key])
 
     def default_state(self, pid: str) -> Dict[str, Any]:
-        return copy.deepcopy(self.defaults.get(pid, {}))
+        key = self._resolve(pid)
+        return copy.deepcopy(self.defaults.get(key, {}))
 
     def set(self, pid: str, patch: Dict[str, Any]) -> None:
-        if pid not in self.defaults or not isinstance(patch, dict):
+        key = self._resolve(pid)
+        if not key or key not in self.defaults or not isinstance(patch, dict):
             return
-        cur = self.panels.get(pid, copy.deepcopy(self.defaults[pid]))
-        cur = _clean_panel({**cur, **patch}, self.defaults[pid])
-        self.panels[pid] = cur
+        cur = self.panels.get(key, copy.deepcopy(self.defaults[key]))
+        cur = _clean_panel({**cur, **patch}, self.defaults[key])
+        # Never let a hover/drag write drop a floating panel behind the scene mouse layer.
+        cur["z"] = max(LayoutStore.MIN_PANEL_Z, int(cur.get("z", LayoutStore.MIN_PANEL_Z)))
+        self.panels[key] = cur
         self.dirty = True
 
     def reset(self) -> None:
@@ -134,12 +180,15 @@ class LayoutStore:
         self.dirty = True
 
     def bring_to_front(self, pid: str) -> int:
-        if pid not in self.panels:
-            return 0
+        key = self._resolve(pid)
         top = max((int(v.get("z", 0)) for v in self.panels.values()), default=0)
-        self.panels[pid]["z"] = top + 1
+        if not key or key not in self.panels:
+            # Unknown ids must keep their current stacking: never return 0 or lower them.
+            return max(LayoutStore.MIN_PANEL_Z, top + 1)
+        new_z = max(LayoutStore.MIN_PANEL_Z, top + 1)
+        self.panels[key]["z"] = new_z
         self.dirty = True
-        return top + 1
+        return new_z
 
     def to_dict(self) -> Dict[str, Any]:
         return {"version": 1, "app": self.app, "panels": copy.deepcopy(self.panels)}

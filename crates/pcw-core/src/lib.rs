@@ -28,6 +28,7 @@ pub mod scheduler;
 pub mod simulation;
 pub mod stage;
 pub mod state;
+pub mod structural;
 pub mod sync;
 pub mod world;
 

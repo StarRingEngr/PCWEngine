@@ -110,6 +110,7 @@ TIME_SCALE_OPTIONS = [
 DEFAULT_OPTIONS: Dict[str, Any] = {
     "rings_visible": True,
     "ring_radius_scale": 1.0,
+    "damage_overlay": False,
 }
 
 MODIFIER_TOKENS = ("SHIFT", "CTRL", "ALT", "META")
@@ -415,6 +416,7 @@ class UiSettings:
                             s.set_option("ring_radius_scale", float(opts.get("ring_radius_scale", 1.0)))
                         except (TypeError, ValueError):
                             pass
+                        s.set_option("damage_overlay", bool(opts.get("damage_overlay", DEFAULT_OPTIONS["damage_overlay"])))
         except Exception:
             s = cls(path, app)
         return s
@@ -444,6 +446,8 @@ class UiSettings:
     # ---- options
     def set_option(self, key: str, value: Any) -> Any:
         if key == "rings_visible":
+            self.options[key] = bool(value)
+        elif key == "damage_overlay":
             self.options[key] = bool(value)
         elif key == "ring_radius_scale":
             try:

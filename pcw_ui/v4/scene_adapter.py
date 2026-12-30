@@ -44,7 +44,7 @@ def _shape_mesh(url: str, color: str, *, highlight: bool = False, double_sided: 
     c = _mix_light(color) if highlight else color
     sh: Dict[str, Any] = {
         "k": "mesh", "url": url, "p": [0.0, 0.0, 0.0], "r": [0.0, 0.0, 0.0],
-        "s": [1.0, 1.0, 1.0], "c": c, "c0": color, "m": 0.25, "ro": 0.52,
+        "s": [1.0, 1.0, 1.0], "c": c, "ch": _mix_light(color), "c0": color, "m": 0.25, "ro": 0.52,
     }
     if double_sided:
         sh["nc"] = 1
@@ -58,7 +58,7 @@ def _shape_cyl(pos: Sequence[float], diameter: float, height: float, color: str,
     c = _mix_light(color) if highlight else color
     sh: Dict[str, Any] = {
         "k": "cyl", "p": [float(pos[0]), float(pos[1]), float(pos[2])], "r": [0.0, 0.0, 0.0],
-        "s": [float(diameter), float(height), float(diameter)], "c": c, "c0": color, "m": 0.3, "ro": 0.48,
+        "s": [float(diameter), float(height), float(diameter)], "c": c, "ch": _mix_light(color), "c0": color, "m": 0.3, "ro": 0.48,
     }
     if e > 0:
         sh["e"] = float(e)
@@ -75,7 +75,7 @@ def _shape_box(pos: Sequence[float], size: Sequence[float], color: str, *, highl
     sh: Dict[str, Any] = {
         "k": "box", "p": [float(pos[0]), float(pos[1]), float(pos[2])],
         "r": [float(euler[0]), float(euler[1]), float(euler[2])],
-        "s": [float(size[0]), float(size[1]), float(size[2])], "c": c, "c0": color, "m": 0.2, "ro": 0.55,
+        "s": [float(size[0]), float(size[1]), float(size[2])], "c": c, "ch": _mix_light(color), "c0": color, "m": 0.2, "ro": 0.55,
     }
     if opacity is not None:
         sh["a"] = float(opacity)
@@ -88,7 +88,7 @@ def _shape_box(pos: Sequence[float], size: Sequence[float], color: str, *, highl
 def _shape_sphere(pos: Sequence[float], diameter: float, color: str, *, opacity: Optional[float] = None, unlit: bool = False, e: float = 0.0) -> Dict[str, Any]:
     sh: Dict[str, Any] = {
         "k": "sphere", "p": [float(pos[0]), float(pos[1]), float(pos[2])], "r": [0.0, 0.0, 0.0],
-        "s": [float(diameter), float(diameter), float(diameter)], "c": color, "c0": color, "m": 0.0, "ro": 0.8,
+        "s": [float(diameter), float(diameter), float(diameter)], "c": color, "ch": _mix_light(color), "c0": color, "m": 0.0, "ro": 0.8,
     }
     if opacity is not None:
         sh["a"] = float(opacity)
@@ -126,6 +126,17 @@ def build_part_render(p: Dict[str, Any], com_local: Sequence[float], *, selected
     def_id = str(p.get("def") or p.get("id") or "")
     kind = str(p.get("kind") or p.get("role") or "")
     color = str(p.get("color") or "#8B98A8")
+    # v7: optional per-part render quaternion (relative orientation for free assemblies)
+    _rq = p.get("_render_quat")
+    rot = (1.0, 0.0, 0.0, 0.0)
+    if isinstance(_rq, (list, tuple)) and len(_rq) >= 4:
+        try:
+            rw, rx, ry, rz = (float(_rq[0]), float(_rq[1]), float(_rq[2]), float(_rq[3]))
+            rn = math.sqrt(rw * rw + rx * rx + ry * ry + rz * rz)
+            if rn > 1e-9:
+                rot = (rw / rn, rx / rn, ry / rn, rz / rn)
+        except (TypeError, ValueError):
+            pass
     rb = float(p.get("r_bottom_m", 1.0))
     rt = float(p.get("r_top_m", rb))
     h = float(p.get("height_m", 1.0))
@@ -169,6 +180,7 @@ def build_part_render(p: Dict[str, Any], com_local: Sequence[float], *, selected
             "r": [0.0, 0.0, 0.0],
             "s": [1.0, 1.0, 1.0],
             "c": _mix_light("#9A7A55") if highlight else "#9A7A55",
+            "ch": _mix_light("#9A7A55"),
             "c0": "#9A7A55",
             "m": 0.35, "ro": 0.46, "nc": 1,
             "mesh": bell_stats,
@@ -178,14 +190,14 @@ def build_part_render(p: Dict[str, Any], com_local: Sequence[float], *, selected
         gshapes = tuple(gimbal)
         pivot_from_top_frac = (top_y - pivot_y) / max(1e-6, h)
         return V4ScenePart(
-            uid=uid, def_id=def_id, role=kind, position=rel, rotation=(1.0, 0.0, 0.0, 0.0),
+            uid=uid, def_id=def_id, role=kind, position=rel, rotation=rot,
             size=(2.0 * radius, h, 2.0 * radius), color=color, pick_shape="cylinder",
             decorative=False, exit_radius_m=re, engine=True, pivot_from_top_frac=pivot_from_top_frac,
             v4_shapes=shapes, v4_gimbal_shapes=gshapes, v4_pivot_y=pivot_y, v4_is_engine=True,
         )
     shapes = _frustum_shapes(rb, rt, h, color, highlight=highlight)
     return V4ScenePart(
-        uid=uid, def_id=def_id, role=kind, position=rel, rotation=(1.0, 0.0, 0.0, 0.0),
+        uid=uid, def_id=def_id, role=kind, position=rel, rotation=rot,
         size=(2.0 * radius, h, 2.0 * radius), color=color, pick_shape="cylinder",
         decorative=False, exit_radius_m=0.0, engine=False, pivot_from_top_frac=0.5,
         v4_shapes=shapes, v4_gimbal_shapes=(), v4_pivot_y=0.0, v4_is_engine=False,
@@ -262,6 +274,7 @@ def _frustum_shapes(r_bottom: float, r_top: float, height: float, color: str, *,
         "r": [0.0, 0.0, 0.0],
         "s": [1.0, 1.0, 1.0],
         "c": c,
+        "ch": _mix_light(color),
         "c0": color,
         "m": 0.28,
         "ro": 0.50,
@@ -275,7 +288,7 @@ def _shape_cone(pos: Sequence[float], diameter: float, height: float, color: str
     sh: Dict[str, Any] = {
         "k": "cone", "p": [float(pos[0]), float(pos[1]), float(pos[2])],
         "r": [180.0, 0.0, 0.0] if flip else [0.0, 0.0, 0.0],
-        "s": [float(diameter), float(height), float(diameter)], "c": c, "c0": color, "m": 0.28, "ro": 0.5,
+        "s": [float(diameter), float(height), float(diameter)], "c": c, "ch": _mix_light(color), "c0": color, "m": 0.28, "ro": 0.5,
     }
     return sh
 
@@ -372,6 +385,7 @@ class V4SceneView(qts.QtSceneView):
             mode=mode, pad_top_y=pad_top_y, ground_y=ground_y, initial_quat=initial_quat,
         )
         self._highlight = (int(selected_uid), int(hovered_uid) if int(hovered_uid) != int(selected_uid) else -1)
+        self.bridge.set_selection(int(selected_uid), int(hovered_uid))
         self.load_scene(scene, mode=mode, anchor=(0.0, 0.0, 0.0), preserve_camera=preserve_camera)
         return scene
 
@@ -392,7 +406,19 @@ class V4SceneView(qts.QtSceneView):
         )
         self.scene = scene
         self._highlight = (int(selected_uid), int(hovered_uid) if int(hovered_uid) != int(selected_uid) else -1)
+        self.bridge.set_selection(int(selected_uid), int(hovered_uid))
         self.bridge.set_parts(self._parts_payload(scene))
+
+    def set_highlight_live(self, selected_uid: int, hovered_uid: int) -> None:
+        """Hover/selection emphasis without rebuilding the scene or bumping sceneVersion.
+
+        ShapeNode.material reads bridge.selectedUid/hoveredUid live, so pointer hover only
+        emits selectionChanged instead of rebuilding every part payload on the next tick.
+        """
+        sel, hov = int(selected_uid), int(hovered_uid)
+        self._highlight = (sel, hov if hov != sel else -1)
+        self.bridge.set_selection(sel, hov)
+        self._apply_sel_labels()
 
     def set_v4_rocket_pose(self, quat: Sequence[float], world_offset: Sequence[float]) -> None:
         q = (float(quat[0]), float(quat[1]), float(quat[2]), float(quat[3]))

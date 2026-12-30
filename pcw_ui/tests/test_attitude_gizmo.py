@@ -349,15 +349,26 @@ def test_drag_blue_projects_ray_onto_vertical_heading_plane():
         px = cam.project(world)
         got = drag_blue(g, px[0], px[1], last_az=90.0, last_el=0.0)
         assert got == pytest.approx(want_el, abs=0.05), want_el
-    # up is positive, down is negative, beyond the ring clamps to ±90
+    # up / down rays outside the ring still point at the pole angles nearest the previous θ
     cx, cy = cam.project(ANCHOR)
     assert drag_blue(g, cx, cy - 3.0 * g.r_px, 90.0, 0.0) == pytest.approx(90.0, abs=0.01)
     assert drag_blue(g, cx, cy + 3.0 * g.r_px, 90.0, 0.0) == pytest.approx(-90.0, abs=0.01)
     # dragging horizontally at centre height keeps elevation at 0
     assert drag_blue(g, cx + 0.5 * g.r_px, cy, 90.0, 0.0) == pytest.approx(0.0, abs=1e-6)
-    # back-half hits clamp to ±90, never wrap
+    # back-half hits keep their true 360° ring θ (135°) instead of clamping to 90°
     back_top = cam.project((ANCHOR[0] - RADIUS * 0.5, ANCHOR[1] + RADIUS * 0.5, ANCHOR[2]))
-    assert drag_blue(g, back_top[0], back_top[1], 90.0, 0.0) == pytest.approx(90.0, abs=1e-6)
+    assert drag_blue(g, back_top[0], back_top[1], 90.0, 0.0) == pytest.approx(135.0, abs=0.05)
+    # dragging continuously past 90° around the full circle stays monotonic and un-clamped
+    prev = 20.0
+    seq = []
+    for deg in (45.0, 75.0, 105.0, 135.0, 165.0, 195.0, 225.0, 255.0, 285.0, 315.0):
+        world = (ANCHOR[0] + RADIUS * math.cos(math.radians(deg)), ANCHOR[1] + RADIUS * math.sin(math.radians(deg)), ANCHOR[2])
+        px = cam.project(world)
+        got = drag_blue(g, px[0], px[1], 90.0, prev)
+        seq.append(got)
+        prev = got
+    assert seq == pytest.approx([45.0, 75.0, 105.0, 135.0, 165.0, 195.0, 225.0, 255.0, 285.0, 315.0], abs=0.1)
+    assert all(b > a for a, b in zip(seq, seq[1:])), seq
 
 
 def test_drag_blue_keeps_working_for_other_azimuths_and_degenerate_geometry():

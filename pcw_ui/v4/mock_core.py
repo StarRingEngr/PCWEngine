@@ -1641,6 +1641,18 @@ class MockFlightRuntime:
             max_hp = float(self.hp_state.get(uid, p.get("max_hp", 100.0))) if False else float(p.get("max_hp", 100.0))
             parts_state.append({"uid": uid, "hp": round(hp, 1), "max_hp": round(max_hp, 1), "destroyed": uid in self.destroyed, "alive": uid not in self.destroyed})
         ctrl_alive = any(int(p["uid"]) not in self.destroyed for p in self.analysis["parts"] if p.get("kind") == "controller")
+        ctrl_uids = [int(p["uid"]) for p in self.analysis["parts"] if p.get("kind") == "controller" and int(p["uid"]) not in self.destroyed]
+        all_ctrl = [int(p["uid"]) for p in self.analysis["parts"] if p.get("kind") == "controller"]
+        conns_out = []
+        for c in self.craft.get("connections") or []:
+            pu, cu = int(c.get("parent_uid", -1)), int(c.get("child_uid", -1))
+            alive_e = pu not in self.destroyed and cu not in self.destroyed
+            conns_out.append({
+                "edge_id": f"{pu}.{c.get('parent_node', '')}->{cu}.{c.get('child_node', '')}",
+                "parent_uid": pu, "parent_node": str(c.get("parent_node", "")),
+                "child_uid": cu, "child_node": str(c.get("child_node", "")),
+                "alive": bool(alive_e), "reason_broken": None if alive_e else "part_destroyed",
+            })
         q_att = fr.quat_from_az_el_roll(self.att_az, self.att_el, self.att_roll)
         speed = math.sqrt(self.vx * self.vx + self.vy * self.vy + self.vz * self.vz)
         return {
@@ -1658,6 +1670,9 @@ class MockFlightRuntime:
             "engines": engines,
             "parts": parts_state,
             "control_authority": bool(ctrl_alive),
+            "controlled_assembly_id": (0 if ctrl_alive else None),
+            "primary_controller_uid": (all_ctrl[0] if all_ctrl else None),
+            "connections": conns_out,
             "crashed": bool(self.landed),
             "landed": bool(self.landed),
             "controls": {"throttle": round(float(self.throttle), 4)},
@@ -1666,6 +1681,8 @@ class MockFlightRuntime:
             "orbital_speed_m_s": None,
             "assemblies": [{
                 "id": 0, "primary": True, "alive": bool(ctrl_alive and not self.landed),
+                "controlled": bool(ctrl_alive), "control_capable": True, "controller_uids": ctrl_uids,
+                "on_ground": bool(self.landed),
                 "part_uids": sorted(self.primary_uids),
                 "mass_kg": round(mass, 3),
                 "position_frame_m": [round(v, 5) for v in self.com_world],
@@ -1674,6 +1691,8 @@ class MockFlightRuntime:
                 "min_altitude_m": round(max(0.0, float(self.com_world[1]) + self._min_local_y() - float(com[1])), 3),
             }] + [{
                 "id": int(a["id"]), "primary": False, "alive": bool(a.get("alive")),
+                "controlled": False, "control_capable": False, "controller_uids": [],
+                "on_ground": bool(a.get("landed", False)),
                 "part_uids": list(a["part_uids"]), "mass_kg": float(a["mass_kg"]),
                 "position_frame_m": [round(float(v), 4) for v in a["position_frame_m"]],
                 "velocity_frame_m_s": [round(float(v), 4) for v in a["velocity_frame_m_s"]],

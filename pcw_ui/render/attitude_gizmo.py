@@ -424,11 +424,84 @@ def drag_orange(geom: GizmoGeometry, mx: float, my: float, last_az: float) -> fl
     return last_az
 
 
-def drag_blue(geom: GizmoGeometry, mx: float, my: float, last_az: float, last_el: float = 0.0) -> float:
-    """Ray -> vertical plane fixed by the current heading; returns elevation in [-90, 90]."""
+def _projected_blue_theta(geom: GizmoGeometry, mx: float, my: float, ref_theta_deg: float) -> float:
+    """Nearest point on the FULL projected blue ring (front + back half), continuous θ (deg)."""
     cam = geom.camera
     if cam is None:
-        return last_el
+        return float(ref_theta_deg)
+    c = geom.center
+    R = geom.radius_m
+    h = geom.heading
+    n = 192
+    pts: List[Optional[Tuple[float, float]]] = []
+    for i in range(n + 1):
+        th = 2.0 * math.pi * (i % n) / n
+        p = _add(c, _add(_mul(h, R * math.cos(th)), _mul(WORLD_UP, R * math.sin(th))))
+        pts.append(cam.project(p))
+    best_d = float("inf")
+    segs: List[Tuple[float, float, float]] = []
+    for i in range(n):
+        a = pts[i]
+        b = pts[i + 1]
+        if a is None or b is None:
+            continue
+        vx, vy = b[0] - a[0], b[1] - a[1]
+        L2 = vx * vx + vy * vy
+        if L2 < 1e-12:
+            t = 0.0
+        else:
+            t = max(0.0, min(1.0, ((mx - a[0]) * vx + (my - a[1]) * vy) / L2))
+        d = math.hypot(mx - (a[0] + t * vx), my - (a[1] + t * vy))
+        th = 360.0 * (i + t) / n
+        segs.append((d, th, 0.0))
+        if d < best_d:
+            best_d = d
+    # Edge-on views project front and back ring halves onto the same screen line.  Keep every
+    # near-tied candidate and pick the θ branch nearest the previous angle (no ±90 clamp).
+    best_th = float(ref_theta_deg)
+    best_gap = float("inf")
+    tol = max(0.75, best_d * 0.02 + 0.25)
+    for d, th, _ in segs:
+        if d <= best_d + tol:
+            cand = _nearest_theta(th, ref_theta_deg)
+            gap = abs(cand - float(ref_theta_deg))
+            if gap < best_gap:
+                best_gap = gap
+                best_th = cand
+    return best_th
+
+
+def drag_blue(geom: GizmoGeometry, mx: float, my: float, last_az: float, last_el: float = 0.0) -> float:
+    """Ray -> vertical target circle; returns *unwrapped* continuous θ (deg), no ±90° clamp.
+
+    ``last_el`` is kept as the continuous reference angle (legacy callers pass their previous
+    spherical angle).  Crossing zenith/nadir or the back half keeps θ winding instead of
+    folding to ±90°, and degenerate edge-on views fall back to the nearest point on the full
+    projected circle.
+    """
+    return blue_theta_from_ray(geom, mx, my, float(last_el))
+
+
+def unwrap_azimuth(az_deg: float, ref_deg: float) -> float:
+    d = (float(az_deg) - float(ref_deg) + 180.0) % 360.0 - 180.0
+    return float(ref_deg) + d
+
+
+# ---------------------------------------------------------------------- v7: 360° blue ring
+def _nearest_theta(ang_deg: float, ref_theta_deg: float) -> float:
+    """Return ``ang_deg + 360k`` closest to ``ref_theta_deg`` (continuous winding)."""
+    return float(ang_deg) + 360.0 * round((float(ref_theta_deg) - float(ang_deg)) / 360.0)
+
+
+def blue_theta_from_ray(geom: GizmoGeometry, mx: float, my: float, last_theta_deg: float = 0.0) -> float:
+    """Ray -> vertical target circle (heading plane); returns *unwrapped* circle angle θ (deg).
+
+    The circle point is ``h(az0)*cos θ + Up*sin θ``.  θ keeps accumulating past ±90°/±180°
+    so the caller can cross zenith/nadir without folding at ±90°.
+    """
+    cam = geom.camera
+    if cam is None:
+        return float(last_theta_deg)
     o, d = cam.ray(mx, my)
     c = geom.center
     n = geom.blue_normal
@@ -440,18 +513,50 @@ def drag_blue(geom: GizmoGeometry, mx: float, my: float, last_az: float, last_el
             rel = _sub(hit, c)
             s = _dot(rel, geom.heading)
             z = _dot(rel, WORLD_UP)
-            if s < 0.0:
-                el = 90.0 if z >= 0.0 else -90.0
-            else:
-                el = math.degrees(math.atan2(z, s))
-            return max(-90.0, min(90.0, el))
-    # degenerate view (looking along the plane normal): nearest point on the projected front arc
-    if len(geom.blue) >= 4:
-        tp = polyline_nearest_param(mx, my, geom.blue)
-        return max(-90.0, min(90.0, -90.0 + 180.0 * tp))
-    return last_el
+            if s * s + z * z > 1e-12:
+                return _nearest_theta(math.degrees(math.atan2(z, s)), last_theta_deg)
+    # Degenerate view (looking along the heading-plane normal / at the anchor): use the
+    # nearest point on the FULL projected circle so back-half and >±90° angles stay defined.
+    return _projected_blue_theta(geom, mx, my, last_theta_deg)
 
 
-def unwrap_azimuth(az_deg: float, ref_deg: float) -> float:
-    d = (float(az_deg) - float(ref_deg) + 180.0) % 360.0 - 180.0
-    return float(ref_deg) + d
+def blue_theta_from_target(az_deg: float, el_deg: float, base_az_deg: float, ref_theta_deg: float = 0.0) -> float:
+    """Inverse: full target direction (az, el) -> θ on the ring based at ``base_az``."""
+    a = math.radians(float(az_deg) % 360.0)
+    e = math.radians(max(-90.0, min(90.0, float(el_deg))))
+    dir_w = (math.sin(a) * math.cos(e), math.sin(e), -math.cos(a) * math.cos(e))
+    b = math.radians(float(base_az_deg) % 360.0)
+    h = (math.sin(b), 0.0, -math.cos(b))
+    s = dir_w[0] * h[0] + dir_w[1] * h[1] + dir_w[2] * h[2]
+    z = dir_w[1]
+    if s * s + z * z < 1e-12:
+        return float(ref_theta_deg)
+    return _nearest_theta(math.degrees(math.atan2(z, s)), ref_theta_deg)
+
+
+def target_from_blue_theta(theta_deg: float, base_az_deg: float, last_az_deg: Optional[float] = None) -> Tuple[float, float]:
+    """Unwrapped θ -> normalized ``(az, el)``.
+
+    - Front half (cos θ >= 0): azimuth stays ``base_az``.
+    - Back half (cos θ < 0): azimuth flips 180° immediately; elevation = asin(sin θ)
+      transitions continuously through the pole.
+    - Exact pole: azimuth keeps ``last_az_deg`` when given (defined, no NaN), or base az.
+    """
+    th = math.radians(float(theta_deg))
+    s = math.sin(th)
+    c = math.cos(th)
+    el = math.degrees(math.asin(max(-1.0, min(1.0, s))))
+    base = float(base_az_deg) % 360.0
+    if abs(c) < 1e-9:
+        az = base if last_az_deg is None else float(last_az_deg) % 360.0
+    elif c >= 0.0:
+        az = base
+    else:
+        az = (base + 180.0) % 360.0
+    return az, el
+
+
+def blue_ring_heading(theta_deg: float, base_az_deg: float, last_az_deg: Optional[float] = None) -> Vec3:
+    """Unit heading vector for the orange ring at the same θ (orange flips after a pole)."""
+    az, _ = target_from_blue_theta(theta_deg, base_az_deg, last_az_deg)
+    return heading_world(az)

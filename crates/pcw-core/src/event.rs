@@ -34,6 +34,8 @@ pub mod kinds {
     pub const PART_DAMAGED: &str = "PartDamaged";
     pub const PART_DESTROYED: &str = "PartDestroyed";
     pub const EXPLOSION: &str = "Explosion";
+    /// v7: effective collision between two assemblies (or an assembly and the ground).
+    pub const ASSEMBLY_COLLISION: &str = "AssemblyCollision";
     pub const SCHEDULED_EVENT: &str = "ScheduledEvent";
     pub const REPLAY_MISMATCH: &str = "ReplayMismatch";
 }

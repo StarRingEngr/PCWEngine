@@ -234,7 +234,7 @@ impl Default for FlightControlRuntimeState {
     }
 }
 
-/// Lightweight per-part runtime inside a free (non-primary) v5 assembly.
+/// Per-part runtime inside a free / separated (non-primary) assembly (v7: full rigid-body part).
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct FreePartRuntime {
     pub uid: u32,
@@ -246,16 +246,38 @@ pub struct FreePartRuntime {
     pub dry_mass_kg: f64,
     pub propellant_mass_kg: f64,
     pub propellant_capacity_kg: f64,
+    /// Part centre relative to this assembly's COM, in craft-local v4 axes (+X right, +Y up/nose).
     pub local_position_craft_m: Vec3,
     pub r_bottom_m: f64,
     pub r_top_m: f64,
     pub height_m: f64,
+    /// v7: catalog kind / category (for UI part details and controller detection).
+    #[serde(default)]
+    pub kind: String,
+    #[serde(default)]
+    pub category: String,
+    /// v7: current wet mass of this part (dry + propellant).
+    #[serde(default)]
+    pub mass_kg: f64,
+    /// v7: legacy-body inertia tensor of this part about its own centre (kg m²).
+    #[serde(default)]
+    pub own_inertia: Mat3,
+    /// v7: runtime connection endpoints (parent uid / parent node / own attachment node).
+    #[serde(default)]
+    pub parent_uid: Option<u32>,
+    #[serde(default)]
+    pub parent_node: Option<String>,
+    #[serde(default)]
+    pub attachment_node: Option<String>,
+    /// v7: runway for future C-tier control hand-over (propellant/resource amount kept).
+    #[serde(default)]
+    pub extra_resources: BTreeMap<String, ResourceState>,
 }
 
-/// v5 lightweight free assembly (a connected component not containing `primary_uid`).
-/// It integrates gravity as an independent point/rigid-body stand-in, collides with the
-/// central body's ground via part geometry, and takes HP damage; it has no propulsion,
-/// attitude control, fuel consumption, or inter-assembly collision in this MVP.
+/// v7 full 6-DOF free / separated assembly (a connected component not containing the live
+/// primary controller).  It is integrated as an independent rigid body with gravity, per-assembly
+/// aerodynamic drag, ground contact and assembly-vs-assembly collision; it has no control authority
+/// (no thrust, no attitude torque, no propellant burn, no automatic parachute deployment).
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct FreeAssemblyRuntime {
     pub id: u32,
@@ -266,7 +288,7 @@ pub struct FreeAssemblyRuntime {
     pub frame: FrameId,
     pub position_frame_m: Vec3,
     pub velocity_frame_m_s: Vec3,
-    /// Reported craft-local -> local ENU attitude (same frame as Derived.attitude), fixed in MVP.
+    /// Reported craft-local -> local ENU attitude (same frame as Derived.attitude), updated each step.
     pub attitude: Quat,
     /// Legacy body -> frame orientation used to rotate part offsets into ECI/frame space.
     pub orientation_legacy: Quat,
@@ -278,6 +300,55 @@ pub struct FreeAssemblyRuntime {
     pub collision_offsets_craft_m: Vec<Vec3>,
     #[serde(default)]
     pub last_ground_event_tick: u64,
+    // ---- v7 rigid-body state ----
+    /// Angular velocity in legacy body axes (rad/s).
+    #[serde(default)]
+    pub ang_vel_body_rad_s: Vec3,
+    /// Inertia tensor about the COM in legacy body axes (kg m²).
+    #[serde(default)]
+    pub inertia_body: Mat3,
+    /// Runtime joints (legacy-body topology) between the remaining alive parts.
+    #[serde(default)]
+    pub joints: Vec<crate::builder::Joint>,
+    /// Runtime connection edges belonging to this assembly.
+    #[serde(default)]
+    pub edges: Vec<crate::structural::ConnectionEdge>,
+    /// Destructible part records removed from this assembly (history for the HP panel).
+    #[serde(default)]
+    pub destroyed_parts: Vec<DestroyedPartRecord>,
+    /// Equivalent drag reference area (m²) and coefficient derived from alive part shapes.
+    #[serde(default)]
+    pub reference_area_m2: f64,
+    #[serde(default)]
+    pub drag_coefficient: f64,
+    /// Whether this assembly contains a live primary controller (always false for free assemblies
+    /// in v7; reserved for C-tier control hand-over).
+    #[serde(default)]
+    pub control_capable: bool,
+    /// Debounce tick for AssemblyCollision ground events.
+    #[serde(default)]
+    pub last_collision_event_tick: u64,
+    /// Consecutive ticks without ground contact (used to re-arm landing damage).
+    #[serde(default)]
+    pub airborne_ticks: u32,
+}
+
+/// v7 record of a destroyed part kept for Derived.parts[] / HP panel history.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct DestroyedPartRecord {
+    pub uid: u32,
+    pub def: String,
+    pub name: String,
+    pub max_hp: f64,
+    pub hp: f64,
+    pub destroyed: bool,
+    /// Assembly id the part belonged to when it was destroyed.
+    pub assembly_id_from: u32,
+    pub cause: String,
+    pub tick: u64,
+    /// Craft-local position (v4 axes) at destroy time, for history/debug only.
+    #[serde(default)]
+    pub position_local_m: [f64; 3],
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -330,9 +401,21 @@ pub struct Entity {
     pub craft_assembly_ids: BTreeMap<u32, u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub primary_uid: Option<u32>,
-    /// v5 free assemblies simulated as independent lightweight bodies.
+    /// v5 free assemblies simulated as independent rigid bodies (v7: full 6-DOF).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub free_assemblies: Vec<FreeAssemblyRuntime>,
+    /// v7 runtime connection edges (design graph + alive/broken runtime state, never written back).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub connection_edges: Vec<crate::structural::ConnectionEdge>,
+    /// v7 destroyed-part records kept for Derived.parts[] history / HP panel.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub destroyed_parts: Vec<DestroyedPartRecord>,
+    /// v7 next assembly id to allocate (monotonic, never reused within a run).
+    #[serde(default)]
+    pub next_assembly_id: u32,
+    /// v7 per-pair collision event debounce ticks (key "a-b" sorted assembly ids).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub collision_debounce: BTreeMap<String, u64>,
 }
 
 impl Entity {
@@ -363,6 +446,10 @@ impl Entity {
             craft_assembly_ids: BTreeMap::new(),
             primary_uid: None,
             free_assemblies: Vec::new(),
+            connection_edges: Vec::new(),
+            destroyed_parts: Vec::new(),
+            next_assembly_id: 0,
+            collision_debounce: BTreeMap::new(),
         }
     }
 
@@ -513,6 +600,44 @@ impl Entity {
 
     pub fn parachute_deployed(&self, uid: u32) -> bool {
         *self.parachute_states.get(&uid).unwrap_or(&false)
+    }
+
+    /// v7: primary controller part uid (design primary_uid, else first controller/command part).
+    pub fn primary_controller_uid(&self) -> Option<u32> {
+        if let Some(uid) = self.primary_uid {
+            return Some(uid);
+        }
+        self.assembly.as_ref().and_then(|a| {
+            a.parts
+                .iter()
+                .find(|p| p.kind == "controller" || p.kind == "command" || p.def == "ctrl_uncrewed")
+                .map(|p| p.uid)
+        })
+    }
+
+    /// v7: true if the primary assembly still contains the live primary controller.
+    pub fn primary_controller_alive(&self) -> bool {
+        if self.tag_bool("controller_destroyed", false) {
+            return false;
+        }
+        let Some(uid) = self.primary_controller_uid() else { return true };
+        match &self.assembly {
+            Some(a) => a
+                .parts
+                .iter()
+                .any(|p| p.uid == uid && !p.destroyed && p.hp > 0.0),
+            None => true,
+        }
+    }
+
+    /// v7: id of the controlled assembly (only the primary component containing the live
+    /// primary controller can be controlled; None when the controller was destroyed).
+    pub fn controlled_assembly_id(&self) -> Option<u32> {
+        if self.primary_controller_alive() {
+            Some(0)
+        } else {
+            None
+        }
     }
 }
 

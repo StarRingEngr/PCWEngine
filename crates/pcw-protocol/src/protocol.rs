@@ -234,6 +234,8 @@ impl EngineSession {
                 "query:trajectory", "craft-serve:catalog/new/set_geometry",
                 "parts:multi_assembly_v5", "craft-serve:detach_part/auto_resize",
                 "data:node_occupancy", "data:launch_site", "data:controls_throttle",
+                "structure:damage_v7", "structure:breakup_plan_a", "physics:free_assembly_6dof",
+                "events:AssemblyCollision", "derived:assemblies_v7", "derived:connections_v7",
                 "batch"
             ],
         }))

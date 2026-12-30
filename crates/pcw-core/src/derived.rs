@@ -333,25 +333,49 @@ pub fn derived_for(world: &World, id: EntityId) -> Result<Value, String> {
     } else {
         0.0
     };
-    let parts_json: Vec<Value> = e
-        .assembly
-        .as_ref()
-        .map(|a| {
-            a.parts
-                .iter()
-                .map(|p| {
-                    json!({
-                        "uid": p.uid,
-                        "def": p.def,
-                        "hp": p.hp,
-                        "max_hp": p.max_hp,
-                        "destroyed": p.destroyed,
-                        "alive": !p.destroyed && p.hp > 0.0,
-                    })
-                })
-                .collect()
-        })
-        .unwrap_or_default();
+    let mut parts_json: Vec<Value> = Vec::new();
+    if let Some(a) = e.assembly.as_ref() {
+        for p in &a.parts {
+            let alive = !p.destroyed && p.hp > 0.0;
+            parts_json.push(json!({
+                "uid": p.uid,
+                "def": p.def,
+                "name": p.name,
+                "kind": p.kind,
+                "category": p.category,
+                "hp": p.hp,
+                "max_hp": p.max_hp,
+                "destroyed": p.destroyed,
+                "alive": alive,
+                "assembly_id": if alive { json!(0) } else { Value::Null },
+                "mass_kg": crate::builder::current_part_mass(p),
+                "dry_mass_kg": p.dry_mass,
+                "position_local_m": crate::v4::legacy_to_v4(p.pos_local - root_pos_legacy + craft_origin).to_array(),
+                "r_bottom_m": p.r_bottom_m,
+                "r_top_m": p.r_top_m,
+                "height_m": p.height_m,
+                "is_controller": p.kind == "controller" || (p.category == "command" && !p.def.contains("crew")),
+            }));
+        }
+    }
+    // v7: destroyed parts keep a history record (destroyed:true, hp:0, assembly_id:null) so the
+    // HP panel can list them; they never belong to any assemblies[].part_uids and are not pickable.
+    for d in &e.destroyed_parts {
+        parts_json.push(json!({
+            "uid": d.uid,
+            "def": d.def,
+            "name": d.name,
+            "hp": 0.0,
+            "max_hp": d.max_hp,
+            "destroyed": true,
+            "alive": false,
+            "assembly_id": Value::Null,
+            "assembly_id_from": d.assembly_id_from,
+            "cause": d.cause,
+            "destroyed_tick": d.tick,
+            "position_local_m": d.position_local_m,
+        }));
+    }
     let has_controller_model = e
         .assembly
         .as_ref()
@@ -384,53 +408,158 @@ pub fn derived_for(world: &World, id: EntityId) -> Result<Value, String> {
     let q_att_v4 = crate::v4::attitude_legacy_to_v4(q_v4);
     // v5 unified assemblies[]: primary entry first (same world-frame conventions as Delivered
     // fields), then each lightweight free assembly.
-    let primary_part_uids: Vec<u32> = if !e.craft_parts.is_empty() {
-        let mut uids: Vec<u32> = e
-            .craft_assembly_ids
-            .iter()
-            .filter(|(_, aid)| **aid == 0)
-            .map(|(uid, _)| *uid)
-            .collect();
-        if uids.is_empty() {
-            uids = e.craft_parts.iter().filter(|p| p.parent_uid.is_none()).map(|p| p.uid).collect();
-        }
-        uids.sort_unstable();
-        uids
-    } else {
-        let mut uids: Vec<u32> = e
-            .assembly
-            .as_ref()
-            .map(|a| a.parts.iter().map(|p| p.uid).collect())
+    let mut assemblies_json: Vec<Value> = Vec::new();
+    let mut controlled_id: Option<u32> = None;
+    {
+        let asm = e.assembly.as_ref();
+        let mut primary_part_uids: Vec<u32> = asm
+            .map(|a| a.parts.iter().filter(|p| !p.destroyed && p.hp > 0.0).map(|p| p.uid).collect())
             .unwrap_or_default();
-        uids.sort_unstable();
-        uids
-    };
-    let mut assemblies_json: Vec<Value> = vec![json!({
-        "id": 0,
-        "primary": true,
-        "alive": e.alive,
-        "part_uids": primary_part_uids,
-        "mass_kg": e.body.mass,
-        "position_frame_m": p.to_array(),
-        "velocity_frame_m_s": v.to_array(),
-        "attitude": [q_att_v4.w, q_att_v4.x, q_att_v4.y, q_att_v4.z],
-        "min_altitude_m": clearance_m.or(altitude),
-    })];
+        primary_part_uids.sort_unstable();
+        let controller_uids: Vec<u32> = asm
+            .map(|a| {
+                a.parts
+                    .iter()
+                    .filter(|p| {
+                        (p.kind == "controller" || (p.category == "command" && !p.def.contains("crew")))
+                            && !p.destroyed
+                            && p.hp > 0.0
+                    })
+                    .map(|p| p.uid)
+                    .collect()
+            })
+            .unwrap_or_default();
+        let controlled = e.controlled_assembly_id() == Some(0) && has_controller_model;
+        if controlled {
+            controlled_id = Some(0);
+        }
+        let (inertia_m, dry_mass, ref_area, eng_cnt) = match asm {
+            Some(a) => (
+                a.inertia.m,
+                0.0_f64.max(a.dry_mass),
+                crate::structural::assembly_drag_area(a),
+                a.parts.iter().filter(|p| p.engine.is_some()).count(),
+            ),
+            None => (crate::math::Mat3::ZERO.m, e.body.dry_mass, 1.0, 0usize),
+        };
+        let primary_parts: Vec<Value> = asm
+            .map(|a| {
+                a.parts
+                    .iter()
+                    .filter(|p| !p.destroyed && p.hp > 0.0)
+                    .map(|p| {
+                        json!({
+                            "uid": p.uid,
+                            "def": p.def,
+                            "name": p.name,
+                            "kind": p.kind,
+                            "hp": p.hp,
+                            "max_hp": p.max_hp,
+                            "destroyed": false,
+                            "alive": true,
+                            "assembly_id": 0,
+                            "mass_kg": crate::builder::current_part_mass(p),
+                            "dry_mass_kg": p.dry_mass,
+                            "position_local_m": crate::v4::legacy_to_v4(p.pos_local - root_pos_legacy + craft_origin).to_array(),
+                            "r_bottom_m": p.r_bottom_m,
+                            "r_top_m": p.r_top_m,
+                            "height_m": p.height_m,
+                        })
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        assemblies_json.push(json!({
+            "id": 0,
+            "primary": true,
+            "controlled": controlled,
+            "control_capable": controlled,
+            "controller_uids": controller_uids,
+            "alive": e.alive && !primary_part_uids.is_empty(),
+            "part_uids": primary_part_uids,
+            "mass_kg": e.body.mass,
+            "dry_mass_kg": dry_mass,
+            "inertia_local_kg_m2": inertia_m,
+            "com_local_m": com_local_m.to_array(),
+            "position_frame_m": p.to_array(),
+            "velocity_frame_m_s": v.to_array(),
+            "attitude": [q_att_v4.w, q_att_v4.x, q_att_v4.y, q_att_v4.z],
+            "angular_velocity_body_rad_s": e.body.ang_vel.to_array(),
+            "min_altitude_m": clearance_m.or(altitude),
+            "on_ground": e.landed || world.diag.ground_contact_count.get(&id).copied().unwrap_or(0) > 0,
+            "reference_area_m2": ref_area,
+            "drag_coefficient": crate::structural::ASSEMBLY_DRAG_CD,
+            "engine_count": eng_cnt,
+            "parts": primary_parts,
+        }));
+    }
     for f in &e.free_assemblies {
         let min_alt = free_assembly_min_altitude(world, f);
+        let free_parts: Vec<Value> = f
+            .parts
+            .iter()
+            .filter(|p| !p.destroyed && p.hp > 0.0)
+            .map(|p| {
+                json!({
+                    "uid": p.uid,
+                    "def": p.def,
+                    "name": p.name,
+                    "kind": p.kind,
+                    "hp": p.hp,
+                    "max_hp": p.max_hp,
+                    "destroyed": false,
+                    "alive": true,
+                    "assembly_id": f.id,
+                    "mass_kg": p.mass_kg,
+                    "dry_mass_kg": p.dry_mass_kg,
+                    "position_local_m": p.local_position_craft_m.to_array(),
+                    "r_bottom_m": p.r_bottom_m,
+                    "r_top_m": p.r_top_m,
+                    "height_m": p.height_m,
+                })
+            })
+            .collect();
+        let mut free_uids: Vec<u32> = f.parts.iter().filter(|p| !p.destroyed && p.hp > 0.0).map(|p| p.uid).collect();
+        free_uids.sort_unstable();
         assemblies_json.push(json!({
             "id": f.id,
             "primary": false,
+            "controlled": false,
+            "control_capable": false,
+            "controller_uids": Vec::<u32>::new(),
             "alive": f.alive,
-            "part_uids": f.part_uids,
+            "part_uids": free_uids,
             "mass_kg": f.mass_kg,
+            "dry_mass_kg": f.dry_mass_kg,
+            "inertia_local_kg_m2": f.inertia_body.m,
+            "com_local_m": [0.0, 0.0, 0.0],
             "position_frame_m": f.position_frame_m.to_array(),
             "velocity_frame_m_s": f.velocity_frame_m_s.to_array(),
             "attitude": [f.attitude.w, f.attitude.x, f.attitude.y, f.attitude.z],
-            "min_altitude_m": min_alt,
+            "angular_velocity_body_rad_s": f.ang_vel_body_rad_s.to_array(),
+            "min_altitude_m": min_alt.unwrap_or(f.min_altitude_m),
             "on_ground": f.on_ground,
+            "reference_area_m2": f.reference_area_m2,
+            "drag_coefficient": f.drag_coefficient,
+            "engine_count": f.parts.iter().filter(|p| !p.destroyed && p.kind == "engine").count(),
+            "parts": free_parts,
         }));
     }
+    let connections_json: Vec<Value> = e
+        .connection_edges
+        .iter()
+        .map(|c| {
+            json!({
+                "edge_id": c.edge_id,
+                "parent_uid": c.parent_uid,
+                "parent_node": c.parent_node,
+                "child_uid": c.child_uid,
+                "child_node": c.child_node,
+                "alive": c.alive,
+                "reason_broken": c.reason_broken,
+            })
+        })
+        .collect();
     let launch_site = world
         .frames
         .central_body(e.frame)
@@ -462,6 +591,9 @@ pub fn derived_for(world: &World, id: EntityId) -> Result<Value, String> {
         "crashed": e.tag_bool("crashed", false),
         "structure_failed": e.tag_bool("structure_failed", false),
         "control_authority": control_authority,
+        "controlled_assembly_id": controlled_id,
+        "primary_controller_uid": e.primary_controller_uid(),
+        "connections": connections_json,
         "parts": parts_json,
         "ground_contact": world.diag.ground_contact_count.get(&id).copied().unwrap_or(0) > 0
             || e.tag_bool("in_ground_contact", false),

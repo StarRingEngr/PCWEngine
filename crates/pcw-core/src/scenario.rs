@@ -443,10 +443,27 @@ impl Scenario {
                             r_bottom_m: p.r_bottom_m,
                             r_top_m: p.r_top_m,
                             height_m: p.height_m,
+                            kind: p.kind.clone(),
+                            category: p.category.clone(),
+                            mass_kg: cur_mass,
+                            own_inertia: p.own_inertia,
+                            parent_uid: p.parent_uid,
+                            parent_node: p.parent_node.clone(),
+                            attachment_node: p.attachment_node.clone(),
+                            extra_resources: p.resources.clone(),
                         });
                     }
                     uids.sort_unstable();
                     let alive = part_states.iter().any(|p| !p.destroyed && p.hp > 0.0);
+                    let member_keep: BTreeSet<u32> = uids.iter().copied().collect();
+                    let fsub = full_asm.subset(&member_keep);
+                    let fjoints: Vec<crate::builder::Joint> = full_asm
+                        .joints
+                        .iter()
+                        .filter(|j| member_keep.contains(&j.a) && member_keep.contains(&j.b))
+                        .cloned()
+                        .collect();
+                    let (ref_area, drag_cd) = crate::structural::free_drag_params(&part_states);
                     free_states.push(FreeAssemblyRuntime {
                         id: aid,
                         part_uids: uids,
@@ -464,13 +481,25 @@ impl Scenario {
                         parts: part_states,
                         collision_offsets_craft_m: offsets,
                         last_ground_event_tick: 0,
+                        ang_vel_body_rad_s: def.ang_vel,
+                        inertia_body: fsub.inertia,
+                        joints: fjoints,
+                        edges: Vec::new(),
+                        destroyed_parts: Vec::new(),
+                        reference_area_m2: ref_area,
+                        drag_coefficient: drag_cd,
+                        control_capable: false,
+                        last_collision_event_tick: 0,
+                        airborne_ticks: 0,
                     });
                 }
                 free_states.sort_by_key(|f| f.id);
+                entity.next_assembly_id = free_states.iter().map(|f| f.id + 1).max().unwrap_or(1);
                 entity.craft_parts = full_asm.parts.clone();
                 entity.craft_assembly_ids = map;
                 entity.primary_uid = Some(primary_uid);
                 entity.free_assemblies = free_states;
+                entity.connection_edges = crate::structural::edges_from_parts(&full_asm.parts);
             }
         } else {
             let mut resources = BTreeMap::new();
@@ -519,6 +548,11 @@ impl Scenario {
         entity.local_anchor = Vec3::ZERO;
         entity.control.throttle = def.throttle.clamp(0.0, 1.0);
         entity.tags = def.tags.clone();
+        if entity.connection_edges.is_empty() {
+            if let Some(asm) = &entity.assembly {
+                entity.connection_edges = crate::structural::edges_from_parts(&asm.parts);
+            }
+        }
         let ground_rigid = self
             .domains
             .get("ground")
