@@ -1,7 +1,0 @@
-evidence written to D:\PCWEngine\reports\ui_redesign\v2
-  screenshots: 15
-  checks: 69/69 passed
-  fps: standby=62.6  ignition_liftoff=82.1  ascent=99.7  parachute=59.2
-  synthetic anchor residual std: v2=0.0 px  naive=4.853 px
-  flight anchor std: 0.0 px
-  all_pass: True

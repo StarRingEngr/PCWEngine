@@ -15,12 +15,9 @@ __pycache__/
 # Generated runtime caches / previews
 /pcw_ui/assets/cache/
 
-# Report images: local evidence only, never tracked (other report files stay tracked)
-/reports/**/*.png
-/reports/**/*.jpg
-/reports/**/*.jpeg
-/reports/**/*.webp
-/reports/**/*.bmp
-/reports/**/*.gif
-/reports/**/*.tif
-/reports/**/*.tiff
+# Reports: generated evidence (JSON/log/txt/craft snapshots, images) is local-only.
+# Whitelist strategy: block all of reports/, then re-include only Markdown summaries
+# (README / CHECKLIST / analysis reports) so docs stay tracked on GitHub.
+/reports/**
+!/reports/**/
+!/reports/**/*.md
